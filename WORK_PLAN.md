@@ -121,7 +121,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
-| T07 | ChatGPT adaptörü | T06,T01 | 5 | OPEN | 0/5 |
+| T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 0/5 |
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | OPEN | 0/6 |
 | T09 | Yan panel, rozet, bildirim | T08 | 5 | OPEN | 0/5 |
 | T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | OPEN | 0/5 |

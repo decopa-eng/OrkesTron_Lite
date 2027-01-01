@@ -2,7 +2,13 @@ import {SCHEMA_VERSION,MAX_BACKUP_BYTES,defaultData,envelope,migrate,validateDat
 import {encodeBackup,decodeBackup,describeBackup} from "./backup.js";
 export const SETTINGS_KEY="ol.settings";
 export const MIGRATION_KEY="ol.settings.migration-backup";
-const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Storage serializers need not preserve object property insertion order.
+function equal(a,b) {
+  if(a===b)return true;
+  if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+}
 const size=v=>new TextEncoder().encode(JSON.stringify(v)).length;
 export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={}) {
   let tail=Promise.resolve(),pending=null;
@@ -19,6 +25,7 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     const raw=await readKey(SETTINGS_KEY);
     if(raw===undefined)return {schemaVersion:SCHEMA_VERSION,revision:0,data:defaultData()};
     const next=migrate(raw);
+    if(size(next)>MAX_BACKUP_BYTES)fail("SETTINGS_TOO_LARGE");
     if(raw.schemaVersion===SCHEMA_VERSION)return next;
     // Verify backup before attempting any migration. Never overwrite an unsupported future schema.
     const previous=await readKey(MIGRATION_KEY);
@@ -40,7 +47,22 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     const next=envelope({schemaVersion:SCHEMA_VERSION,revision:current.revision+1,data:change(current.data)});
     // Bound storage and export size, rejecting rather than truncating user data.
     if(size(next)>MAX_BACKUP_BYTES)fail("SETTINGS_TOO_LARGE");
-    await writeChecked(SETTINGS_KEY,next);
+    // Chrome's storage.local set is a single-key operation. Reconcile an ambiguous
+    // failure by reading back; never overwrite a different valid record.
+    try { await writeChecked(SETTINGS_KEY,next); }
+    catch(error) {
+      pending=null;
+      const actual=await readKey(SETTINGS_KEY);
+      if(equal(actual,next))return next;
+      if(equal(actual,current)||(actual===undefined&&current.revision===0))throw error;
+      let valid=false;
+      try{migrate(actual);valid=true}catch{}
+      if(valid)fail("WRITE_CONFLICT");
+      // Unknown future schema is not corruption and must not be downgraded.
+      if(actual&&typeof actual.schemaVersion==="number"&&actual.schemaVersion>SCHEMA_VERSION)fail("WRITE_CONFLICT");
+      await writeChecked(SETTINGS_KEY,current);
+      throw error;
+    }
     pending=null;
     return next;
   }

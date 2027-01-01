@@ -85,3 +85,23 @@ test("T03 integration: authorized popup storage messaging, no provider/checkpoin
   assert.equal((await send("ui.backup.apply",{token:pr.token,confirmed:true})).ok,true);
   assert.equal((await f.open().read()).data.preferences.defaults.turnLimit,100);
 });
+
+test("T03 storage: property order, ambiguous completion and damaged write recovery",async()=>{
+  const f=fixture(),s=f.open();await s.saveChat(A,withLimit(80),true);
+  const reordered={async get(k){const r=await f.area.get(k);const reverse=v=>Array.isArray(v)?v.map(reverse):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,reverse(x)])):v;return reverse(r)},set:v=>f.area.set(v)};
+  await createSettingsStore(reordered).saveChat(B,withLimit(90),false);
+  const before=await s.read();
+  let mode="corrupt";
+  const faulty={get:k=>f.area.get(k),async set(v){
+    if(mode==="corrupt"){mode="normal";await f.area.set({[SETTINGS_KEY]:{broken:true}});return}
+    if(mode==="committed"){mode="normal";await f.area.set(v);throw Error("ack lost")}
+    if(mode==="future"){mode="normal";await f.area.set({[SETTINGS_KEY]:{schemaVersion:99}});return}
+    await f.area.set(v)
+  }};
+  const n=createSettingsStore(faulty);
+  await assert.rejects(n.saveChat(A,withLimit(81),false),/WRITE_UNVERIFIED/);
+  assert.deepEqual(await s.read(),before);
+  mode="committed";assert.equal((await n.saveChat(A,withLimit(82),true)).data.chats[ak].settings.turnLimit,82);
+  mode="future";await assert.rejects(n.saveChat(A,withLimit(83),true),/WRITE_CONFLICT/);
+  assert.equal(f.map[SETTINGS_KEY].schemaVersion,99);
+});
