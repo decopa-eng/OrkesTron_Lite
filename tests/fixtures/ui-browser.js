@@ -100,6 +100,12 @@ try{
   const richResult=await livePageAction(exp,"submit","approved","old-assistant","operation-3",d,l);
   check(richResult.status==="ATTEMPTED"&&inputSeen&&rich.innerText==="approved"&&clicks===2,"contenteditable normal insert and send");
   await livePageAction(exp,"cleanup","","","operation-3",d,l);
+  // A delayed final reply cannot extend the document-side grant.
+  rich.innerText="";submit.disabled=true;rich.focus();setCaret();
+  const realNow=d.defaultView.performance.now.bind(d.defaultView.performance);let jump=0;
+  Object.defineProperty(d.defaultView.performance,"now",{configurable:true,value:()=>realNow()+jump});
+  chrome.runtime.sendMessage=async m=>{if(m.type==="live.commit"){jump=6000;return {ok:true}}if(m.type==="live.authorize")return {ok:true};return originalSend(m)};
+  try{check((await livePageAction(exp,"submit","approved","old-assistant","operation-4",d,l)).status==="UNKNOWN"&&clicks===2,"late document grant cannot click")}finally{delete d.defaultView.performance.now}
  }finally{chrome.runtime.sendMessage=originalSend;frame.remove()}
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");

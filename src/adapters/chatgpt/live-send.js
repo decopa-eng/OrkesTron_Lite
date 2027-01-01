@@ -4,6 +4,7 @@ import {MAX_SAMPLE_GAP_MS,RESPONSE_START_TIMEOUT_MS} from "../../core/continuati
 const fail=code=>{throw Error(code)};
 const token=x=>typeof x==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(x);
 const MAX_OPERATION_MS=600000;
+const NATIVE_TIMEOUT_MS=5000;
 // This function is serialized into the isolated world. It never returns message or draft text.
 export async function livePageAction(expected,action,prompt,baseline,operationId,doc=globalThis.document,loc=globalThis.location){
  const unknown=()=>({status:"UNKNOWN"});
@@ -77,14 +78,16 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   doc.addEventListener("keydown",e=>{if(e.key==="Enter"&&inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
   doc.defaultView.addEventListener("pagehide",cleanup,{once:true,signal:controller.signal});
   owned.timeout=doc.defaultView.setTimeout(cleanup,600000);
+  const grantedAt=doc.defaultView.performance.now(),grantedWall=Date.now();
   const stillOwned=()=>doc.defaultView[marker]===owned&&!owned.interrupted;
+  const freshGrant=()=>{const m=doc.defaultView.performance.now()-grantedAt,w=Date.now()-grantedWall;return stillOwned()&&m>=0&&m<=5000&&w>=0&&Math.abs(m-w)<=2000};
   // Background grants a single exact document-bound attempt, after durable reservation.
   const grant=await chrome.runtime.sendMessage({version:1,type:"live.authorize",operationId});
-  if(grant?.ok!==true||!stillOwned())return unknown();
+  if(grant?.ok!==true||!freshGrant())return unknown();
   const fresh=inspect();if(!fresh||fresh.editor!==first.editor||!fresh.empty||fresh.generating||!fresh.finished||fresh.role!=="assistant"||fresh.turn!==baseline||fresh.user!==first.user)return unknown();
   // Only the empty editor; never select, replace or clear a user's draft.
   fresh.editor.focus();
-  if(doc.activeElement!==fresh.editor||!stillOwned())return unknown();
+  if(doc.activeElement!==fresh.editor||!freshGrant())return unknown();
   const focused=inspect();if(!focused||focused.editor!==fresh.editor||!focused.empty||focused.generating||!focused.finished||focused.turn!==baseline||focused.user!==first.user)return unknown();
   // Suppress only our synchronous insertion input event, never clicks/keys or later input.
   inserting=true;
@@ -100,10 +103,10 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   // Let the normal editor update its send control; no timeout-driven submission.
   await Promise.resolve();
   const filled=inspect();
-  if(!stillOwned()||!filled||filled.editor!==fresh.editor||filled.draft!==prompt||filled.generating||!filled.finished||filled.turn!==baseline||filled.user!==first.user||!filled.enabled)return unknown();
+  if(!freshGrant()||!filled||filled.editor!==fresh.editor||filled.draft!==prompt||filled.generating||!filled.finished||filled.turn!==baseline||filled.user!==first.user||!filled.enabled)return unknown();
   // Recheck the single grant immediately before click, so a queued stop can revoke it.
   const commit=await chrome.runtime.sendMessage({version:1,type:"live.commit",operationId});
-  if(commit?.ok!==true||!stillOwned())return unknown();
+  if(commit?.ok!==true||!freshGrant())return unknown();
   const final=inspect();
   if(!final||final.editor!==fresh.editor||final.draft!==prompt||final.generating||!final.finished||final.turn!==baseline||final.user!==first.user||!final.enabled)return unknown();
   // Capture a genuine short generation between background samples. Only changes to
@@ -120,6 +123,7 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
    if(records.some(r=>r.type==="attributes"||[...r.addedNodes,...r.removedNodes].some(matches)))capture();
   });
   owned.observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-message-id","data-message-author-role","data-testid","disabled","aria-disabled","hidden","aria-hidden"]});
+  if(!freshGrant())return unknown();
   owned.clicked=true;
   final.send.click();
   capture();
@@ -134,17 +138,37 @@ function snapshot(v){
  if(v.started!==undefined){const e=v.started;if(!e||Object.keys(e).length!==4||!token(e.turn)||!token(e.user)||e.turn!==v.turn||e.user!==v.user||v.role!=="assistant"||!v.match||!Number.isFinite(e.age)||!Number.isFinite(e.wallAge)||e.age<0||e.age>5000||e.wallAge<0||Math.abs(e.age-e.wallAge)>2000)fail("INVALID_EVIDENCE")}
  return v;
 }
-export function createLiveSend({adapter,permissions,execute,sessions,extensionId,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
+export function createLiveSend({adapter,permissions,execute,sessions,extensionId,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
  const active=new Map();
- async function allowed(){if(!await permissions.contains({permissions:["scripting"]}))fail("PERMISSION_DENIED")}
+ const cancel=t=>{t.canceled=true;t.controller.abort()};
  const guard=t=>{if(t.canceled||active.get(t.key)!==t)fail("SESSION_HALTED")};
- async function verify(t){guard(t);await allowed();guard(t);const r=await adapter.resolve(t.tabId,t.key);guard(t);
+ // A native Promise may never settle. Timeout or cancellation revokes the ticket;
+ // late native results are ignored, never retried. Cleanup has its own bounded attempt.
+ function bounded(t,fn){
+  if(t)guard(t);
+  let tCleanup;
+  return new Promise((resolve,reject)=>{
+   const signal=t?.controller.signal;
+   let timer;
+   const abort=()=>reject(Error("SESSION_HALTED"));
+   signal?.addEventListener("abort",abort,{once:true});
+   timer=setTimeout(()=>{reject(Error("LIVE_PROBE_UNAVAILABLE"));if(t)cancel(t)},nativeTimeoutMs);
+   Promise.resolve().then(()=>{if(t)guard(t);return fn()}).then(resolve,reject);
+   // Finalization is attached by the outer promise below.
+   // The callback is removed even when the underlying native call is still pending.
+   // Store a local cleanup closure rather than retaining tickets globally.
+   const done=()=>{clearTimeout(timer);signal?.removeEventListener("abort",abort)};
+   tCleanup=done;
+  }).finally(()=>tCleanup?.());
+ }
+ async function allowed(t){if(!await bounded(t,()=>permissions.contains({permissions:["scripting"]})))fail("PERMISSION_DENIED")}
+ async function verify(t){guard(t);await allowed(t);guard(t);const r=await bounded(t,()=>adapter.resolve(t.tabId,t.key));guard(t);
   if(r.scope!==t.row.scope||r.origin!==t.row.origin||r.windowId!==t.row.windowId)fail("IDENTITY_CHANGED");
   return r;
  }
  async function read(t,action,docId){
   await verify(t);const target=docId?{tabId:t.tabId,documentIds:[docId]}:{tabId:t.tabId,frameIds:[0]};
-  const results=await execute({target,world:"ISOLATED",func:livePageAction,args:[t.expected,action,t.text??"",t.baseline??"",t.op?.operationId??""]});
+  const results=await bounded(t,()=>execute({target,world:"ISOLATED",func:livePageAction,args:[t.expected,action,t.text??"",t.baseline??"",t.op?.operationId??""]}));
   guard(t);const x=Array.isArray(results)&&results.length===1?results[0]:null;
   if(x?.frameId!==0||!token(x.documentId)||docId&&docId!==x.documentId)fail("IDENTITY_CHANGED");
   await verify(t);return x;
@@ -152,7 +176,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  function observation(t,s,role=s.role,turn=s.turn){
   return {sequence:++t.sequence,mono:clock.monotonic(),wall:clock.wall(),generating:role==="assistant"&&s.generating,ready:s.ready,suspended:false,role,turn,draft:s.draft,connection:"online",limit:false,documentId:t.docId};
  }
- async function cleanup(t){if(!t.op||!t.docId)return;try{await execute({target:{tabId:t.tabId,documentIds:[t.docId]},world:"ISOLATED",func:livePageAction,args:[t.expected,"cleanup","","",t.op.operationId]})}catch{/* Document timeout/pagehide also cleans up. */}}
+ async function cleanup(t){if(!t.op||!t.docId)return;try{await bounded(null,()=>execute({target:{tabId:t.tabId,documentIds:[t.docId]},world:"ISOLATED",func:livePageAction,args:[t.expected,"cleanup","","",t.op.operationId]}))}catch{/* Document timeout/pagehide also cleans up. */}}
  async function uncertain(t){if(t.op||t.reserving)try{const state=await sessions.status(t.row.identity,t.id);if(state.phase==="AWAITING_EVIDENCE")await sessions.disrupt(t.row.identity,t.id,"UNKNOWN_STATE")}catch{/* storage latch or restart retains the uncertain reservation */}}
  async function monitor(t,proof){
   try{
@@ -160,6 +184,8 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
     guard(t);const now={mono:clock.monotonic(),wall:clock.wall()};
     if(now.mono-t.started>MAX_OPERATION_MS||evidenceExpired(proof,now))fail("UNCERTAIN_OUTCOME");
     const s=snapshot((await read(t,"observe",t.docId)).result);
+    const after={mono:clock.monotonic(),wall:clock.wall()};
+    if(after.mono-t.started>MAX_OPERATION_MS||evidenceExpired(proof,after))fail("UNCERTAIN_OUTCOME");
     if(s.draft!=="empty")fail("UNCERTAIN_OUTCOME");
     const event=(kind,o)=>({kind,...t.op,deliveryId:t.op.operationId,observation:o});
     // A page-side event is a real earlier observation, not a synthetic current generating flag.
@@ -178,16 +204,16 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
      if(proof.stage==="COMPLETE"){guard(t);return await sessions.completeLive(t.row.identity,t.op,()=>guard(t))}
     }
     // No retries of a mutation; bounded observation only while a single attempt is pending.
-    await delay(1000);
+    await bounded(t,()=>delay(1000));
    }
   }catch{await uncertain(t);return null}finally{await cleanup(t);if(active.get(t.key)===t)active.delete(t.key)}
  }
  async function send(tabId,key,id,expectedText,confirmed){
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
   if(active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
-  const t={tabId,key,id,sequence:0,canceled:false,grant:0};active.set(key,t);
+  const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController()};active.set(key,t);
   try{
-   await allowed();t.row=await adapter.resolve(tabId,key);guard(t);
+   await allowed(t);t.row=await bounded(t,()=>adapter.resolve(tabId,key));guard(t);
    // Explicit user-selected active tab; never focus or activate a target for sending.
    if(!t.row.active)fail("INVALID_TARGET");
    const session=await sessions.status(t.row.identity,id);guard(t);
@@ -197,7 +223,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    const a=await read(t,"sample"),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;t.baselineUser=s.user;
    if(s.role!=="assistant"||s.generating||!s.ready||s.draft!=="empty")fail("INVALID_TRANSITION");
    const first=observation(t,s);
-   await delay(1500);const b=snapshot((await read(t,"sample",t.docId)).result),second=observation(t,b);
+   await bounded(t,()=>delay(1500));const b=snapshot((await read(t,"sample",t.docId)).result),second=observation(t,b);
    if(b.turn!==s.turn||b.user!==s.user||b.role!=="assistant"||b.generating||!b.ready||b.draft!=="empty"||second.mono-first.mono<1500||second.mono-first.mono>MAX_SAMPLE_GAP_MS||Math.abs((second.wall-first.wall)-(second.mono-first.mono))>2000)fail("INVALID_TRANSITION");
    guard(t);t.reserving=true;const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope},()=>guard(t));
    t.op={chatKey:key,sessionId:id,operationId:reserved.operationId};t.text=reserved.text;
@@ -220,5 +246,5 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    try{const row=await verify(t);if(!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");fresh();t.grant++;return {ok:true}}finally{t.authorizing=false}
   }catch{return {ok:false}}
  }
- return {send,authorize,invalidate:(tabId,key)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key))t.canceled=true},settled:key=>active.get(key)?.job??Promise.resolve(null)};
+ return {send,authorize,invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
 }

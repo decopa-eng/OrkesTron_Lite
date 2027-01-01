@@ -17,10 +17,11 @@ async function fixture(options={}){
  await store.saveChat(identity,settings,false);const p=await library.preview(settings.commandId,"tr","continue");
  const session=await sessions.start(identity,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"},"normal");
  const row={identity,origin,scope:"normal",windowId:1,tabId:1,active:true};
- controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
+ controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,nativeTimeoutMs:options.nativeTimeoutMs??5000,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
   assert.equal(config.world,"ISOLATED");assert.equal(config.func,livePageAction);calls.push(config);
   const [_,action,text,baseline,operationId]=config.args;
   assert.deepEqual(config.target,action==="sample"&&calls.length===1?{tabId:1,frameIds:[0]}:{tabId:1,documentIds:["doc-1"]});
+  if(options.onNative)await options.onNative(action,controller);
   let result;
   if(action==="sample")result=options.preflight??sample();
   else if(action==="submit"){
@@ -77,4 +78,32 @@ test("captured generation cannot authorize a different or stale turn",async()=>{
   await f.send();await f.controller.settled(key);const result=await f.sessions.status(identity,f.session.id);
   assert.equal(result.count,0);assert.equal(result.phase,"INTERVENTION_REQUIRED");
  }
+});
+
+test("native observation timeout and late result never count or retry",async()=>{
+ let release;
+ const gate=new Promise(r=>release=r);
+ const f=await fixture({nativeTimeoutMs:30,onNative:action=>action==="observe"?gate:undefined});
+ await f.send();await f.controller.settled(key);
+ assert.equal((await f.sessions.status(identity,f.session.id)).phase,"INTERVENTION_REQUIRED");
+ assert.equal(f.clicks(),1);assert.equal(f.calls.filter(x=>x.args[1]==="observe").length,1);
+ release();await Promise.resolve();assert.equal((await f.sessions.status(identity,f.session.id)).count,0);
+});
+test("exact live cancellation releases stalled observation without invalidating a different session",async()=>{
+ let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r);
+ const f=await fixture({onNative:action=>{if(action==="observe"){enter();return gate}}});
+ await f.send();await entered;
+ const done=f.controller.settled(key);
+ f.controller.invalidate(undefined,key,"stale-session");
+ assert.equal((await f.sessions.status(identity,f.session.id)).phase,"AWAITING_EVIDENCE");
+ f.controller.invalidate(undefined,key,f.session.id);
+ await done;assert.equal((await f.sessions.status(identity,f.session.id)).phase,"INTERVENTION_REQUIRED");
+ release();assert.equal(f.clicks(),1);assert.equal((await f.sessions.status(identity,f.session.id)).count,0);
+});
+test("native submit timeout revokes a late grant and leaves no second attempt",async()=>{
+ let release;const gate=new Promise(r=>release=r);
+ const f=await fixture({nativeTimeoutMs:30,onNative:action=>action==="submit"?gate:undefined});
+ await assert.rejects(f.send(),/LIVE_PROBE_UNAVAILABLE/);
+ assert.equal((await f.sessions.status(identity,f.session.id)).phase,"INTERVENTION_REQUIRED");
+ release();await Promise.resolve();assert.equal(f.clicks(),0);assert.equal((await f.sessions.status(identity,f.session.id)).count,0);
 });
