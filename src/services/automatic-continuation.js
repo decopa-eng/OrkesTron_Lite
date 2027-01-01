@@ -5,15 +5,19 @@ import {MAX_SAMPLE_GAP_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.
 const fail=code=>{throw Error(code)};
 export function createAutomaticContinuation({sessions,live,enabled=false,clock={monotonic:()=>performance.now(),wall:()=>Date.now()},parallel=2}){
  if(!Number.isSafeInteger(parallel)||parallel<1||parallel>10)fail("INVALID_NUMBER");
- const entries=new Map(),jobs=new Set();let pumping=null;
+ const entries=new Map(),jobs=new Set(),busyKeys=new Set(),retiring=new Set();let pumping=null;
  const guard=e=>{if(!enabled||entries.get(e.key)!==e)fail("SESSION_HALTED")};
  const drop=e=>{if(entries.get(e.key)===e){entries.delete(e.key);live.invalidate(e.tabId,e.key,e.id)}};
- async function failClosed(e){drop(e);try{await sessions.disrupt(e.identity,e.id,"UNKNOWN_STATE")}catch{/* existing session storage latch/restart handles failure */}}
+ async function failClosed(e){
+  if(entries.get(e.key)!==e)return; // A revoked ticket must not mutate a newer lease.
+  retiring.add(e.key);drop(e);
+  try{await sessions.disrupt(e.identity,e.id,"UNKNOWN_STATE")}catch{/* existing session storage latch/restart handles failure */}finally{retiring.delete(e.key)}
+ }
  async function arm({identity,tabId,key,id,text,confirmed}){
   if(!enabled)fail("MODE_BLOCKED");
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
-  if(entries.has(key)||entries.size>=10||key!=="chatgpt:"+identity?.conversationId)fail("INVALID_TRANSITION");
-  const e={identity,tabId,key,id,text,binding:null,job:null};entries.set(key,e);
+  if(entries.has(key)||busyKeys.has(key)||retiring.has(key)||entries.size>=10||key!=="chatgpt:"+identity?.conversationId)fail("INVALID_TRANSITION");
+  const e={identity,tabId,key,id,text,binding:null,job:null};entries.set(key,e);busyKeys.add(key);
   try{
    const state=await sessions.status(identity,id);guard(e);
    if(state.halted||state.phase!=="READY"||state.settings.mode!=="auto"||state.settings.rollover.enabled||state.text!==text)fail("INVALID_TRANSITION");
@@ -24,9 +28,10 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
    if(age<0||age>MAX_SAMPLE_GAP_MS||wall<0||Math.abs(age-wall)>2000)fail("CLOCK_CHANGED");
    e.since=now;e.wait=0;
    return {status:"ARMED"};
-  }catch(error){drop(e);throw error}
+  }catch(error){drop(e);throw error}finally{busyKeys.delete(key)}
  }
  function launch(e){
+  busyKeys.add(e.key);
   const job=(async()=>{
    try{
     guard(e);const result=await live.sendAutomatic(e.binding,e.text,()=>guard(e));guard(e);
@@ -40,7 +45,7 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
    }catch{await failClosed(e)}
   })();
   e.job=job;jobs.add(job);
-  void job.finally(()=>{jobs.delete(job);if(e.job===job)e.job=null});
+  void job.finally(()=>{jobs.delete(job);busyKeys.delete(e.key);if(e.job===job)e.job=null});
  }
  async function scan(){
   if(!enabled)return {started:0};

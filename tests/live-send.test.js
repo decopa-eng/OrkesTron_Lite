@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createLiveSend,livePageAction} from "../src/adapters/chatgpt/live-send.js";
+import {createLocalScheduler,ALARM_NAME} from "../src/services/local-scheduler.js";
 import {createAutomaticContinuation} from "../src/services/automatic-continuation.js";
 import {createSessions} from "../src/services/sessions.js";
 import {createSettingsStore} from "../src/services/settings-store.js";
@@ -117,10 +118,13 @@ test("T07-11 automatic local path uses same durable completion, delay and final 
  f.setQueue(good());assert.equal((await a.pump()).started,1);await a.settled();
  assert.equal((await f.sessions.status(identity,f.session.id)).count,1);
  assert.equal((await a.pump()).started,0);assert.equal(f.clicks(),1);
+ const calls=[],scheduler=createLocalScheduler({sessions:f.sessions,clock:f.clock.wall,alarms:{async create(name,config){calls.push([name,config.when])},async clear(){}},recheck:()=>a.pump()});
+ assert.equal((await scheduler.sync()).status,"SCHEDULED");assert.equal(calls.length,1);
  f.advance(5000);
  const done=sample("assistant","second-assistant","second-user",true,false,true);
  f.setQueue([sample("user","second-user","second-user",true,false,false),sample("assistant","second-assistant","second-user",true,true,false),done,done,done]);
- assert.equal((await a.pump()).started,1);await a.settled();
+ await scheduler.onAlarm("foreign");assert.equal(f.clicks(),1);
+ await scheduler.onAlarm(ALARM_NAME);await a.settled();
  assert.equal((await f.sessions.status(identity,f.session.id)).phase,"COMPLETE");assert.equal(f.clicks(),2);assert.equal(a.size(),0);
  assert.equal((await a.pump()).started,0);
 });
@@ -143,4 +147,35 @@ test("T07-11 explicit exact cancel and worker reconstruction never acquire autom
  await a.arm(armConfig(f));a.cancel(key,"old");assert.equal(a.size(),1);
  const fresh=autoFor(f);assert.equal((await fresh.pump()).started,0);
  a.cancel(key,f.session.id);assert.equal((await a.pump()).started,0);assert.equal(f.clicks(),0);
+});
+
+test("T07-11 automatic queue isolates a failed target, rotates ready targets, and bounds parallel work",async()=>{
+ let now=0;const states=new Map(),gates=new Map(),starts=[],faults=[];
+ const clock={monotonic:()=>now,wall:()=>10000+now};
+ const make=n=>({identity:{provider:"chatgpt",conversationId:String(n),verified:true},tabId:n,key:"chatgpt:"+n,id:"s"+n,text:"own prompt",confirmed:true});
+ const configs=[1,2,3].map(make);
+ for(const c of configs)states.set(c.key,{id:c.id,count:0,turnLimit:2,phase:"READY",text:c.text,settings:{mode:"auto",delaySeconds:3,rollover:{enabled:false}}});
+ const sessions={async status(i){return states.get("chatgpt:"+i.conversationId)},async disrupt(i){const k="chatgpt:"+i.conversationId;faults.push(k);states.get(k).phase="INTERVENTION_REQUIRED"}};
+ const live={async bindAutomatic(tabId,key,id){return {tabId,key,id}},invalidate(){},async sendAutomatic(b,text,guard){guard();starts.push(b.key);return new Promise((resolve,reject)=>gates.set(b.key,{resolve,reject}))}};
+ const a=createAutomaticContinuation({sessions,live,enabled:true,clock,parallel:2});
+ for(const c of configs)await a.arm(c);
+ assert.equal((await a.pump()).started,2);assert.deepEqual(starts,["chatgpt:1","chatgpt:2"]);
+ assert.equal((await a.pump()).started,0);
+ states.get("chatgpt:1").count=1;states.get("chatgpt:1").phase="WAITING";
+ gates.get("chatgpt:1").resolve({state:{...states.get("chatgpt:1")},binding:{key:"chatgpt:1",id:"s1",tabId:1}});
+ gates.get("chatgpt:2").reject(Error("unavailable"));await a.settled();
+ assert.deepEqual(faults,["chatgpt:2"]);assert.equal(a.size(),2);
+ now=3000;states.get("chatgpt:1").phase="READY";
+ assert.equal((await a.pump()).started,2);assert.deepEqual(starts,["chatgpt:1","chatgpt:2","chatgpt:3","chatgpt:1"]);
+ a.cancel();gates.get("chatgpt:3").reject(Error("canceled"));gates.get("chatgpt:1").reject(Error("canceled"));await a.settled();
+ assert.deepEqual(faults,["chatgpt:2"]);assert.equal(a.size(),0);
+});
+test("T07-11 revoked automatic job cannot race rearming the same master",async()=>{
+ let release,entered;const gate=new Promise(r=>release=r),ready=new Promise(r=>entered=r);
+ const f=await fixture({auto:true,onNative:action=>{if(action==="sample"&&f.calls.length>1){entered();return gate}}});
+ const a=autoFor(f);await a.arm(armConfig(f));await a.pump();await ready;
+ a.cancel(key,f.session.id);
+ await assert.rejects(a.arm(armConfig(f)),/INVALID_TRANSITION/);
+ await a.settled();release();
+ assert.equal(f.clicks(),0);assert.equal(a.size(),0);
 });
