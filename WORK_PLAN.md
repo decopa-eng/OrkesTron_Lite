@@ -3,7 +3,7 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R05 · önceki plan ve kullanıcı onaylı kapsam korunur  
-Durum: **UYGULAMA BAŞLADI** · Uygulama turları 1/12 · RELEASE_READY=false  
+Durum: **UYGULAMA BAŞLADI** · Uygulama turları 2/12 · RELEASE_READY=false  
 Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
@@ -116,7 +116,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | Paket | Hedef | Bağımlılık / giriş | Alt görev | Durum | PASS |
 |---|---|---|---:|---|---|
 | T01 | Kaynak temeli ve gereksinim | — | 5 | PASS | 5/5 |
-| T02 | Modüler temel | T01 | 4 | IN_PROGRESS | 0/4 |
+| T02 | Modüler temel | T01 | 4 | PASS | 4/4 |
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | OPEN | 0/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
@@ -151,10 +151,10 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T02-01 | MV3 ve proje iskeleti | AC-T02-01 | Manifest şeması ve tüm giriş/varlık yolları geçerli; üretim bağımlılığı 0; ChatGPT dışı host 0; gerekli izinler gerekçeli | S,U | IN_PROGRESS |
-| T02-02 | Modül sınırları ve veri sözleşmesi | AC-T02-02 | Core, adapter, prompts, services, UI ayrı; tek durum sahibi; çevrimsel bağımlılık 0; doğrudan UI depolama/iş mantığı yok; mesaj ve hata şeması doğrulanır; her sözleşmede sahibi, girdi/çıktı, hata kodu, izin ve değişim sınırı belirtilir; adaptör yerine sentetik fixture takılabilir | S,U | IN_PROGRESS |
-| T02-03 | Platform yaşam döngüsü ve mesajlaşma | AC-T02-03 | Servis çalışanı kapanıp açıldığında geçerli durum okunur; geçersiz/eskimiş mesaj reddedilir; yabancı kaynak işlem yetkisi kazanmaz; UI'dan gelen eylem ve sağlayıcı geri bildirimi farklı tür; bilinmeyen sürüm güvenli hata; yetki veren sahte UI mesajı kabul edilmez | U | IN_PROGRESS |
-| T02-04 | Test altyapısı ve iskelet kontrolü | AC-T02-04 | Yerel sentetik test komutu ve fixture örneği çalışır; statik manifest kontrolü ile gerçek tarayıcı yükleme ayrılır; yerel Edge yoksa saha kontrolü T12'ye atanır | S,U | IN_PROGRESS |
+| T02-01 | MV3 ve proje iskeleti | AC-T02-01 | Manifest şeması ve tüm giriş/varlık yolları geçerli; üretim bağımlılığı 0; ChatGPT dışı host 0; gerekli izinler gerekçeli | S,U | PASS |
+| T02-02 | Modül sınırları ve veri sözleşmesi | AC-T02-02 | Core, adapter, prompts, services, UI ayrı; tek durum sahibi; çevrimsel bağımlılık 0; doğrudan UI depolama/iş mantığı yok; mesaj ve hata şeması doğrulanır; her sözleşmede sahibi, girdi/çıktı, hata kodu, izin ve değişim sınırı belirtilir; adaptör yerine sentetik fixture takılabilir | S,U | PASS |
+| T02-03 | Platform yaşam döngüsü ve mesajlaşma | AC-T02-03 | Servis çalışanı kapanıp açıldığında geçerli durum okunur; geçersiz/eskimiş mesaj reddedilir; yabancı kaynak işlem yetkisi kazanmaz; UI'dan gelen eylem ve sağlayıcı geri bildirimi farklı tür; bilinmeyen sürüm güvenli hata; yetki veren sahte UI mesajı kabul edilmez | U | PASS |
+| T02-04 | Test altyapısı ve iskelet kontrolü | AC-T02-04 | Yerel sentetik test komutu ve fixture örneği çalışır; statik manifest kontrolü ile gerçek tarayıcı yükleme ayrılır; yerel Edge yoksa saha kontrolü T12'ye atanır | S,U | PASS |
 
 ### T03 — Yerel depolama ve kurtarma
 
@@ -291,7 +291,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - OLP-001-R04: 55 alt görev / 55 kabul kimliği; son dayanıklılık/UX önerileri ve beş plan incelemesi eklendi. Uygulama durumu 0/55 AC PASS, 0/12 paket PASS; üretim kodu ve ürün testi yok.
 - OLP-001-R05: kullanıcıya ait kaynakların yeniden kullanım izni kaydedildi; repo erişimi, görünürlük ve 5.3.0 manifest sürümü doğrulandı. AC-T01-02 IN_PROGRESS (seçilecek parçaların köken incelemesi bekliyor). Uygulama 0/55 PASS, 0/12 PASS; üretim kodu yok.
 - T01 tamamlandı (5/5); T02 ilk kaynak iskeleti ve ücretsiz CI eklendi. Ayrıntı: docs/acceptance/T01-T02-initial.md. T07-03/04 uygunluk engeli açık. Toplam 5/55 AC, 1/12 paket PASS. T02 Node/CI kanıtı bekliyor. RELEASE_READY=false.
-- Sonraki: T02 Node/CI sonucunu değerlendir, gerekli düzeltmeleri yap; ardından T03.
+- T02 CI kabulü: kaynak dc9e9298c8baa6a249aeb9da4b26fc68f598a4b7, standard ücretsiz Ubuntu runner Foundation CI #1, run 53177190168, completed/success. T02 4/4 PASS (sentetik/statik kapsam; gerçek Edge saha T12). Toplam 9/55 AC, 2/12 paket PASS. T07-03/04 canlı uygunluk engeli değişmedi. RELEASE_READY=false.
+- Sonraki: T03-01 — yerel depolama ve ayar şeması.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

@@ -32,3 +32,9 @@
 | sessions.css | 5ecf3c26d1b25b532156105314bc32faf997092c | 11142 |
 | sessions.html | 9d10aca4cf6c5a117b547a1a777ba52f1d2fa65c | 6430 |
 | sessions.js | 2eeeb6d1074dfd1fbe862240f35d5735de480b95 | 19751 |
+
+## CI sonuç doğrulaması
+
+- Kaynak commit: `dc9e9298c8baa6a249aeb9da4b26fc68f598a4b7`.
+- [Foundation CI #1](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53177190168): GitHub API sonucu `completed / success`; workflow `npm test` (Node test runner), 10 sentetik sözleşme senaryosu ve yapı kontrolü. Standart `ubuntu-latest` kullanılır. Ücretli runner yok.
+- T02-01–04 PASS: manifest/izin, modül sınırları ve mesajlaşma, yeniden yaratılan handler fixture, geçersiz istek/kimlik/sürüm/veri ve test altyapısı; gerçek Edge ortamı ve canlı otomasyon kabulü değildir. Yerel container GitHub DNS çözümleyemediği için Node testinin repo kaynaklarına karşı kanıtı CI'dır. Gerçek Edge T12 NOT_TESTED.
