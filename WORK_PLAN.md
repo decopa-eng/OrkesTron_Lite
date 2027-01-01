@@ -3,7 +3,7 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R05 · önceki plan ve kullanıcı onaylı kapsam korunur  
-Durum: **UYGULAMA BAŞLADI** · Uygulama turları 3/12 · RELEASE_READY=false  
+Durum: **UYGULAMA BAŞLADI** · Uygulama turları 4/12 · RELEASE_READY=false  
 Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
@@ -118,7 +118,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T01 | Kaynak temeli ve gereksinim | — | 5 | PASS | 5/5 |
 | T02 | Modüler temel | T01 | 4 | PASS | 4/4 |
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | PASS | 6/6 |
-| T04 | Profesyonel komut kütüphanesi | T03 | 4 | IN_PROGRESS | 0/4 |
+| T04 | Profesyonel komut kütüphanesi | T03 | 4 | PASS | 4/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 0/5 |
@@ -171,10 +171,10 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T04-01 | 10 hazır komut TR/EN | AC-T04-01 | OP-01–10 kimliği sabit; her dilde 10 eksiksiz metin; hedef, doğruluk, kapsam, doğrulama, durma ve rapor göreve uygun; audit yetki genişletmez; kanıtsız mükemmellik iddiası yok; kütüphanede OP-01 ULTIMATE varsayılanı; OP-06 nihai ürün; OP-09 kısa sürüm; kapanış talimatı kullanıcı tarafından isteğe bağlı açık seçimle hazırlanır | S,U | IN_PROGRESS |
-| T04-02 | Kişisel komut CRUD ve geri alma | AC-T04-02 | Oluşturma/düzenleme/silme, önceki geçerli düzenlemeye dönme ve fabrika metnini geri alma; hazır kaynak değişmez; silinen seçime anlaşılır güvenli varsayılan; aktif oturum etkilenmez; silme/düzenleme hatasında önceki geçerli kayıt korunur | U | IN_PROGRESS |
-| T04-03 | Favori, son kullanılan ve varsayılan | AC-T04-03 | Yerel favori, son kullanılan ve varsayılan komutlar doğru sırada; sohbet bazlı seçim varsayılandan bağımsız; kayıtlı kimlik silinirse açık durum | U | IN_PROGRESS |
-| T04-04 | Komut bütünlüğü ve önizleme | AC-T04-04 | Boş, sınır altı/üstü, Unicode ve satır sonu testleri; seçilen/önizlenen/kaydedilen/hazırlanan nihai metin eşit; sessiz kırpma yok; kullanıcı izni dışında değişiklik yok | U,I | IN_PROGRESS |
+| T04-01 | 10 hazır komut TR/EN | AC-T04-01 | OP-01–10 kimliği sabit; her dilde 10 eksiksiz metin; hedef, doğruluk, kapsam, doğrulama, durma ve rapor göreve uygun; audit yetki genişletmez; kanıtsız mükemmellik iddiası yok; kütüphanede OP-01 ULTIMATE varsayılanı; OP-06 nihai ürün; OP-09 kısa sürüm; kapanış talimatı kullanıcı tarafından isteğe bağlı açık seçimle hazırlanır | S,U | PASS |
+| T04-02 | Kişisel komut CRUD ve geri alma | AC-T04-02 | Oluşturma/düzenleme/silme, önceki geçerli düzenlemeye dönme ve fabrika metnini geri alma; hazır kaynak değişmez; silinen seçime anlaşılır güvenli varsayılan; aktif oturum etkilenmez; silme/düzenleme hatasında önceki geçerli kayıt korunur | U | PASS |
+| T04-03 | Favori, son kullanılan ve varsayılan | AC-T04-03 | Yerel favori, son kullanılan ve varsayılan komutlar doğru sırada; sohbet bazlı seçim varsayılandan bağımsız; kayıtlı kimlik silinirse açık durum | U | PASS |
+| T04-04 | Komut bütünlüğü ve önizleme | AC-T04-04 | Boş, sınır altı/üstü, Unicode ve satır sonu testleri; seçilen/önizlenen/kaydedilen/hazırlanan nihai metin eşit; sessiz kırpma yok; kullanıcı izni dışında değişiklik yok | U,I | PASS |
 
 ### T05 — Dinamik oluşturucu
 
@@ -295,7 +295,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T03: yerel veri şeması, seri yazıcı, kurtarma, geçiş, kopyalama ve JSON yedek modülleri ile yetkili mesajlaşma eklendi. CI kanıtı bekliyor; T03 IN_PROGRESS. RELEASE_READY=false.
 - T03 kabulü: kaynak d2c0e26247a65c138655f6727d9c3691fcb8323d, Foundation CI #4 (run 53179239605, job 164678897411), 11/11 Node test PASS, fail 0, skip 0; önceki temel test grubunda 10 alt senaryo, T03 için 9 test grubu. İki hedefli düzeltme: alan sırasından bağımsız yazım doğrulaması ve belirsiz yazım/geçişte önceki ya da daha yeni geçerli şemanın korunması. T03 6/6 PASS (yerel hizmet/mesaj fixture kabulü; gerçek UI T08, gerçek Edge T12). 15/55 AC, 3/12 paket PASS. T07-03/04 blokajı sürüyor. RELEASE_READY=false.
 - T04: TR/EN katalog, kişisel komut kütüphanesi, revizyonlu düzenleme/geri alma ve önizleme/hazırlama mesajları eklendi. CI kabulü bekliyor. RELEASE_READY=false.
-- Sonraki: T04 CI kabulü, gerekli düzeltme, T05.
+- T04 kabulü: kaynak 5878a4852f960c244b4b1eb54d353130584c30b0, Foundation CI #5 (run 53180065399, job 164681524176), 16/16 Node test PASS, fail 0, skip 0; T04 beş test grubu. 10 çift dilli şablon, kişisel CRUD, favori/recent/varsayılan, açık kapanış seçimi, revizyonlu önizleme ve hazırlama. Yerel hizmet/mesaj kabulü, gerçek UI T08, aktif oturum metin görüntüsü T06. T04 4/4 PASS; 19/55 AC, 4/12 paket PASS. T07-03/04 blokajı değişmedi. RELEASE_READY=false.
+- Sonraki: T05-01 — deterministik dinamik komut oluşturucu.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
