@@ -6,7 +6,7 @@ const read=p=>readFileSync(p,"utf8");
 test("manifest and runtime boundaries",()=>{
  const m=JSON.parse(read("manifest.json")),p=JSON.parse(read("package.json"));
  assert.equal(m.manifest_version,3);assert.deepEqual(m.permissions,["storage","sidePanel","notifications","alarms"]);assert.equal(m.side_panel.default_path,m.action.default_popup);assert.ok(existsSync(m.icons["48"]));
- assert.deepEqual(m.host_permissions,["https://chatgpt.com/*","https://chat.openai.com/*"]);assert.equal(m.content_scripts,undefined);assert.deepEqual(m.optional_permissions,["power"]);assert.ok(!m.permissions.includes("tabs")&&!m.permissions.includes("scripting"));
+ assert.deepEqual(m.host_permissions,["https://chatgpt.com/*","https://chat.openai.com/*"]);assert.equal(m.content_scripts,undefined);assert.deepEqual(m.optional_permissions,["power","scripting"]);assert.ok(!m.permissions.includes("tabs")&&!m.permissions.includes("scripting"));
  assert.ok(existsSync(m.background.service_worker));assert.ok(existsSync(m.action.default_popup));
  assert.equal(p.dependencies,undefined);
  for(const x of read(m.action.default_popup).matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(existsSync(join(dirname(m.action.default_popup),x[1])));
@@ -16,7 +16,7 @@ test("manifest and runtime boundaries",()=>{
  for(const p of paths)visit(p);
 });
 
-test("T10 production source: local CSP, no network or injection sinks",()=>{
+test("T10 production source: local CSP, no network or arbitrary injection sinks",()=>{
  const m=JSON.parse(read("manifest.json"));
  assert.match(m.content_security_policy.extension_pages,/connect-src 'none'/);
  assert.match(m.content_security_policy.extension_pages,/object-src 'none'/);
@@ -24,6 +24,14 @@ test("T10 production source: local CSP, no network or injection sinks",()=>{
  assert.equal(m.externally_connectable,undefined);assert.equal(m.web_accessible_resources,undefined);
  for(const path of readdirSync("src",{recursive:true}).filter(x=>x.endsWith(".js"))){
   const s=read(join("src",path));
-  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|eval)\s*\(|\.innerHTML\s*=|\.insertAdjacentHTML\s*\(|chrome\.scripting\b/,path);
+  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|eval)\s*\(|\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/,path);
+  if(path!=="background.js")assert.doesNotMatch(s,/chrome\.scripting\b/,path);
+  if(path==="background.js")assert.equal([...s.matchAll(/chrome\.scripting\.executeScript\(/g)].length,1);
  }
+});
+
+test("T07 live probe is isolated, control-only and has no mutation or content extraction sinks",()=>{
+ const s=read("src/adapters/chatgpt/live-probe.js");
+ assert.doesNotMatch(s,/\b(?:textContent|innerText|innerHTML|outerHTML|cookie|localStorage|sessionStorage|value|click|dispatchEvent|execCommand|MutationObserver)\s*(?:[.(=;])/);
+ assert.match(s,/frameIds:\[0\],world:"ISOLATED",func:readLiveControls/);
 });

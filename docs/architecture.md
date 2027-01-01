@@ -143,3 +143,7 @@ Tek store, v3 checkpoint optional transfer kaydı: history (en fazla 500 önceki
 - Exact pause yalnız prepare/resume kuyruğunu iptal eder; eski PAUSED görünümünden gelen pause, yürüyen devir commit'ini stop'a dönüştürmez. Stop hâlâ tüm ilgili işlemleri iptal eder. Kimlik/revizyon/yazım/kapasite hatalarına açık TR/EN çözüm metni eklendi.
 
 - T07-12/13 yerel watchdog: native metadata discovery transient CONNECTION_LOST/UNKNOWN_STATE için yalnız etkin ve halted olmayan oturum varsa 250 ve 750 ms en çok iki salt okunur yeniden gözlem. İzin reddi, offline, stop epoch ve pasif durum retry yok; hata eşiğinde güvenli müdahale. Pending handoff eski onayı ilk hatada geçersizleşir, başarı yeni gönderim/sohbet yetkisi vermez. Sekme metadata olayları bir queued scan ve en çok 500 ID ile birleştirilir; çalışan scan sırasında gelen olay bir sonraki scan, başlık-only olay yok. Devir hata tanılaması anonim allowlist. Gerçek sağlayıcı/OS bellek baskısı ve saha ayrı.
+
+## Tarayıcı canlı kontrol ön geliştirmesi
+
+Kullanıcı açık düğmeyle optional scripting izni ister. Tek top-frame ISOLATED executeScript, exact native tab/chat/scope önce/sonra, içeride exact origin/path ve görünür dar composer/send/stop kontrolü; yalnız enum döner. Anlık ipucu, teslim/yanıt tamamlanma veya işlem yetkisi değil. Mesaj/taslak değeri, model çıktı/metin, DOM değişikliği, submit, kalıcı log, listener, timer veya otomatik gözlem yok. Permission/route/çelişki belirsizse hata veya UNKNOWN. Belge bekleniyor; gerçek Edge ve otomasyon uygunluğu ayrı. Mevcut manuel/fixture sayaç korunur.

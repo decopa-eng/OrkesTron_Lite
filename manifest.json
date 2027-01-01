@@ -34,6 +34,7 @@
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
   },
   "optional_permissions": [
-    "power"
+    "power",
+    "scripting"
   ]
 }

@@ -1,4 +1,12 @@
 const EN=Object.freeze({
+  "Canlı kontrolü oku":"Read live controls",
+  "Canlı kontrol okunamadı; sohbeti açıp yeniden kontrol edin.":"Could not read live controls; open the chat and check again.",
+  "Yanıt üretiliyor olabilir.":"A response may be generating.",
+  "Gönderim kontrolü etkin görünüyor.":"The send control appears enabled.",
+  "Gönderim kontrolü devre dışı görünüyor.":"The send control appears disabled.",
+  "Canlı kontrol belirsiz.":"Live controls are ambiguous.",
+  "Anlık ipucu; gönderim veya tamamlanma kanıtı değildir.":"Snapshot hint; not delivery or completion evidence.",
+
   "Yerel sohbet kimliği uyuşmuyor; kayıt inceleme gerektiriyor.":"Local conversation identity mismatch; review the record.",
   "Oturum değişti; listeyi yenileyin.":"The session changed; refresh the list.",
   "Oturum bulunamadı; listeyi yenileyin.":"Session not found; refresh the list.",
