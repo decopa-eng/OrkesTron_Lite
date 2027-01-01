@@ -4,6 +4,7 @@ import {createSessions} from "../src/services/sessions.js";
 import {createSettingsStore} from "../src/services/settings-store.js";
 import {createCommandLibrary} from "../src/services/command-library.js";
 import {defaultSettings} from "../src/core/settings-schema.js";
+import {createHandler} from "../src/services/messaging.js";
 import {createChatTargets} from "../src/services/chat-targets.js";
 import {createTabAdapter} from "../src/adapters/chatgpt/tabs.js";
 const uuid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
@@ -113,4 +114,24 @@ test("R07 bounded history rejects further reservation without losing current mas
  const f=fixture(),a=await f.start();
  await f.store.updateSessionState(d=>({...d,checkpoints:{...d.checkpoints,[key(1)]:{...d.checkpoints[key(1)],count:500,segment:{index:501,startCount:500,activeMs:0},transfer:{scope:"normal",history:Array.from({length:500},(_,i)=>key(i+2)),pending:null}}}}));
  const before=await f.store.read();await assert.rejects(f.begin(a),/ROLLOVER_CAPACITY/);assert.deepEqual(await f.store.read(),before);
+});
+
+test("R07 runtime handoff requires authorized sender and exact attestations; stale cancel cannot stop another session",async()=>{
+ const f=fixture(false),a=await f.start(),url="chrome-extension://test/src/ui/popup.html",sender={id:"test",url};
+ const h=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"test",allowedUrls:[url],settingsStore:f.store,commandLibrary:f.library,sessions:f.s,chatTargets:f.targets});
+ const send=(type,fields,who=sender)=>h({version:1,type,...fields},who);
+ const reserve={tabId:1,chatKey:key(1),id:a.id,revision:await f.revision(),confirmed:true,safeState:true,limitKind:"none"};
+ assert.equal((await send("ui.targets.rolloverReserve",reserve,{...sender,id:"foreign"})).error,"UNAUTHORIZED");
+ assert.equal((await send("ui.targets.rolloverReserve",{...reserve,scope:"normal"})).error,"INVALID_REQUEST");
+ assert.equal((await send("ui.targets.rolloverReserve",{...reserve,limitKind:"quota"})).error,"ROLLOVER_REQUIRED");
+ const b=await send("ui.targets.rolloverReserve",reserve);assert.equal(b.ok,true);
+ f.rows.set(2,f.tab(2));
+ const config={sourceKey:key(1),id:a.id,tabId:2,chatKey:key(2),operationId:b.data.rolloverPending.id,revision:await f.revision(),confirmed:true,newChat:true,contextReady:false,safeState:true};
+ assert.equal((await send("ui.targets.rolloverCommit",config)).error,"INVALID_REQUEST");
+ f.rows.delete(1);
+ const cancel={sourceKey:key(1),id:a.id,operationId:b.data.rolloverPending.id};
+ assert.equal((await send("ui.targets.rolloverCancel",{...cancel,operationId:"wrong"})).error,"ROLLOVER_STALE");
+ assert.equal((await send("ui.targets.rolloverCancel",cancel)).ok,true);
+ assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
+ const fresh=await f.start();assert.equal((await send("ui.targets.rolloverCancel",cancel)).error,"SESSION_STALE");assert.equal((await f.s.status(identity(1),fresh.id)).phase,"READY");
 });

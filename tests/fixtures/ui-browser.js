@@ -104,6 +104,9 @@ try{
  // Manual rollover via real extension UI and handler; native tabs and user actions simulated.
  $("advanced-chat").open=true;$("rollover-enabled").checked=true;$("rollover-enabled").dispatchEvent(new Event("change"));
  await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled,"R07 enable");
+ $("rollover-turns").checked=true;$("rollover-turns").dispatchEvent(new Event("change"));await until(()=>!$("rollover-interval").disabled&&!$("start").disabled,"R07 interval enabled");
+ change("rollover-interval","0");await until(()=>$("rollover-interval").getAttribute("aria-invalid")==="true","R07 invalid interval");
+ $("rollover-turns").checked=false;$("rollover-turns").dispatchEvent(new Event("change"));await until(()=>!$("start").disabled&&$("rollover-interval-box").hidden&&db["ol.settings"].data.chats[key].settings.rollover.turnInterval===10,"R07 inactive invalid field recover");
  click("start");await until(()=>!$("copy").disabled,"R07 ready");
  $("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");
  await until(()=>!$("handoff-panel").hidden&&$("resume").disabled&&!$("handoff-cancel").disabled,"R07 reserved");
@@ -129,7 +132,10 @@ try{
  iframe.style.width="640px";await new Promise(r=>setTimeout(r,50));check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"640px layout overflows");iframe.remove();
  tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
+ click("start");await until(()=>!$("copy").disabled,"R07 second ready");$("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");await until(()=>!$("handoff-panel").hidden&&!$("handoff-cancel").disabled,"R07 second pending");
  allowed=false;chrome.permissions.onRemoved.emit({origins:["https://chatgpt.com/*"]});await until(()=>$("target-panel").hidden&&!$("builder-save").disabled,"permission loss");check(!$("error").hidden,"permission error");
  check($("library-command").options.length>=10,"library independent of tabs");
+ check(!$("handoff-panel").hidden&&$("handoff-commit").disabled&&!$("handoff-cancel").disabled,"R07 local cancel available on permission loss");
+ click("handoff-cancel");await until(()=>$("handoff-panel").hidden&&db["ol.settings"].data.checkpoints[key].session.phase==="STOPPED","R07 offline cancel");
  result.textContent="PASS";
 }catch(e){result.textContent="FAIL: "+e.message}

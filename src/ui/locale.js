@@ -1,4 +1,5 @@
 const EN=Object.freeze({
+  "Limit nedeniyle durdur":"Stop due to limit",
   "Seçili devir yöntemi kullanılamıyor. Aktif oturumun ayarı değişmez.":"Selected rollover method unavailable. Active settings are unchanged.",
   "Akıllı sohbet devri":"Smart conversation rollover",
   "Sohbet uzunluğu koşulu":"Conversation length condition",

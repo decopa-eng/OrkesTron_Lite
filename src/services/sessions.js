@@ -250,6 +250,16 @@ export function createSessions(store,{
   });
   clearLocal(key);clearLocal(dest);return summary(next.data.checkpoints[dest]);
  }
+ // Cancel is a reduction of authority, independent of host permission or target availability.
+ async function cancelRollover(identity,id,operationId){
+  const key=verifiedChat(identity);
+  const next=await update(d=>{
+   const cp=checked(d,key,id);
+   assert(validToken(operationId)&&cp.transfer?.pending?.id===operationId,"ROLLOVER_STALE");
+   return replace(d,key,stopRecord(cp));
+  });
+  clearLocal(key);return summary(next.data.checkpoints[key]);
+ }
  async function suspend(identity,id){
   const key=verifiedChat(identity);
   const next=await update(d=>{
@@ -301,6 +311,7 @@ export function createSessions(store,{
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
+  cancelRollover:(identity,id,operationId)=>serial(()=>command(()=>cancelRollover(identity,id,operationId))),
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
   transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),
   suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id))),

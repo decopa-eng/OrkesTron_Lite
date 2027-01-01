@@ -17,6 +17,9 @@ const manualAvailable=()=>view?.capabilities?.manualRollover==="AVAILABLE";
 const rolloverFields=["rollover-enabled","rollover-length","rollover-turns","rollover-interval","rollover-time","rollover-seconds","rollover-method"];
 const handoff=()=>view?.handoffs?.find(h=>h.operationId===$("handoff-source").value);
 const candidate=()=>handoff()?.candidates.find(c=>String(c.tabId)===$("handoff-candidate").value);
+const stopForLimit=()=>["quota","unknown"].includes($("rollover-limit-kind").value);
+const numericFields=["turn-limit","delay","rollover-interval","rollover-seconds"];
+function clearNumericErrors(){for(const id of numericFields)$(id).removeAttribute("aria-invalid")}
 function clearHandoffChecks(){for(const id of ["handoff-new","handoff-context","handoff-safe"])$(id).checked=false}
 function renderHandoffCandidates(){const h=handoff();options("handoff-candidate",[["",t("Yeni hedef seçin")],...(h?.candidates??[]).map(c=>[String(c.tabId),(c.title||t("Başlıksız sohbet"))+" · "+c.chatKey.slice(-12)])],"");clearHandoffChecks();}
 function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
@@ -61,8 +64,10 @@ function controls(){
  for(const id of rolloverFields)setDisabled(id,busy||!r?.chatKey||id!=="rollover-enabled"&&!$("rollover-enabled").checked);
  $("rollover-interval-box").hidden=!$("rollover-enabled").checked||!$("rollover-turns").checked;
  $("rollover-seconds-box").hidden=!$("rollover-enabled").checked||!$("rollover-time").checked;
- setDisabled("rollover-begin",busy||invalidSettings||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!$("rollover-safe").checked);
- setDisabled("rollover-safe",busy||phase!=="READY"||active?.enabled!==true);
+ $("rollover-actions").hidden=!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm";
+ $("rollover-begin").textContent=t(stopForLimit()?"Limit nedeniyle durdur":"Devir için duraklat");
+ setDisabled("rollover-begin",busy||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!stopForLimit()&&(invalidSettings||!$("rollover-safe").checked));
+ setDisabled("rollover-safe",busy||phase!=="READY"||active?.enabled!==true||stopForLimit());
  setDisabled("rollover-limit-kind",busy||phase!=="READY"||active?.enabled!==true);
  for(const id of ["handoff-source","handoff-candidate","handoff-new","handoff-context","handoff-safe"])setDisabled(id,busy);
  setDisabled("handoff-commit",busy||!handoff()||!candidate()||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked));
@@ -122,11 +127,11 @@ async function refresh(){
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
  let data;
- try{data=await api("ui.targets.list")}catch(e){problem(e);data={revision:null,rows:[],sessions:[]}}
+ try{data=await api("ui.targets.list")}catch(e){problem(e);data={revision:null,rows:[],sessions:[],handoffs:[]};try{const local=await api("ui.sessions.list");data.handoffs=local.filter(s=>s.rolloverPending).map(s=>({sourceKey:s.chatKey,masterId:s.id,operationId:s.rolloverPending.id,phase:s.phase,count:s.count,turnLimit:s.turnLimit,candidates:[]}))}catch{}}
  view=data;renderHandoffs();$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";library=await api("ui.commands.list",{language});
  rows=groupRows(view);
  if(!rows.some(r=>r.key===primary&&r.chatKey)){primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
- invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
+ invalidSettings=false;clearNumericErrors();renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
 }
 async function run(fn,{reload=true}={}){
  if(busy)return;
@@ -136,15 +141,15 @@ async function run(fn,{reload=true}={}){
  catch(e){problem(e)}
  finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
-function chooseTarget(key){if(busy)return;$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
+function chooseTarget(key){if(busy)return;$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
 function saveTarget(){
  const r=row();if(!r)return;
  invalidSettings=true;preview=null;closeBatch();controls();
  void run(async()=>{
   let s;
-  try{s={...r.settings,commandId:$("command").value,turnLimit:positiveInteger($("turn-limit").value),delaySeconds:positiveInteger($("delay").value,3,300),mode:$("session-mode").value,sound:$("sound").checked,rollover:{enabled:$("rollover-enabled").checked,length:$("rollover-length").checked,turns:$("rollover-turns").checked,turnInterval:positiveInteger($("rollover-interval").value),time:$("rollover-time").checked,seconds:positiveInteger($("rollover-seconds").value,1,MAX_ACTIVE_SECONDS),method:$("rollover-method").value}}}
+  try{s={...r.settings,commandId:$("command").value,turnLimit:positiveInteger($("turn-limit").value),delaySeconds:positiveInteger($("delay").value,3,300),mode:$("session-mode").value,sound:$("sound").checked,rollover:{enabled:$("rollover-enabled").checked,length:$("rollover-length").checked,turns:$("rollover-turns").checked,turnInterval:$("rollover-enabled").checked&&$("rollover-turns").checked?positiveInteger($("rollover-interval").value):r.settings.rollover.turnInterval,time:$("rollover-time").checked,seconds:$("rollover-enabled").checked&&$("rollover-time").checked?positiveInteger($("rollover-seconds").value,1,MAX_ACTIVE_SECONDS):r.settings.rollover.seconds,method:$("rollover-method").value}}}
   catch(e){for(const [id,min,max] of [["turn-limit",1,Number.MAX_SAFE_INTEGER],["delay",3,300],["rollover-interval",1,Number.MAX_SAFE_INTEGER],["rollover-seconds",1,MAX_ACTIVE_SECONDS]]){try{positiveInteger($(id).value,min,max);$(id).removeAttribute("aria-invalid")}catch{$(id).setAttribute("aria-invalid","true")}}throw e}
-  await api("ui.targets.saveChecked",{...targetOf(r),settings:s,favorite:$("favorite-chat").checked,revision:view.revision});invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");closeBatch();
+  await api("ui.targets.saveChecked",{...targetOf(r),settings:s,favorite:$("favorite-chat").checked,revision:view.revision});invalidSettings=false;clearNumericErrors();closeBatch();
  });
 }
 function reportBatch(result){$("batch-results").replaceChildren(...result.map(x=>textNode("p",((rows.find(r=>r.chatKey===x.chatKey)?.title)||x.chatKey)+" — "+(x.ok?t("Tamamlandı"):t(errors[x.error]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.")))))}
@@ -179,12 +184,13 @@ bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
 bind("copy","click",()=>run(async()=>{const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch)throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
 bind("rollover-safe","change",controls);
-bind("rollover-begin","click",()=>run(async()=>{const r=row(),e=epoch;if(!r?.session||!$("rollover-safe").checked)throw Error("SESSION_CONFIRMATION_REQUIRED");const limitKind=$("rollover-limit-kind").value;if(limitKind==="quota"||limitKind==="unknown"){await api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"stop",confirmed:false});return}await api("ui.targets.rolloverReserve",{...targetOf(r),id:r.session.id,revision:view.revision,confirmed:true,safeState:true,limitKind});if(e!==epoch)throw Error("SESSION_HALTED")}));
+bind("rollover-limit-kind","change",()=>{$("rollover-safe").checked=false;controls()});
+bind("rollover-begin","click",()=>run(async()=>{const r=row(),e=epoch;if(!r?.session)throw Error("SESSION_CONFIRMATION_REQUIRED");const limitKind=$("rollover-limit-kind").value;if(stopForLimit()){await api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"stop",confirmed:false});return}if(!$("rollover-safe").checked)throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverReserve",{...targetOf(r),id:r.session.id,revision:view.revision,confirmed:true,safeState:true,limitKind});if(e!==epoch)throw Error("SESSION_HALTED")}));
 bind("handoff-source","change",()=>{renderHandoffCandidates();controls()});
 bind("handoff-candidate","change",()=>{clearHandoffChecks();controls()});
 for(const id of ["handoff-new","handoff-context","handoff-safe"])bind(id,"change",controls);
 bind("handoff-commit","click",()=>run(async()=>{const h=handoff(),c=candidate(),e=epoch;if(!h||!c||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked))throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverCommit",{sourceKey:h.sourceKey,id:h.masterId,tabId:c.tabId,chatKey:c.chatKey,operationId:h.operationId,revision:view.revision,confirmed:true,newChat:true,contextReady:true,safeState:true});if(e!==epoch)throw Error("SESSION_HALTED");primary=c.chatKey}));
-bind("handoff-cancel","click",()=>run(async()=>{const h=handoff();if(h)await api("ui.targets.stopSelected",{keys:[h.sourceKey]})}));
+bind("handoff-cancel","click",()=>run(async()=>{const h=handoff();if(h)await api("ui.targets.rolloverCancel",{sourceKey:h.sourceKey,id:h.masterId,operationId:h.operationId})}));
 bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
 bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetOf(row()),expectedSettings:row().settings})));
 bind("batch-review","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");
