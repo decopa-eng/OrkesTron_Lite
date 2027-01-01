@@ -13,6 +13,7 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   function cleanup(){const owned=doc.defaultView[marker];if(owned?.id===operationId){owned.controller.abort();doc.defaultView.clearTimeout(owned.timeout);delete doc.defaultView[marker]}}
   if(action==="cleanup"){cleanup();return {status:"CLEANED"}}
   if(action==="observe"&&(doc.defaultView[marker]?.id!==operationId||doc.defaultView[marker].interrupted))return unknown();
+  if((action==="sample"||action==="submit")&&doc.defaultView[marker])return unknown();
   const visible=e=>{const s=doc.defaultView.getComputedStyle(e);return !e.closest('[inert],[hidden],[aria-hidden="true"]')&&e.getClientRects().length>0&&s.visibility==="visible"&&s.display!=="none"&&s.opacity!=="0"};
   const shown=(q,root=doc)=>Array.from(root.querySelectorAll(q)).filter(visible);
   const blocked=()=>shown('[role="alert"],[role="alertdialog"],[aria-modal="true"],[data-testid="error-message"],[data-testid="rate-limit-message"],[data-testid="conversation-limit-message"]').length>0;
@@ -57,7 +58,7 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   // Background grants a single exact document-bound attempt, after durable reservation.
   const grant=await chrome.runtime.sendMessage({version:1,type:"live.authorize",operationId});
   if(grant?.ok!==true)return unknown();
-  const fresh=inspect();if(!fresh||fresh.editor!==first.editor||!fresh.empty||fresh.generating||fresh.role!=="assistant"||fresh.turn!==baseline)return unknown();
+  const fresh=inspect();if(doc.defaultView[marker]||!fresh||fresh.editor!==first.editor||!fresh.empty||fresh.generating||fresh.role!=="assistant"||fresh.turn!==baseline)return unknown();
   // Only the empty editor; never select, replace or clear a user's draft.
   fresh.editor.focus();
   if(doc.activeElement!==fresh.editor)return unknown();
@@ -156,7 +157,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    if(b.turn!==s.turn||b.user!==s.user||b.role!=="assistant"||b.generating||!b.ready||b.draft!=="empty"||second.mono-first.mono<1500||second.mono-first.mono>MAX_SAMPLE_GAP_MS||Math.abs((second.wall-first.wall)-(second.mono-first.mono))>2000)fail("INVALID_TRANSITION");
    guard(t);t.reserving=true;const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope},()=>guard(t));
    t.op={chatKey:key,sessionId:id,operationId:reserved.operationId};t.text=reserved.text;
-   const proof=beginEvidence(t.op,second);t.started=second.mono;
+   const proof=beginEvidence(t.op,second);t.started=second.mono;t.startedWall=second.wall;
    const result=await read(t,"submit",t.docId);
    if(result.result?.status!=="ATTEMPTED"||Object.keys(result.result).length!==1||t.grant!==2)fail("UNCERTAIN_OUTCOME");
    t.job=monitor(t,proof);
@@ -169,9 +170,10 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
   try{
    if(!t||sender.tab?.id!==t.tabId||sender.documentId!==t.docId||sender.origin!==t.expected.origin||new URL(sender.url).origin!==t.expected.origin||new URL(sender.url).pathname.replace(/\/$/,"")!==t.expected.path)fail("UNAUTHORIZED");
    const expected=message.type==="live.authorize"?0:1;
-   if(t.grant!==expected||t.authorizing)fail("UNAUTHORIZED");
+   const fresh=()=>{const elapsed=clock.monotonic()-t.started,wall=clock.wall()-t.startedWall;if(!Number.isFinite(elapsed)||!Number.isFinite(wall)||elapsed<0||elapsed>MAX_SAMPLE_GAP_MS||wall<0||Math.abs(elapsed-wall)>2000)fail("UNAUTHORIZED")};
+   if(t.grant!==expected||t.authorizing)fail("UNAUTHORIZED");fresh();
    t.authorizing=true;
-   try{const row=await verify(t);if(!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");t.grant++;return {ok:true}}finally{t.authorizing=false}
+   try{const row=await verify(t);if(!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");fresh();t.grant++;return {ok:true}}finally{t.authorizing=false}
   }catch{return {ok:false}}
  }
  return {send,authorize,invalidate:(tabId,key)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key))t.canceled=true},settled:key=>active.get(key)?.job??Promise.resolve(null)};

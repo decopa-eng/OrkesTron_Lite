@@ -29,7 +29,7 @@ async function fixture(options={}){
    assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},{...sender,documentId:"wrong"})).ok,false);
    assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},sender)).ok,true);
    assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},sender)).ok,false);
-   await options.beforeCommit?.(controller);
+   await options.beforeCommit?.(controller, n=>ms+=n);
    const grant=await controller.authorize({version:1,type:"live.commit",operationId},sender);
    if(grant.ok){clicks++;result={status:"ATTEMPTED"}}else result={status:"UNKNOWN"};
   }else if(action==="cleanup")result={status:"CLEANED"};
@@ -56,4 +56,10 @@ test("confirmed live controller revokes exact grant before click on stop, never 
 });
 test("confirmed mode retains existing wait and single counter, not synthetic authority",async()=>{
  const f=await fixture({limit:2});f.setQueue(good());await f.send();const result=await f.controller.settled(key);assert.equal(result.count,1);assert.equal(result.phase,"WAITING");assert.equal(f.clicks(),1);await assert.rejects(f.sessions.reserveFixture(identity,f.session.id),/MODE_BLOCKED/);
+});
+
+test("confirmed live controller never clicks after native grant age exceeds freshness bound",async()=>{
+ const f=await fixture({beforeCommit:(_,advance)=>advance(5001)});
+ await assert.rejects(f.send(),/UNCERTAIN_OUTCOME/);assert.equal(f.clicks(),0);
+ assert.equal((await f.sessions.status(identity,f.session.id)).phase,"INTERVENTION_REQUIRED");
 });

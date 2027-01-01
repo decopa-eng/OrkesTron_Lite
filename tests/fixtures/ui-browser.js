@@ -1,4 +1,4 @@
-import {livePageAction} from "/src/adapters/chatgpt/live-send.js";
+import {livePageAction,createLiveSend} from "/src/adapters/chatgpt/live-send.js";
 import {readLiveControls,createLiveProbe} from "/src/adapters/chatgpt/live-probe.js";
 import {createProtection} from "/src/services/protection.js";
 import {createSettingsStore} from "/src/services/settings-store.js";
@@ -22,7 +22,7 @@ const identity={provider:"chatgpt",conversationId:A,verified:true};
 const tab=(id,uuid,title,active=false)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,title,active,autoDiscardable:true});
 const tabs=new Map([[1,tab(1,A,"Alpha",true)],[2,tab(2,B,"Beta")],[3,tab(3,A,"Alpha duplicate")],[4,{id:4,windowId:1,url:"https://chatgpt.com/",title:"Unknown"}]]);
 const db={},area={async get(k){return Object.hasOwn(db,k)?{[k]:structuredClone(db[k])}:{}},async set(v){Object.assign(db,structuredClone(v))}};
-const store=createSettingsStore(area),sessions=createSessions(store,{manualRollover:true}),library=createCommandLibrary(store);
+const store=createSettingsStore(area),sessions=createSessions(store,{manualRollover:true,liveConfirmed:true}),library=createCommandLibrary(store);
 let focused=null,copied=null,allowed=true;
 const adapter=createTabAdapter({tabs:{async query(){return [...tabs.values()]},async get(i){if(!tabs.has(i))throw Error("closed");return tabs.get(i)},async update(i){focused=i;tabs.get(i).active=true}},windows:{async update(){}},permissions:{async contains(){return allowed}}});
 const powerCalls=[];let powerGranted=false;
@@ -178,5 +178,36 @@ try{
  check($("library-command").options.length>=10,"library independent of tabs");
  check(!$("handoff-panel").hidden&&$("handoff-commit").disabled&&!$("handoff-cancel").disabled,"R07 local cancel available on permission loss");
  click("handoff-cancel");await until(()=>$("handoff-panel").hidden&&db["ol.settings"].data.checkpoints[key].session.phase==="STOPPED","R07 offline cancel");
+ // Enable the experimental capability only for this final user-driven UI scenario.
+ allowed=true;
+ let liveMs=0,obs=0,attempts=0;
+ const origin="https://chatgpt.com",path="/c/"+A,docId="confirmed-document";
+ const sample=(role,turn,user,match,generating,ready)=>({status:"OK",role,turn,user,match,generating,ready,draft:"empty"});
+ const live=createLiveSend({adapter,permissions:{async contains(){return scriptGranted}},sessions,extensionId:"fixture",delay:async n=>{liveMs+=n},clock:{monotonic:()=>liveMs,wall:()=>10000+liveMs},execute:async config=>{
+  const [expected,action,text,baseline,operationId]=config.args;
+  check(expected.origin===origin&&expected.path===path,"confirmed exact route");
+  let payload;
+  if(action==="sample")payload=sample("assistant","old-assistant","old-user",false,false,true);
+  else if(action==="submit"){
+   check(text===db["ol.settings"].data.checkpoints[key].session.text&&baseline==="old-assistant","confirmed exact immutable prompt");
+   const sender={id:"fixture",frameId:0,documentId:docId,origin,url:origin+path,tab:{id:1}};
+   check((await live.authorize({version:1,type:"live.authorize",operationId},sender)).ok,"confirmed grant");
+   check((await live.authorize({version:1,type:"live.commit",operationId},sender)).ok,"confirmed commit");
+   attempts++;payload={status:"ATTEMPTED"};
+  }else if(action==="cleanup")payload={status:"CLEANED"};
+  else{obs++;payload=obs===1?sample("user","new-user","new-user",true,false,false):sample("assistant","new-assistant","new-user",true,obs===2,obs>2)}
+  return [{frameId:0,documentId:docId,result:payload}];
+ }});
+ Object.assign(targets,createChatTargets({adapter,store,sessions,library,protection,manualRollover:true,liveSend:live}));
+ click("refresh");await until(()=>$("target-heading").textContent==="Alpha"&&!$("session-mode").disabled&&!$("session-mode").querySelector('option[value="confirm"]').disabled,"confirmed mode available");
+ $("rollover-enabled").checked=false;$("rollover-enabled").dispatchEvent(new Event("change"));await until(()=>!$("start").disabled&&!db["ol.settings"].data.chats[key].settings.rollover.enabled,"confirmed no rollover");
+ change("session-mode","confirm");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.mode==="confirm","confirmed settings");
+ change("turn-limit","1");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===1,"confirmed target");
+ click("start");await until(()=>!$("live-send-panel").hidden&&!$("live-send").disabled,"confirmed armed");
+ check($("copy").disabled&&attempts===0,"confirmed start is not send");
+ click("live-send");await until(()=>db["ol.settings"].data.checkpoints[key].session.phase==="COMPLETE","confirmed result completed");
+ await until(()=>!$("refresh").disabled,"confirmed UI ready");click("refresh");
+ await until(()=>$("live-send").disabled&&db["ol.settings"].data.checkpoints[key].count===1,"confirmed exactly once");
+ check(attempts===1,"confirmed one approved send");
  result.textContent="PASS";
 }catch(e){result.textContent="FAIL: "+e.message}
