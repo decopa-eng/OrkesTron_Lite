@@ -2,7 +2,8 @@
 
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
-Durum: **PLAN ONAY BEKLİYOR** · Uygulama turları 0/12 · RELEASE_READY=false  
+Revizyon: OLP-001-R04 · önceki plan ve kullanıcı onaylı kapsam korunur  
+Durum: **PLAN HAZIR — UYGULAMA BEKLİYOR** · Uygulama turları 0/12 · RELEASE_READY=false  
 Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
@@ -43,7 +44,7 @@ P1 — düşük karmaşıklıklı kullanılabilirlik: favori sohbetler, kompakt 
 | Seçili sohbetlere toplu ayar uygulama | 3 |
 | Normal günlük kullanım için gerekli ana ekran | 1 |
 
-İşlem sayısı tanımlı başlangıç durumundan sayılır; özel metin yazma, isteğe bağlı düzenleme ve gerekli güvenlik onayı ayrı ölçülür. Bu hedefler henüz ölçülmüş sonuç değildir. Yalnız desteklenen işlemler için geçerlidir; kullanıcı kontrolü ve açık onay azaltılmaz. UX kabul kimlikleri T01 matrisine eklenir, T10'da arayüz senaryolarıyla ve T12'de gerçek Edge ortamında doğrulanır.
+İşlem sayısı tanımlı başlangıç durumundan sayılır; özel metin yazma, isteğe bağlı düzenleme ve gerekli güvenlik onayı ayrı ölçülür. Bu hedefler henüz ölçülmüş sonuç değildir. Yalnız desteklenen işlemler için geçerlidir; kullanıcı kontrolü ve açık onay azaltılmaz. UX kabul kimlikleri T08/T09 ve T10-04 ile izlenir, T10'da arayüz senaryolarıyla ve T12'de gerçek Edge ortamında doğrulanır.
 
 ### OLP-POL-001 — Kapsam dışı özellikler ve ürün sadeliği (zorunlu)
 
@@ -83,34 +84,174 @@ Yeni isteğe bağlı özellik ancak tüm kriterler karşılanıyor ve kullanıc�
 
 KISS (en basit doğru çözüm), YAGNI (gereksiz geliştirme yok), SRP (tek temel sorumluluk), DRY (anlamlı tekrarları azalt), Fail-safe (belirsizlikte güvenli duruş), Least Privilege (minimum izin), Privacy by Design (veri gizliliği) ve Progressive Disclosure (gelişmiş seçenekler gerektiğinde görünür). Bu ilkeler performans, bakım kolaylığı, modülerlik ve kullanıcı deneyimiyle birlikte değerlendirilir; sayısal hedef veya kusursuzluk iddiası kanıt olmadan üretilmez.
 
-NEG-01–NEG-12 T01 kabul matrisinde izlenir. İlgili paketlerin kapsam incelemesinde uygulanır; T10'da tek toplu kapsam denetimi ve T11'de paket içeriği kontrolü yapılır. T12 yalnız gerçek saha gerektiren davranışları doğrular. Feature Gate için ayrı UI, puanlama sistemi veya çalışma zamanı modülü oluşturulmaz; bu bir geliştirme politikasıdır.
+NEG-01–NEG-12 bu plandaki kabul matrisinde T01-04 ve T10-01 ile izlenir. İlgili paketlerin kapsam incelemesinde uygulanır; T10'da tek toplu kapsam denetimi ve T11'de paket içeriği kontrolü yapılır. T12 yalnız gerçek saha gerektiren davranışları doğrular. Feature Gate için ayrı UI, puanlama sistemi veya çalışma zamanı modülü oluşturulmaz; bu bir geliştirme politikasıdır.
+
+### Dayanıklılık ve görünmeyen kullanılabilirlik gereksinimleri
+
+- Kurtarma: kayıtlı ayar ve doğrulanmış sayaç; yeniden açılışta açık kullanıcı işlemiyle sürdürme. Çift işlem ve aynı sohbetin birden çok sekmede açılması güvenli tek oturum olarak ele alınır. Kapanan sekme listeden çıkarılır, kayıtlı ayar yanlış sohbete bağlanmaz.
+- Sıralama: müdahale gereken, aktif, duraklatılmış, favori, hazır, tamamlanmış; ilk eşleşen öncelik, her sohbet bir satır, kararlı eşitlik sırası. Mevcut favori ve arama işlevi korunur.
+- Son geçerli ayar, hedefli sıfırlama, komut düzenlemesinde geri alma, toplu işlem sonucu, tam başlık erişimi, odak/kaydırma konumu ve boş liste açıklaması mevcut modüllerde karşılanır.
+- Bildirimler: normal devam, yanıt bekleme, sayaç ve kayıt sessiz; tamamlanma, müdahale, beklenmedik hata ve doğrulanmış kullanım sınırı için varsayılan yerel bildirim; aynı olay tekrar bildirilmez; tercih ve gerekli güvenlik uyarısı korunur.
+- Güncelleme ve kesintide şema uyumu, son geçerli kayıt, güvenli geri dönüş; sistem ölçeklendirmesi, DPI, çoklu monitör ve erişilebilirlik. Ayrı kurtarma/güncelleme/istatistik ekranı veya yeni büyük modül yok.
 
 ## 2. Uygulama sözleşmesi
 
 Her tur bir kapsam paketi; 12 paket öngörülür, süre veya tek konuşmada bitirme garantisi değildir. Bir paketin tamamlanması birden fazla konuşma turu gerektirebilir; gerekirse bölünür ve neden kaydedilir. Her yeni tur başında HEAD, WORK_PLAN.md ve önceki kanıtlar okunur. Mevcut geçerli sonucu tekrar üretmek yerine yeni değişiklik ve risk esas alınır. Çözülebilen kusurlar aynı turda giderilir; kaynak/araç/izin/saha engeli gerçek durumuyla kaydedilir, kanıt üretilmiş gibi gösterilmez.
 
-Durumlar: OPEN / IN_PROGRESS / BLOCKED / PASS. PASS yalnız teslimat mevcut, kabul kriterleri karşılanmış ve kanıt okunabiliyorsa verilir. BLOCKED, PASS değildir. Bağımsız işler engellenmiş bağımlılığa dokunmadan ilerleyebilir. Zorunlu kapı atlanmaz; kapsam değişikliği OLP-POL-002 Feature Gate ve kullanıcı onayıyla revize edilir. Uygulama turu yüzdesi = PASS paket sayısı / 12; bu efor, kalite veya yayın hazır olma yüzdesi değildir. Ürün gereksinimleri ayrıca kabul matrisiyle takip edilir.
+Durumlar: OPEN / IN_PROGRESS / BLOCKED / FAIL / PASS. NOT_TESTED kanıt seviyesidir, PASS değildir. PASS yalnız teslimat mevcut, kabul kriterleri karşılanmış ve kanıt okunabiliyorsa verilir. BLOCKED, PASS değildir. Bağımsız işler engellenmiş bağımlılığa dokunmadan ilerleyebilir. Zorunlu kapı atlanmaz; kapsam değişikliği OLP-POL-002 Feature Gate ve kullanıcı onayıyla revize edilir. Uygulama turu yüzdesi = PASS paket sayısı / 12; bu efor, kalite veya yayın hazır olma yüzdesi değildir. Ürün gereksinimleri aşağıdaki kabul matrisiyle takip edilir. Paket PASS tüm görevlerin ve gereken kanıt türlerinin PASS olmasına bağlıdır. Yerel teslimat hazır fakat saha bekliyorsa IN_PROGRESS (yerel hazır); gerçek engel varsa BLOCKED. İlerleme yüzdesi yalnız PASS paketlerine göre, alt görev PASS sayısı ayrıca raporlanır.
 
 Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, kaynak incelemesi, gerekli regresyon, düzeltme, etkilenen doğrulamanın tekrarı, commit/readback, durum ve sonraki adım. Gereksiz tekrar testleri, salt kozmetik revizyon ve ölçümsüz optimizasyon yok. Üretim dosyalarıyla ilgili her değişiklik izlenebilir commit'te olmalı; eşzamanlı başka değişiklik varsa ezilmez. Tam yerel test yalnız entegrasyon/RC kapılarında veya risk gerektirirse. Gerçek cihaz ve Edge saha kabulü en sonda; kullanıcıdan aynı geçerli kanıt tekrar istenmez. Test aracına erişim yoksa NOT TESTED/BLOCKED olarak kaydedilir. CI, ücretli hizmet veya yeni bağımlılık kullanıcıya dayatılmaz.
 
-## 3. Paketler
+## 3. Uygulama paketleri ve eksiksiz kabul matrisi
 
-| Tur | Durum | Önkoşul | Teslimat | Zorunlu kabul |
-|---|---|---|---|---|
-| T01 | OPEN | Plan onayı | Sabit 5.3.0 referans envanteri, yeniden kullanım/yayın yetkisi, ürün gereksinim matrisi ve kapsam dışı liste; uygun mekanizma kararı | Referans kimliği ve mevcut çalışma kanıtı ayrılmış; özel kaynaklar açık depoya izinsiz taşınmamış; otomatik devam için izinli/desteklenen yolun kanıtı veya açık blokaj kaydı; her gereksinim benzersiz kabul kimliğine bağlı; NEG-01–NEG-12 ve OLP-POL-001–003 izlenebilir |
-| T02 | OPEN | T01 mimari girdileri | MV3 iskeleti, modül sınırları, tek yönlü bağımlılıklar, mesaj/veri sözleşmeleri, test altyapısı | Manifest/başvuru yolları geçerli; üretim bağımlılığı yok; ChatGPT dışı host yok; modül döngüsü yok; yetki gerekçeleri belgeli; iskelet yüklenebilirlik kontrolü mevcut ortamda doğrulanmış |
-| T03 | OPEN | T02 | Yerel depolama, tipli varsayılanlar, otomatik ayar kaydı, sohbet bazlı ayarlar ve ayar kopyalama, son oturum kaydı, UI tercihleri, sınırlı JSON yedek/geri yükleme | Geçerli/geçersiz veri, çakışma, bozuk içe aktarma, sürüm uyumu ve iki sohbet izolasyonu; 49/50/51 ve daha yüksek geçerli devam sayıları kaydetme/yükleme, geçersiz değer reddi; hatada veri korunur; yeniden açılışta geçerli ayar/sayaç/tercih kalıcılığı; hedefli ayar kopyalama kimlik, sayaç, aktif durum ve gönderim iznini taşımaz; geri yükleme yeni gönderim başlatmaz |
-| T04 | OPEN | T03 | 10 profesyonel komut, TR/EN, kişisel komutlar, favoriler, son kullanılan komutlar, varsayılan, düzenleme, sohbet bazlı seçme | Hazır/kişisel komut ayrımı; Unicode, boş ve sınır uzunlukları; sessiz kesme yok; kullanıcı verisi ezilmez; son kullanılan ve favori komutlar doğru ve yerel olarak saklanır; önizlenen ve hazırlanan içerik eşit |
-| T05 | OPEN | T04 | Dinamik komut oluşturucu: iş türü, derinlik, seçilebilir ilkeler, rapor biçimi, ek talimat, önizleme | Deterministik çıktı, gereksiz tekrar azaltma, salt okunur görevlerde yetki çelişkisi önleme, sınır kontrolü; seçili/aktif oturum komutu habersiz değişmez; temel kullanım için oluşturucu zorunlu değil |
-| T06 | OPEN | T02, T03 | Modüler oturum durum makinesi, zamanlayıcı, sayaç, güvenlik ve ortak işlem sözleşmesi | Sentetik zaman/oturum testleri; iki sohbet bağımsız; durdurma, duraklatma, yeniden başlatma, kullanıcı tarafından belirlenen tur sınırı (49/50/51 ve daha yüksek değerler sentetik olarak; sayaç taşması veya sessiz kırpma yok), kimlik/bağlantı değişimi, belirsiz sonuçta güvenli duruş; doğrulanmış sayaç ve durumun saklanması, yeniden açılışta açık kullanıcı eylemi gerekliliği, toplu/acil durdurmanın güvenli davranışı; hiçbir canlı gönderim veya koruma gevşetme yok |
-| T07 | OPEN | T06, T01 mekanizma kararı | ChatGPT adaptör sınırı ve desteklenen kullanıcı kontrollü devam akışı; izinli yol bulunmuşsa ilgili entegrasyon, aksi halde otomatik yol BLOCKED | Normal/proje sohbeti ayrımı, doğru hedef, açık onay ve geri bildirim; manuel kopyalama/hedef geçişi; sentetik entegrasyon; yetki/limit atlatma yok; Onaylı ve Otomatik için ayrı sonuç ve açık blokajlar. Tam otomatik akış desteklenmiyorsa otomatik ürün kriteri kapanmaz |
-| T08 | OPEN | T03–T06; T07'nin mevcut sözleşmesi | Sade ana kontrol merkezi, sohbet keşfi/arama/sıralama/favori, tek işlemle sekmeye geçiş, durum/sayaç/kalan bekleme, seçili ve toplu kontroller/ayar kopyalama, hazır ve son kullanılan komutlar, isteğe bağlı oluşturucu, katlanabilir gelişmiş ayarlar | Yeni kullanıcı en fazla üç temel işlemle hazır komutu seçip kullanıcı kontrollü oturum başlatabilir; tekrar kullanımda kayıtlı ayarlarla tek açık işlem; 50 üzeri geçerli devam sayısı girilebilir, önizleme ve sayaç tutarlı; bozuk/eksik ayar anlaşılır; P0/P1 UX senaryoları ve işlem hedefleri karşılanır; seçim ve kopyalama hedefleri açık, gizli seçim riski yok; durum ve hata açıklaması doğrulanabilir; devre dışı modlar hazır gösterilmez; gerçek desteklenmeyen işlem uygulanmaz |
-| T09 | OPEN | T08 | Edge yerel yan panel, popup, araç çubuğu rozeti, yerel bildirim; ortak UI bileşenleri, kompakt görünüm, yazı boyutu, sistem teması ve TR/EN arayüz | ChatGPT içeriği örtülmez; dar ekranda güvenli alternatif; panel/ana merkez aynı durum sözleşmesini kullanır; hata öncelikli rozet, kapalı panelde durum tutarlılığı; renk dışında metin göstergesi; dil/tema/yazı boyutu kalıcılığı, dar ekran ve ortak kontroller, yalnız anlamlı bildirimler |
-| T10 | OPEN | T02–T09'un uygulanmış kısımları | Entegrasyon, güvenlik ve kullanılabilirlik denetimi; kaynak ölçüm altyapısı ve anlamlı optimizasyonlar | NEG-01–NEG-12 toplu kapsam denetimi ve OLP-POL-001–003 uyumu; minimum izin, veri koruma, sentetik uçtan uca, erişilebilirlik, ortak veri sözleşmeleri; UX işlem hedefleri ve veri kalıcılığı, toplu seçim güvenliği, durum/uyarı doğruluğu ve dar ekran senaryoları; ölçülmemiş kazanç yok; açık P0/P1 ayrı kaydedilir |
-| T11 | OPEN | T10 | Sürüm adayı, gerekli tam offline/sentetik regresyon, bağımlılık envanteri, deterministik ZIP, kurulum ve geri dönüş talimatı | Paket kaynak commit'iyle eşleşir; manifest kökte, eksik dosya/özel veri veya kapsam dışı çalışma zamanı bileşeni yok; ZIP bütünlüğü ve SHA-256 doğrulanır; test sonuçları gerçek kaynak kimliğine bağlı. Araç/binary aktarım yoksa ZIP doğrulanmış sayılmaz; eksik saha varken RC olarak kalır |
-| T12 | OPEN | T11, T07 zorunlu kabulü | Tek planlı gerçek Edge saha oturumu, geri bildirim ve gerekiyorsa hedefli düzeltme; 1.0.0 nihai kabul | Kullanıcının normal/proje sohbetleri ve çoklu sekmede örtmeyen panel, komut seçimi, ayar/sayaç kalıcılığı, arama/sıralama, toplu ayar ve kontrol, tek işlem hedefleri, dar ekran, tema/dil ve rozet kabulü; izinli Onaylı/Otomatik modların ayrı canlı kanıtı; kritik açık kusur yok; gereken hedefli regresyon ve nihai ZIP doğrulaması; BUILD/RELEASE_READY yalnız bütün zorunlu kriterler PASS ve yayın yetkisi varsa true |
+12 paket, 55 alt görev, 55 benzersiz kabul kimliği. Her görev başlangıçta OPEN. Bu liste gereksinim ve kabul için tek ana kaynaktır; T01'de yeniden sıfırdan plan yazılmaz. T01 yalnız referans, izin, mekanizma ve ortamı kanıtlar ve gerekirse belgeli kapsam değişikliğini kullanıcıya sunar.
 
-T01 önkoşulu onaydır; burada yalnız plan yazılmıştır. T07 otomatik devam blokajı diğer modülleri engellemez, ancak T12 yayın kabulünü engeller. 1.0.0 kapsamını manuel moda düşürmek kullanıcı onayı olmadan yapılmaz. T12 için yerel kullanıcı Edge erişimi gerekecektir; bu ortamdan gerçek kullanıcı profilinin test edildiği iddia edilmez.
+| Paket | Hedef | Bağımlılık / giriş | Alt görev | Durum | PASS |
+|---|---|---|---:|---|---|
+| T01 | Kaynak temeli ve gereksinim | — | 5 | OPEN | 0/5 |
+| T02 | Modüler temel | T01 | 4 | OPEN | 0/4 |
+| T03 | Yerel depolama ve kurtarma | T02 | 6 | OPEN | 0/6 |
+| T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
+| T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
+| T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
+| T07 | ChatGPT adaptörü | T06,T01 | 5 | OPEN | 0/5 |
+| T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | OPEN | 0/6 |
+| T09 | Yan panel, rozet, bildirim | T08 | 5 | OPEN | 0/5 |
+| T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | OPEN | 0/5 |
+| T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | OPEN | 0/3 |
+| T12 | Saha kabulü ve nihai yayın | T11,T07:zorunlu canlı uygunluk | 4 | OPEN | 0/4 |
+
+### Yürütme sırası ve kapılar
+
+- T01 plan onayıyla başlar. T01'de kaynak yeniden kullanım ve otomatik yol kararı belgelenir; izin/uygunluk yoksa ilgili alt görev BLOCKED kalır, bağımsız yerel paketler güvenli sınırda ilerleyebilir. T02 için gerekli mimari kararlar ve çalışma ortamı yeterli olmalı; yasaklı kaynağa bağımlılık olmaz.
+- T03–T06 sırayla ilgili modülleri tamamlar. T07: adaptör sözleşmesi, keşif ve kullanıcı kontrollü manuel hazırlama yerel olarak tamamlanabilir; canlı Onaylı ve Otomatik mod kabulü ayrı ve koşullu. T08–T10 yalnız gerekli sözleşmeler ve yerel teslimatlar hazırsa ilerler; T07'nin canlı/izin blokajı UI'yı sahte aktif göstermez.
+- T11 yerel kabul kapısı: uygulanmış kapsamda zorunlu S/U/I kontrolleri karşılanmış, kritik/yüksek açık yerel kusur yok, bilinen F/uygunluk blokajları görünür. RC hazırlanabilir; engelli özellik hazır ilan edilmez.
+- T12 için RC ve uygunluğu kanıtlanan canlı mekanizma gerekir. Kullanıcıya saha senaryoları bir kez, toplu verilir; engelli otomatik yol için sahte veya riskli test istenmez. Bağımsız saha kontrolleri yapılabilir, fakat nihai kapı tüm zorunlu AC ve kullanıcı yayın yetkisi olmadan kapanmaz.
+- F işareti içeren görevlerin yerel parçası ilgili pakette, saha parçası T12'de tamamlanır. T08/T09 ve diğer paketlerin yerel hazırlığı T10/T11 için yeterli giriş olabilir; bu durum tam PASS değildir. T12 başlaması için T11'in gerçek RC paketi ve yerel kabulü gerekir; T07 canlı sonucu T12'de alınır, T12'nin önkoşulu olarak önceden canlı PASS aranmaz. Böylece döngüsel kabul bağımlılığı yoktur.
+- Kullanıcı "devam et" dediğinde ilk uygun açık alt görevlerden anlamlı bir grup işlenir; bir paket içinde birden fazla konuşma turu gerekebilir. Bitirilemeyen işi yarım commit ile hazır gösterme; durum ve kanıt kaydını güncelle.
+
+### T01 — Kaynak temeli ve gereksinim
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T01-01 | 5.3.0 referansını sabitle | AC-T01-01 | Kaynak commit/tree/manifest sürümü ve ilgili dosya envanteri okunabilir; kullanıcı saha bildirimi ayrı; kaynak kodu yayınlanmaz | S | OPEN |
+| T01-02 | Yayın ve yeniden kullanım yetkisi | AC-T01-02 | Lisans/izin durumu ve kamuya açık repo riski kaydedilir; izin doğrulanmadan özel kod/varlık aktarımı yok; bağımsız yazım yolu belirlenir; izin veya lisans belirsizse kayıtlı BLOCKED; bağımsız kullanıcı kontrollü çalışma ilerleyebilir; kaynak aktarım izni varsayılmaz | S | OPEN |
+| T01-03 | Desteklenen entegrasyon kararı | AC-T01-03 | ChatGPT için güncel resmi belge/koşul, izinli mekanizma ve yetki sınırı kaydedilir; otomatik yol kanıtlanamıyorsa BLOCKED kararı; DOM sözleşmesi varsayılmaz; manuel alternatif ayrı | S | OPEN |
+| T01-04 | Gereksinim ve kabul envanteri | AC-T01-04 | Bu plandaki tüm görevler, NEG ve politikalar kimlikli; plan değişikliği yetkisi ve kapsam belirli; her kriterin kanıt yeri belli | S | OPEN |
+| T01-05 | Uygulama araçları ve test sınırı | AC-T01-05 | GitHub yazma, yerel araç/test/ZIP aktarım olanakları ve Edge saha erişimi ayrı kaydedilir; olmayan imkan için gerçekçi BLOCKED veya NOT_TESTED; repo public, yalnız izinli içerik; otomatik destek bulunamaması ayrı ürün blokajı | S | OPEN |
+
+### T02 — Modüler temel
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T02-01 | MV3 ve proje iskeleti | AC-T02-01 | Manifest şeması ve tüm giriş/varlık yolları geçerli; üretim bağımlılığı 0; ChatGPT dışı host 0; gerekli izinler gerekçeli | S,U | OPEN |
+| T02-02 | Modül sınırları ve veri sözleşmesi | AC-T02-02 | Core, adapter, prompts, services, UI ayrı; tek durum sahibi; çevrimsel bağımlılık 0; doğrudan UI depolama/iş mantığı yok; mesaj ve hata şeması doğrulanır; her sözleşmede sahibi, girdi/çıktı, hata kodu, izin ve değişim sınırı belirtilir; adaptör yerine sentetik fixture takılabilir | S,U | OPEN |
+| T02-03 | Platform yaşam döngüsü ve mesajlaşma | AC-T02-03 | Servis çalışanı kapanıp açıldığında geçerli durum okunur; geçersiz/eskimiş mesaj reddedilir; yabancı kaynak işlem yetkisi kazanmaz; UI'dan gelen eylem ve sağlayıcı geri bildirimi farklı tür; bilinmeyen sürüm güvenli hata; yetki veren sahte UI mesajı kabul edilmez | U | OPEN |
+| T02-04 | Test altyapısı ve iskelet kontrolü | AC-T02-04 | Yerel sentetik test komutu ve fixture örneği çalışır; statik manifest kontrolü ile gerçek tarayıcı yükleme ayrılır; yerel Edge yoksa saha kontrolü T12'ye atanır | S,U | OPEN |
+
+### T03 — Yerel depolama ve kurtarma
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T03-01 | Şema ve varsayılanlar | AC-T03-01 | Geçerli kayıtlar okunur; 20 varsayılan tur, 1/49/50/51/1000 geçerli; sıfır, negatif, kesir, NaN, sonsuz ve güvenli tamsayı dışı reddedilir; 50'ye kırpma yok | U | OPEN |
+| T03-02 | Otomatik kayıt ve izolasyon | AC-T03-02 | Geçerli ayar otomatik kaydedilir; iki sohbet ayrıdır; bozuk veri geçerli ayarı ezmez; eşzamanlı yazımda kayıp yok; depolama hatası görünür; tab kimliği kalıcı sohbet kimliği yerine kullanılmaz; kimlik doğrulanamazsa oturum ayarı bağlanmaz | U | OPEN |
+| T03-03 | Kalıcılık ve oturum kurtarma | AC-T03-03 | Sohbet ayarı, doğrulanmış sayaç, favori, dil/tema/ölçek ve kişisel komutlar yeniden açılışta korunur; gönderim izni geri yüklenmez; açık eylem olmadan gönderim yok; sayaç veya aktif oturum kimliği çelişiyorsa sürdürme yerine müdahale durumu | U,I | OPEN |
+| T03-04 | Güncelleme ve şema geçişi | AC-T03-04 | Eski desteklenen şemadan geçiş tekrar çalıştırılabilir; geçersiz/gelecek şema güvenli reddedilir; yarıda kesilen geçişte son geçerli veri korunur; sürüm düşürme sınırı belgeli; geçiş öncesi doğrulanmış kopya, geçiş sonrası doğrulama ve başarısızlıkta geri dönüş; gelecekteki sürüm veri şeması otomatik düşürülmez | U | OPEN |
+| T03-05 | Kopyalama ve sıfırlama | AC-T03-05 | Sadece izinli ayarlar seçili hedefe kopyalanır; kimlik, sayaç, aktif durum ve izin taşınmaz; sıfırlama yalnız hedef sohbeti etkiler; çalışan oturum sessiz değişmez | U | OPEN |
+| T03-06 | JSON yedekleme ve geri yükleme | AC-T03-06 | Yerel dışa aktarım ve geçerli içe aktarım eşdeğer; bozuk/aşırı büyük/uyumsuz dosya, zararlı alanlar ve çakışmalar güvenli ele alınır; hata mevcut kaydı bozmaz; otomatik gönderim yetkisi içe alınmaz; içe aktarım öncesi boyut ve şema kontrolü; izinli alanlar dışında içerik işlenmez; değişiklik öncesi özet ve açık onay | U,I | OPEN |
+
+### T04 — Profesyonel komut kütüphanesi
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T04-01 | 10 hazır komut TR/EN | AC-T04-01 | OP-01–10 kimliği sabit; her dilde 10 eksiksiz metin; hedef, doğruluk, kapsam, doğrulama, durma ve rapor göreve uygun; audit yetki genişletmez; kanıtsız mükemmellik iddiası yok; kütüphanede OP-01 ULTIMATE varsayılanı; OP-06 nihai ürün; OP-09 kısa sürüm; kapanış talimatı kullanıcı tarafından isteğe bağlı açık seçimle hazırlanır | S,U | OPEN |
+| T04-02 | Kişisel komut CRUD ve geri alma | AC-T04-02 | Oluşturma/düzenleme/silme, önceki geçerli düzenlemeye dönme ve fabrika metnini geri alma; hazır kaynak değişmez; silinen seçime anlaşılır güvenli varsayılan; aktif oturum etkilenmez; silme/düzenleme hatasında önceki geçerli kayıt korunur | U | OPEN |
+| T04-03 | Favori, son kullanılan ve varsayılan | AC-T04-03 | Yerel favori, son kullanılan ve varsayılan komutlar doğru sırada; sohbet bazlı seçim varsayılandan bağımsız; kayıtlı kimlik silinirse açık durum | U | OPEN |
+| T04-04 | Komut bütünlüğü ve önizleme | AC-T04-04 | Boş, sınır altı/üstü, Unicode ve satır sonu testleri; seçilen/önizlenen/kaydedilen/hazırlanan nihai metin eşit; sessiz kırpma yok; kullanıcı izni dışında değişiklik yok | U,I | OPEN |
+
+### T05 — Dinamik oluşturucu
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T05-01 | Katmanlı deterministik oluşturma | AC-T05-01 | Görev türü, derinlik, ilkeler, rapor ve ek talimat aynı girdide aynı sonucu verir; seçilmeyen ilkeler yok; mükerrer sabit kurallar birleştirilir; harici AI yok | U | OPEN |
+| T05-02 | Görev yetkisi ve tutarlılık | AC-T05-02 | Denetim/araştırma salt-okunur profillerine değişiklik talimatı otomatik eklenmez; bilinen çakışmada uyarı; serbest metin anlamsal denetim garantisi yok; kullanıcı kapsamı genişletilmez; serbest ek talimat gövdesi önizlemede eksiksiz; yetkiyi belirleyen kontrol komut metnine bırakılmaz | U,S | OPEN |
+| T05-03 | Önizleme, kayıt, kullanma | AC-T05-03 | Son metin gösterilir ve T04 doğrulaması uygulanır; kişisel komut olarak kaydedilir veya açık seçimle kullanılır; reset varsayılanlara döner; aktif oturum sabit kalır; oluşturucu zorunlu değil | U,I | OPEN |
+
+### T06 — Oturum çekirdeği ve güvenlik
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T06-01 | Durum makinesi ve kullanıcı kontrolü | AC-T06-01 | Hazır/bekleme/duraklatılmış/durdurulmuş/tamamlanmış/müdahale durumları tanımlı; geçersiz geçiş reddedilir; durdurma ve acil durdurma kullanıcı kontrolünde; sahte başarı yok; aktif oturum komut/ayar görüntüsü sabit; düzenleme sonraki açık başlangıca uygulanır | U | OPEN |
+| T06-02 | Sayaç ve zamanlayıcı | AC-T06-02 | Yalnız doğrulanmış işlem sayılır; aynı kanıt tekrar sayılmaz; 49/50/51/1000 ve güvenli tamsayı sınırında taşma yok; durma hedefi, bekleme ve iptal sentetik saatle doğru; sistem saati değişimi, geç/tekrar olay ve askıdan dönüşte sahte artış veya otomatik yeniden işlem yok | U | OPEN |
+| T06-03 | Çift işlem ve çoklu sekme izolasyonu | AC-T06-03 | Aynı sohbetin iki görünümü, çift tıklama, iki UI, eşzamanlı olay tek işlem yetkisi; farklı sohbet bağımsız; belirsiz sonuç yeniden gönderime dönüşmez; farklı UI veya sekmeden aynı hedefe eşzamanlı başlatma ikinci etkin oturum yaratmaz | U,I | OPEN |
+| T06-04 | Oturum kurtarma ve kopma | AC-T06-04 | Kayıtlı komut/sayaç güvenli geri okunur; kimlik değişimi, sekme kapanması, bağlantı veya platform sınırı belirsizliğinde durur; yeniden açılışta açık kullanıcı işlemi gerekir | U,I | OPEN |
+| T06-05 | Toplu durdurma ve yaşam döngüsü | AC-T06-05 | Seçili/toplu durdurma ve global acil durdurma sonrasında bekleyen yeni işlem yok; eski/gecikmiş olaylar yeni oturumu değiştirmez; işlem sonrası kanıt kaydı tutarlı; durdurma daha önce tamamlanmış işlemi geri almış gibi gösterilmez; devam eden belirsiz işlem ayrı durum | U,I | OPEN |
+
+### T07 — ChatGPT adaptörü
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T07-01 | Sekme keşfi ve hedef kimliği | AC-T07-01 | Yalnız izinli ChatGPT sekme metadata'sı; normal/proje sohbetleri, başlık değişimi ve kapanış ayrılır; belirsiz kimlikte eylem yok; sohbet metni toplanmaz; izinli metadata yetersizse kimlik belirsiz olarak işaretlenir; geçici sekme kimliği ile yanlış birleştirme yapılmaz | U,I,F | OPEN |
+| T07-02 | Kullanıcı kontrollü manuel hazırlama | AC-T07-02 | Seçili sohbet ve tam komut önizlemesi; açık kopyala/hedefe geç işlemi; gönderim kullanıcı tarafından; kopyalama başarıyla gönderilmiş gibi sayılmaz | U,I,F | OPEN |
+| T07-03 | Onaylı devam uyumluluğu | AC-T07-03 | Desteklenen, izinli yol ve açık kullanıcı onayı kanıtlıysa ayrı mod kabulü; destek yoksa BLOCKED ve UI doğru durumu gösterir; manuel hazırlama PASS tek başına bu modu kapatmaz | S,I,F | OPEN |
+| T07-04 | Otomatik devam uygunluğu | AC-T07-04 | Yalnız resmi/izinli yol varsa ayrı canlı kabul; yoksa BLOCKED; 5.3.0 kullanıcı bildirimi veya sentetik test tek başına PASS değildir; erişim/kullanım sınırı atlatılmaz | S,I,F | OPEN |
+| T07-05 | Adaptör arıza sözleşmesi | AC-T07-05 | Bilinmeyen durum, bağlantı kaybı, izin reddi, limit ve yanlış hedef güvenli durum kodlarına dönüşür; erişilemeyen olay uydurulmaz; UI/çekirdek sözleşmesi sabit | U,I | OPEN |
+
+### T08 — Ana kontrol merkezi
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T08-01 | Sade tek ekran ve ilk kullanım | AC-T08-01 | Varsayılan sohbet, komut, devam sayısı ve kontrol görünür; boş liste açıklamalı; gelişmiş seçenek açılır; sihirbaz yok; UX işlem hedefleri izlenir; kapanış komutuna mevcut komut seçimi üzerinden erişilir; yeni iş akışı ekranı yok | I,F | OPEN |
+| T08-02 | Sohbet keşfi, arama ve sıralama | AC-T08-02 | Kapalı sekme görünmez, değişen başlık güncel; müdahale/aktif/duraklatılmış/favori/hazır/tamamlanmış önceliğinde tek satır/sohbet; kararlı eşitlik sırası; uzun başlık tam okunabilir; kimliği bilinmeyen sekme ayrı ve pasif gösterilir; aynı başlık eşit sohbet kimliği sayılmaz | I,F | OPEN |
+| T08-03 | Seçim ve toplu ayar | AC-T08-03 | Filtre ve seçimde gizli hedef riski yok; kopyalama alanı/hedefi görünür; toplu sonuç sohbet bazında başarılı/başarısız; seçili/toplu kontrol ve global durdurma erişilebilir; seçim filtresi değişince görünmeyen hedefler açıkça çıkarılır veya gösterilir; hata diğer sohbetin sonucunu ezmez | I,F | OPEN |
+| T08-04 | Hızlı erişim ve komut ayarları | AC-T08-04 | Tek işlemle hedef sekmeye geçiş; son kullanılan/favori komutlar, komut önizleme, oluşturucu ve sıfırlama; 50 üzeri geçerli sayı kabul; geçersiz değer açıklanır | I,F | OPEN |
+| T08-05 | Durum ve hata deneyimi | AC-T08-05 | Doğrulanmış sayaç, kalan süre, müdahale nedeni ve çözüm metni; bilinmeyen ayrı; hata okunabilir kalır; desteklenmeyen mod hazır gösterilmez; teknik detay isteğe bağlı; geçersiz giriş alanı ve hata çözümü ilişkili, normal başarı için popup yok | I,F | OPEN |
+| T08-06 | Kurtarma ve görünüm sürekliliği | AC-T08-06 | Kayıtlı ayarla açık kullanıcı işlemiyle sürdürme/yeniden başlatma; önceki ilerleme doğru gösterilir; liste güncellenirken kaydırma ve odak gereksiz sıfırlanmaz | I,F | OPEN |
+
+### T09 — Yan panel, rozet, bildirim
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T09-01 | Edge yerel panel ve alternatif | AC-T09-01 | Tarayıcı yerel yan paneli kullanılır; ChatGPT DOM öğeleri örtülmez; destek yoksa ayrı sayfa/popup; dar ekranda kullanılabilir; ana durum aynı | I,F | OPEN |
+| T09-02 | Akıllı simge ve rozet | AC-T09-02 | Müdahale öncelikli, aktif/duraklatılmış sayısı tutarlı; panel kapalıyken doğru; gereksiz animasyon/yenileme yok; metin alternatifi | U,I,F | OPEN |
+| T09-03 | Bildirim politikası | AC-T09-03 | Normal devam, bekleme, kayıt sessiz; tamamlanma, müdahale, hata, doğrulanmış limit varsayılan bildirim; yinelenen aynı olay tek bildirim; kullanıcı ses/görsel tercihi geçerli; bildirim kapatılmışsa rozet ve kalıcı durum bilgisi kalır; bildirim izni yoksa uygulama çökmez | U,I,F | OPEN |
+| T09-04 | Dil, tema, kompakt görünüm | AC-T09-04 | TR/EN tüm görünür metin ve hata durumlarında eksiksiz; sistem açık/koyu, kompakt ve yazı boyutu ayarı kalıcı; okunabilir kontrol ve tutarlı görünüm | I,F | OPEN |
+| T09-05 | Ekran ve erişilebilirlik | AC-T09-05 | Dar/geniş ekran, sistem ölçeği, DPI ve çoklu monitörde kırpılma/örtülme yok; odak, klavye ile normal gezinme, etiket, kontrast ve renk dışı durum göstergesi; ürün kısayolu yok; normal Tab/Shift+Tab gezinme erişilebilir; %100/%150/%200 ölçek senaryoları ve 320 CSS px panel görünümü, gerekirse desteklenen ayrı görünüm | I,F | OPEN |
+
+### T10 — Entegrasyon ve kalite
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T10-01 | Kapsam ve mimari denetimi | AC-T10-01 | NEG-01–12, OLP-POL-001–003 için kanıt; üretim bağımlılığı/izin envanteri; modül çevrimi ve yinelenen iş mantığı yok; kapsam dışı modül yok | S | OPEN |
+| T10-02 | Güvenlik ve gizlilik denetimi | AC-T10-02 | Dış kaynak/bozuk mesaj, veri içe aktarım, izin, içerik güvenliği ve kişisel veri saklama denetlenir; kritik/yüksek açık 0; sohbet mesajları ve token kaydedilmez; CSP, HTML metin güvenli gösterimi, JSON şema ve yerel yetki sınırı; sentetik veri dışında kişisel veri kanıt dosyasına alınmaz | S,U,I | OPEN |
+| T10-03 | Risk odaklı bütünleşik regresyon | AC-T10-03 | Geçerli görevler için iki sohbet, komut hazırlama, toplu işlem, kurtarma, güncelleme, durdurma ve belirsizlik senaryoları; engelli özellik PASS sayılmaz | I | OPEN |
+| T10-04 | UX kabul ölçümü | AC-T10-04 | 7 işlem hedefi ve tek ana ekran, işlem başlangıç koşulu ve güvenlik onayı ayrı; ölçülmeyen saha kriteri açık; ekran/erişilebilirlik ve hatanın kalıcılığı kontrolü; işlem sayıları 1/1/1/1/2/3/3 ve tek ekran hedeflerine göre başlangıç senaryosu ile kaydedilir | I,F | OPEN |
+| T10-05 | Performans referansı ve optimizasyon | AC-T10-05 | Boşta/aktif CPU, ek RAM, ZIP baytı, ilk yükleme ve UI tepki ölçüm yöntemi, ortam ve referans kayıtlı; anlamlı darboğaz düzeltilir; ölçülmeyen kazanç yok; aynı Edge/OS ve eşdeğer senaryo, boşta ve aktif ayrı; tekrar ölçümü yalnız anlamlı fark veya değişiklikte; eski referans erişilemezse kendi RC tabanı ve neden kaydı | S,I,F | OPEN |
+
+### T11 — Sürüm adayı ve paket
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T11-01 | RC kaynak sürümü ve regresyon | AC-T11-01 | Tek kaynak commit'i sabitlenir; gerekli tam offline/sentetik regresyon çalıştırılır, komut/ortam/sonuç kayıtlı; engelli saha kriteri ayrı; kritik/yüksek yerel yayın engeli yok; test kapsamı ve kaynak commit'i birlikte kaydedilir; yeniden kullanılabilir geçerli kanıt gereksiz tekrarlanmaz | S,U,I | OPEN |
+| T11-02 | Paketleme ve içerik denetimi | AC-T11-02 | Deterministik ZIP, manifest kökte, tüm gerekli yollar mevcut, özel veri/test fixture/iş planı/gereksiz dosya yok; aynı kaynak ve yöntem aynı hash; gerçek ZIP SHA-256 doğrulanır; ZIP içeriği kaynak ağacı/izinli dağıtım listesi ile karşılaştırılır; hash gerçek dosyadan alınır | S,P | OPEN |
+| T11-03 | Kurulum, geri dönüş ve teslim | AC-T11-03 | Edge yükleme, güncelleme, yedekleme ve kaldırma/geri dönüş açıklaması; RC ve nihai sürüm ayrımı; paket linki gerçek ve erişilebilir; artefakt yoksa BLOCKED; otomatik/onaylı engeli varsa yalnız açıkça eksik RC geliştirme paketi, nihai ürün olarak sunulmaz | S,P | OPEN |
+
+### T12 — Saha kabulü ve nihai yayın
+
+| İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
+|---|---|---|---|---|---|
+| T12-01 | Gerçek Edge kurulum ve temel UX | AC-T12-01 | Kullanıcı RC kaynak/paket kimliği ile kurulum; normal/proje sohbetleri, iki sohbet, panel örtmeme, popup, rozet, dil/tema/ölçek ve işlem hedefleri kanıtlı | F | OPEN |
+| T12-02 | Oturum, veri ve kontrol saha kabulü | AC-T12-02 | Kayıt/yeniden açılış, kopyalama, komut önizleme, ayrı sayaç, duraklat/durdur ve kurtarma; yalnız doğrulanmış olaylar; gerçek sınır zorla tetiklenmez; güvenlik sentetik kanıtı korunur; ağ/limit gibi canlı zorlanması gereksiz olaylar yerel kanıtla kabul edilir; gözlenen saha olayları ayrı kaydedilir | F | OPEN |
+| T12-03 | Onaylı ve otomatik mod saha kapısı | AC-T12-03 | T07 desteklenen izinli mekanizma kanıtı ve ayrı canlı sonuçları; ikisi zorunlu; manuel alternatif veya eski sürüm bildirimi ikamesi değil; destek yoksa BLOCKED | F,S | OPEN |
+| T12-04 | Son düzeltmeler ve yayın kararı | AC-T12-04 | Saha kusuru varsa etkilenen modül/test tekrar; değişen kaynak için yeni RC ZIP/hash ve etkilenen saha kabulü; tüm zorunlu AC PASS, kritik/yüksek açık 0, nihai ZIP doğrulanmış, yayın yetkisi var; aksi halde RELEASE_READY=false; 1.0.0 kaynak commit ve ZIP hash son kayıtla eşleşir; saha düzeltmesi sonrası yeni hash için paket kontrolü ve yalnız etkilenen saha kanıtı; onaylı kapsam değiştirilmeden engel kapatılmaz | S,P,F | OPEN |
+
+### Kanıt türü ve yürütme kuralları
+
+Her alt görev için Txx-nn iş kimliği ve AC-Txx-nn kabul kimliği birbiriyle birebir eşleşir. Bir hücrede birden çok şart varsa tümü sağlanmalıdır. Kanıt türleri: S = kaynak/ belge/ statik inceleme, U = yerel birim veya sentetik test, I = bütünleşik yerel/arayüz testi, P = gerçek dağıtım paketi denetimi, F = gerçek Edge saha kabulü. Birden fazla tür belirtilmişse her biri gerekli; F içeren görevlerin yerel sonucu F beklenirken ayrı kaydedilir. F yalnız T12 saha oturumunda çalıştırılır, önceki paketlerin yerel çalışmalarını bekletmez.
+
+Kanıt kaydı: AC kimliği, kaynak commit'i veya değişmez artifact SHA-256, ortam/komut veya inceleme yöntemi, beklenen ve gözlenen sonuç, tarih, durum, açık engel. Kullanıcı saha beyanı yalnız o sürüm ve senaryo için geçerlidir. Sentetik fixture, tarayıcı emülasyonu veya statik inceleme canlı ChatGPT kabulü yerine geçmez. Test yoksa NOT_TESTED; dış koşul sağlanamıyorsa BLOCKED; başarısız ise FAIL; kanıtlı bütün şartlar PASS. Yerel/ saha alt sonuçları ayrı tutulur.
+
+Kanıtlar docs/acceptance/ altında küçük, kaynak sürümüne bağlı kayıt olarak tutulabilir; her kabul kimliğine ayrı dosya zorunlu değil. Ana plan durum tablosu tek kanonik ilerleme kaynağıdır. Aynı test birden fazla kriteri karşılayabilir; kanıtı yeniden kullan, aynı koşulda tekrar çalıştırma. Değişiklik sonrası yalnız etkilenen kriterlerin eski kanıtı geçersizleşir. T10 bütünleşik risk kapısı, T11 tam gerekli yerel regresyon ve T12 tek planlı saha kapısıdır; sahada sorun çıkarsa yalnız etkilenen alan yeniden kabul edilir. Test araçları geliştirme ortamında, üretim paketinin dışında kalır.
 
 ## 4. Modül sözleşmesi
 
@@ -140,9 +281,24 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - Kapsam güncellemesi: 5.3.0 sabit 50 tur üst sınırı kaldırılacak; T03, T06 ve T08 kabulü güncellendi. Uygulama henüz yapılmadı.
 - Kapsam güncellemesi: kullanıcı onaylı sade UX politikası ve ölçülebilir kabul hedefleri eklendi; T01 matrisine aktarılacak, T03/T04/T06/T08/T09 uygulama ve T10/T12 doğrulama kapsamı genişletildi. Paket sayısı değişmedi. Uygulama henüz yapılmadı.
 - Kapsam güncellemesi: kullanıcı onaylı kapsam dışı özellikler NEG-01–NEG-12, Feature Gate ve mühendislik ilkeleri OLP-POL-001–003 olarak eklendi; T01/T10/T11 ve uygulama sözleşmesine bağlandı. Mevcut işlevler ve 12 paket korundu. Uygulama henüz yapılmadı.
-- Sonraki: T01 (plan onayıyla). RELEASE_READY=false.
+- OLP-001-R04: 55 alt görev / 55 kabul kimliği; son dayanıklılık/UX önerileri ve beş plan incelemesi eklendi. Uygulama durumu 0/55 AC PASS, 0/12 paket PASS; üretim kodu ve ürün testi yok.
+- Sonraki: T01-01 (uygulamaya geçiş komutuyla). RELEASE_READY=false.
 
-## 8. Referanslar
+## 8. Beş aşamalı plan incelemesi (2027-01-01)
+
+Bu kayıt planın hazırlanması ve beş ardışık düzeltme geçişini belgeler; kaynak kodu denetimi veya ürün testi değildir. Başlangıç: önceki WORK_PLAN.md, commit 3ed6423533d891fdfe3bf363f087821095be2323. Her aşamada önceki taslak incelendi ve ilgili değişiklikler bir sonraki taslağa uygulandı.
+
+| Geçiş | Değerlendirme ve yapılan düzeltme |
+|---|---|
+| 1 — Kapsam ve izlenebilirlik | Son öneriler (kurtarma, çift işlem, sıralama, geri alma, güncelleme, bildirim, DPI) ayrı kabul şartına bağlandı; kapanış komutu mevcut komut seçimine yerleştirildi; önceki 12 paket ve kapsam dışı politikalar korundu. |
+| 2 — Mimari, bağımlılık ve sözleşmeler | T06 komut kütüphanesine bağımlı yapıldı; T07 sözleşme çıkışı ile saha kabulü ayrıldı; sohbet/sekme kimliği, veri sahibi, aktif komut görüntüsü ve mesaj yetkisi netleştirildi; bağımlılık grafiği ileri referans/döngü içermiyor. |
+| 3 — Hata senaryoları, veri ve UX | Yarım geçiş/geri dönüş, bozuk yedek, saat değişimi, belirsiz işlem, gecikmiş olay, filtreli hedef, bildirim izni, ölçek ve erişilebilirlik kabul şartları eklendi; kullanıcı kontrolü ve mahremiyet ayrı denetim oldu. |
+| 4 — Ölçülebilir kabul ve test ekonomisi | Her işe AC kimliği, kanıt türü, kaynak/artefakt kimliği, beklenen-gözlenen sonuç ve durum zorunlu kılındı; yerel ve saha kanıtları ayrıldı; işlem sayısı ve performans ölçümü netleştirildi; gereksiz tekrar testleri engellendi. |
+| 5 — Yürütülebilirlik ve yayın kapısı | T07 canlı kabulü ile T12 önkoşulu arasındaki potansiyel döngü kaldırıldı; yerel hazır/engelli ayrımı, RC ile nihai ZIP ve değişen kaynak sonrası hedefli kabul tanımlandı. Yapısal kontrol: 12 paket, 55 benzersiz görev ve kabul kimliği, 12 NEG grubu, 3 politika; tüm görevler OPEN. |
+
+Kalan gerçek önkoşullar: 5.3.0 özel kaynakların açık depoya aktarım izni/lisansı, desteklenen otomatik ve Onaylı mekanizmanın doğrulanması, mevcut geliştirme/artefakt araçlarının kontrolü, son kullanıcı Edge saha erişimi ve nihai yayın yetkisi. Bunlar başarı olarak işaretlenmemiştir. Plan gözden geçirme sonucu yeni ürün modülü veya geliştirme paketi eklenmedi.
+
+## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
 - OpenAI kullanım koşulları: https://platform.openai.com/terms-of-use
