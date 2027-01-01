@@ -67,3 +67,9 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Toplu kopya, gösterilen kaynak ayarı değişmişse o hedefte reddedilir; önceki başarılı hedef sonuçları korunur. Kişisel komut editörü yüklenen taslak revizyonunu tutar; liste yenileme eski taslağı yetkilendirmez. Beklenmeyen durdurma depolama hatası güvenlik kilidi oluşturur, fakat geçersiz/eski kullanıcı kontrolü diğer oturumları kilitlemez.
 
 - Açık kontrol merkezi, ilgili tarayıcı metadata/izin ve yerel kayıt olaylarını birleştirerek yenilenir; sürekli sorgulama yok. Girdi düzenlenirken yenileme ertelenir ve odak çıkışında uygulanır. Toplu kopya kaynağı ve kopyalanacak alanlar görünür.
+
+## T09 — Tarayıcı sunumu
+
+- Microsoft Edge Side Panel API: manifest sidePanel/side_panel, mevcut popup ile aynı yerel sayfa; kullanıcı tıklamasıyla yerel panel veya ayrı uzantı sekmesi. Sayfa DOM'una müdahale yok. Yetkili extension tab için sender.url/origin kontrolü korunur. https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
+- browser-status: olay güdümlü yerel rozet (müdahale > aktif > duraklatılmış), Türkçe/İngilizce title, native notifications; yalnız terminal/intervention ve yerel hata olayları. Ayrı küçük dedup kaydı, yalnız mevcut session kimlikleri ve son hata kodu; bildirimden önce kayıt, yeniden başlatmada tekrar yok; görsel kapalıysa ses de yok, açıksa sound tercihi silent parametresine çevrilir. Gerçek OS bildirimi/ses T12; desteklenmeyen sağlayıcı olayları uydurulmaz. https://developer.chrome.com/docs/extensions/reference/api/notifications
+- Görünüm tercihleri tek yazıcıda atomik alan birleştirme, kullanıcı komut metni/sohbet başlığı çevrilmez; sabit TR/EN sözlük, tema ve yazı ölçeği CSS. Gerçek Edge DPI T12. Yeni izinler yalnız sidePanel/notifications.

@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "description": "Local ChatGPT companion – development foundation",
   "permissions": [
-    "storage"
+    "storage",
+    "sidePanel",
+    "notifications"
   ],
   "background": {
     "service_worker": "src/background.js",
@@ -12,10 +14,19 @@
   },
   "action": {
     "default_title": "OrkesTron Lite",
-    "default_popup": "src/ui/popup.html"
+    "default_popup": "src/ui/popup.html",
+    "default_icon": {
+      "48": "src/ui/icon48.png"
+    }
   },
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://chat.openai.com/*"
-  ]
+  ],
+  "side_panel": {
+    "default_path": "src/ui/popup.html"
+  },
+  "icons": {
+    "48": "src/ui/icon48.png"
+  }
 }

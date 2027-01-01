@@ -6,12 +6,14 @@ import { createSessions } from "./services/sessions.js";
 import { capabilities } from "./adapters/chatgpt/capabilities.js";
 import { createTabAdapter } from "./adapters/chatgpt/tabs.js";
 import { createChatTargets } from "./services/chat-targets.js";
+import {createBrowserStatus} from "./services/browser-status.js";
 
 const settingsStore=createSettingsStore(chrome.storage.local);
 const commandLibrary=createCommandLibrary(settingsStore);
 const sessions=createSessions(settingsStore);
 const adapter=createTabAdapter({tabs:chrome.tabs,windows:chrome.windows,permissions:chrome.permissions});
 const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary});
+const browserStatus=createBrowserStatus({action:chrome.action,notifications:chrome.notifications,area:chrome.storage.local,store:settingsStore,sessions,iconUrl:chrome.runtime.getURL("src/ui/icon48.png")});
 const handle=createHandler({
   storage:localStore(chrome.storage.local),
   settingsStore,
@@ -23,7 +25,7 @@ const handle=createHandler({
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
-  handle(message,sender).then(sendResponse,()=>sendResponse({ok:false,error:"STATE_UNAVAILABLE"}));
+  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status")void browserStatus.clearFault();else if(!result.ok)void browserStatus.report(result.error)},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE")});
   return true;
 });
 
@@ -31,3 +33,8 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
 chrome.tabs.onUpdated.addListener((id,change)=>{chatTargets.onTabChanged(id,change).catch(()=>{})});
 chrome.tabs.onRemoved.addListener(id=>{chatTargets.onTabChanged(id).catch(()=>{})});
 chrome.permissions.onRemoved.addListener(()=>{chatTargets.onPermissionRemoved().catch(()=>{})});
+
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"])void browserStatus.sync()});
+chrome.runtime.onStartup.addListener(()=>{void browserStatus.sync()});
+chrome.runtime.onInstalled.addListener(()=>{void browserStatus.sync()});
+void browserStatus.sync();

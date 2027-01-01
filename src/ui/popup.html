@@ -3,6 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrkesTron Lite</title><link rel="stylesheet" href="popup.css"></head>
 <body><main>
 <header><div><h1>OrkesTron Lite</h1><small>Yerel kontrol merkezi</small></div><button id="emergency" class="danger" type="button">Tümünü durdur</button></header>
+<div class="actions"><button id="open-panel" type="button">Yan paneli aç</button><button id="open-page" type="button">Ayrı sayfada aç</button></div>
 <p id="mode" class="notice">Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.</p>
 <p id="status" role="status" aria-live="polite">Durum okunuyor…</p>
 <div id="error" role="alert" hidden><span id="error-text"></span> <button id="clear-error" type="button">Kapat</button><details><summary>Teknik ayrıntı</summary><code id="error-code"></code></details></div>
@@ -36,6 +37,7 @@
 <p id="builder-warnings"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="5"></textarea></label>
 <label>Kişisel komut adı<input id="builder-name" maxlength="100"></label><div class="actions"><button id="builder-reset" type="button">Sıfırla</button><button id="builder-copy" type="button">Metni kopyala</button><button id="builder-save" type="button">Kişisel komut kaydet</button></div>
 </details>
+<details id="appearance-panel"><summary>Görünüm ve bildirim</summary><div class="form-grid"><label>Dil<select id="language"><option value="tr">Türkçe</option><option value="en">English</option></select></label><label>Tema<select id="theme"><option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label><label>Yazı boyutu<select id="font-scale"><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.4">140%</option><option value="1.5">150%</option></select></label></div><label><input id="compact" type="checkbox"> Kompakt görünüm</label><label><input id="visual-notifications" type="checkbox"> Görsel bildirimler</label></details>
 <details id="backup-panel"><summary>Yerel yedekleme ve geri yükleme</summary>
 <p>Ayar ve komutlar yedeklenir; oturum sayacı ve gönderim izni aktarılmaz.</p>
 <div class="actions"><button id="backup-export" type="button">JSON dışa aktar</button><label>JSON dosyası<input id="backup-file" type="file" accept=".json,application/json"></label></div>

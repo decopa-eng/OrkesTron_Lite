@@ -123,7 +123,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | PASS | 5/5 |
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 1/5 |
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | IN_PROGRESS | 0/6 |
-| T09 | Yan panel, rozet, bildirim | T08 | 5 | OPEN | 0/5 |
+| T09 | Yan panel, rozet, bildirim | T08 | 5 | IN_PROGRESS | 0/5 |
 | T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | OPEN | 0/5 |
 | T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | OPEN | 0/3 |
 | T12 | Saha kabulü ve nihai yayın | T11,T07:zorunlu canlı uygunluk | 4 | OPEN | 0/4 |
@@ -219,11 +219,11 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T09-01 | Edge yerel panel ve alternatif | AC-T09-01 | Tarayıcı yerel yan paneli kullanılır; ChatGPT DOM öğeleri örtülmez; destek yoksa ayrı sayfa/popup; dar ekranda kullanılabilir; ana durum aynı | I,F | OPEN |
-| T09-02 | Akıllı simge ve rozet | AC-T09-02 | Müdahale öncelikli, aktif/duraklatılmış sayısı tutarlı; panel kapalıyken doğru; gereksiz animasyon/yenileme yok; metin alternatifi | U,I,F | OPEN |
-| T09-03 | Bildirim politikası | AC-T09-03 | Normal devam, bekleme, kayıt sessiz; tamamlanma, müdahale, hata, doğrulanmış limit varsayılan bildirim; yinelenen aynı olay tek bildirim; kullanıcı ses/görsel tercihi geçerli; bildirim kapatılmışsa rozet ve kalıcı durum bilgisi kalır; bildirim izni yoksa uygulama çökmez | U,I,F | OPEN |
-| T09-04 | Dil, tema, kompakt görünüm | AC-T09-04 | TR/EN tüm görünür metin ve hata durumlarında eksiksiz; sistem açık/koyu, kompakt ve yazı boyutu ayarı kalıcı; okunabilir kontrol ve tutarlı görünüm | I,F | OPEN |
-| T09-05 | Ekran ve erişilebilirlik | AC-T09-05 | Dar/geniş ekran, sistem ölçeği, DPI ve çoklu monitörde kırpılma/örtülme yok; odak, klavye ile normal gezinme, etiket, kontrast ve renk dışı durum göstergesi; ürün kısayolu yok; normal Tab/Shift+Tab gezinme erişilebilir; %100/%150/%200 ölçek senaryoları ve 320 CSS px panel görünümü, gerekirse desteklenen ayrı görünüm | I,F | OPEN |
+| T09-01 | Edge yerel panel ve alternatif | AC-T09-01 | Tarayıcı yerel yan paneli kullanılır; ChatGPT DOM öğeleri örtülmez; destek yoksa ayrı sayfa/popup; dar ekranda kullanılabilir; ana durum aynı | I,F | IN_PROGRESS |
+| T09-02 | Akıllı simge ve rozet | AC-T09-02 | Müdahale öncelikli, aktif/duraklatılmış sayısı tutarlı; panel kapalıyken doğru; gereksiz animasyon/yenileme yok; metin alternatifi | U,I,F | IN_PROGRESS |
+| T09-03 | Bildirim politikası | AC-T09-03 | Normal devam, bekleme, kayıt sessiz; tamamlanma, müdahale, hata, doğrulanmış limit varsayılan bildirim; yinelenen aynı olay tek bildirim; kullanıcı ses/görsel tercihi geçerli; bildirim kapatılmışsa rozet ve kalıcı durum bilgisi kalır; bildirim izni yoksa uygulama çökmez | U,I,F | IN_PROGRESS |
+| T09-04 | Dil, tema, kompakt görünüm | AC-T09-04 | TR/EN tüm görünür metin ve hata durumlarında eksiksiz; sistem açık/koyu, kompakt ve yazı boyutu ayarı kalıcı; okunabilir kontrol ve tutarlı görünüm | I,F | IN_PROGRESS |
+| T09-05 | Ekran ve erişilebilirlik | AC-T09-05 | Dar/geniş ekran, sistem ölçeği, DPI ve çoklu monitörde kırpılma/örtülme yok; odak, klavye ile normal gezinme, etiket, kontrast ve renk dışı durum göstergesi; ürün kısayolu yok; normal Tab/Shift+Tab gezinme erişilebilir; %100/%150/%200 ölçek senaryoları ve 320 CSS px panel görünümü, gerekirse desteklenen ayrı görünüm | I,F | IN_PROGRESS |
 
 ### T10 — Entegrasyon ve kalite
 
@@ -304,7 +304,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T07 yerel kabulü: kaynak e29c643551d13c9c4435a365d8144029b6bb8157, Foundation CI #10 (run 53182342022, job 164688713400), 36/36 Node test PASS, fail 0, skip 0; T07 7 yeni test grubu. Dar host izinli metadata, normal/proje sohbet kimliği fixture, hedef önizleme/yerel hazırlama/odaklama, ayar kopyalama ve hata sözleşmesi. Doğrudan hedef seçiminde kapanış/pending navigation takibi düzeltildi. T07-05 U/I PASS; T07-01 U/I PASS, F NOT_TESTED; T07-02 hazırlama/odak U/I fixture PASS, açık clipboard arayüzü T08 ve F T12 bekliyor. T07-03/04 BLOCKED. 28/55 AC PASS, 6/12 paket PASS. T07 yerel sözleşmesi T08 için hazır; nihai T07 kapısı açık. RELEASE_READY=false.
 - T08 ana kontrol merkezi ve batch önizleme/başlatma bağlantısı eklendi. Yerel test ve saha kabulü bekliyor. RELEASE_READY=false.
 - T08 yerel teslimat: kaynak b5a612d8f174cbe6a16e1aff1534a932678f4b36, Foundation CI #14 (run 53184008477, job 164693960106): Node 42/42 PASS, fail 0, skip 0; Chromium gerçek DOM + yerel servis fixture PASS. Ana kontrol merkezi, filtreli seçim, tam önizleme, revizyonlu kayıt, toplu kontrol, komut kütüphanesi/oluşturucu, yerel JSON yedek ve olay güdümlü yenileme geliştirildi. T08-01–06 IN_PROGRESS (yerel kanıt mevcut, F ve tam UX ölçümü bekliyor); T07-02 clipboard UI yerel fixture PASS, F bekliyor. T08 yerel teslimatı T09 için hazır. Tam kabul 28/55, paket 6/12; T07-03/04 BLOCKED. RELEASE_READY=false.
-- Sonraki: T09 — yerel Edge yan paneli, rozet, bildirim, TR/EN ve tema/ölçek; T08/T07 saha ve UX ölçümü T10/T12.
+- T09 native panel, rozet/bildirim, yerel görünüm tercihleri ve dil altyapısı eklendi; CI bekleniyor. RELEASE_READY=false.
+- Sonraki: T09 CI ve arayüz doğrulaması.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
