@@ -1,8 +1,9 @@
+import {MAX_PROMPT_LENGTH} from "../prompts/validation.js";
 export const SCHEMA_VERSION = 2;
 export const MAX_BACKUP_BYTES = 512 * 1024;
 export const MAX_CHATS = 500;
 const MAX_COMMANDS = 100;
-const MAX_TEXT = 4000;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMAND = /^(OP-(0[1-9]|10)|custom-[0-9a-z-]{1,64})$/;
 const CUSTOM = /^custom-[0-9a-z-]{1,64}$/;
@@ -43,7 +44,7 @@ function ids(v, max) {
 }
 function command(v,id) {
   exact(v,["name","text"]); if(!CUSTOM.test(id)) fail("INVALID_COMMAND");
-  return {name:string(v.name,100),text:string(v.text,MAX_TEXT)};
+  return {name:string(v.name,100),text:string(v.text,MAX_PROMPT_LENGTH)};
 }
 function chat(v) { exact(v,["settings","favorite"]);return {settings:settings(v.settings),favorite:bool(v.favorite)}; }
 function checkpoint(v) {

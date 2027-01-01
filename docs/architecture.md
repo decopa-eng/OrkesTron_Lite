@@ -22,3 +22,12 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Yetkili popup mesajlarına `ui.settings.read/save` (global tercihler), `ui.backup.export/preview/apply` eklendi; diğer mesajlar ve yabancı gönderen reddedilir. Henüz sohbet ayarı kimliği UI'dan kabul edilmez. T03 işlevleri servis/mesaj fixture düzeyinde; T08 gerçek form otomatik kayıt, T06 aktif oturum güvenliği, T12 saha doğrulaması. Harici ağ/izin eklenmedi.
 
 - Yazım doğrulaması alan sırasından bağımsızdır. Yazım hatası sonrası aynı yeni kayıt doğrulanırsa işlem tamamlanmış sayılır; önceki kayıt duruyorsa hata döndürülür; okunabilen bozuk kayıt önceki geçerli kayıtla geri alınır. Farklı geçerli veya gelecekteki şema üzerine yazılmaz (WRITE_CONFLICT). Okuma da başarısızsa başarı iddiası yoktur.
+
+## T04 — Profesyonel komut kütüphanesi
+
+- `prompts/catalog.js` 10 sabit OP-01–10 TR/EN şablonu ve açıkça seçilen ortak kapanış metni; katalog her okumada yeni nesneler döndürür. Hazır metin düzenlemek için kişisel kopya oluşturulur; fabrika metni değişmez. T08 arayüzünde hazır metne geri dönme, tekrar seçme veya kopya düzenlemesini iptal etme olarak sunulur.
+- `prompts/validation.js` tek 4000 UTF-16 birimi sınırı; metin boşluk/satır sonu/Unicode dahil korunur. `prompts/library.js` saf listeleme, çözümleme, doğrulama ve önizleme.
+- `services/command-library.js` kişisel CRUD, favori, son kullanılan, varsayılan, güvenilir kimlikle sohbet seçimi; tek yazıcı `settings-store.updateCommandState` üzerinden revizyonlu işlem. UI callback veya sohbet kimliği doğrulaması gönderemez. Silinen seçili kimlik sessizce değiştirilmez; MISSING_COMMAND, OP-01 önerisi ve açık seçim; mevcut checkpoint değişmez. Kullanılmayan favori/recent silinir.
+- Bir önceki geçerli düzenlemeye geri alma: tek işlem, mevcut worker içinde, revizyon uyuşursa; sonraki kayıt, yeniden başlatma veya çakışma halinde eski veri yeni verinin üzerine yazılmaz. Görünür sürüm geçmişi yok.
+- UI `ui.commands.list/preview/create/edit/undo/remove/favorite/default/prepare` mesajları; sadece yetkili uzantı sayfası. Hazırlama tam önizleme metni ve revizyonu doğrular; yalnız yerel komut döndürür ve son kullanılanı günceller. Gönderim/clipboard/oturum sayacı veya otomatik izin yok. Gerçek kullanıcı arayüzü T08, aktif oturumun değişmez metin görüntüsü T06.
+- Hazır komut metinleri orijinal Türkçe/İngilizce sentez; görev kalitesi garanti edilmez. Üretim bağımlılığı/izin eklenmedi.

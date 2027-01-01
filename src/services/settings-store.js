@@ -48,7 +48,7 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
   }
   async function mutate(change) {
     const current=await read();
-    const next=envelope({schemaVersion:SCHEMA_VERSION,revision:current.revision+1,data:change(current.data)});
+    const next=envelope({schemaVersion:SCHEMA_VERSION,revision:current.revision+1,data:change(current.data,current.revision)});
     // Bound storage and export size, rejecting rather than truncating user data.
     if(size(next)>MAX_BACKUP_BYTES)fail("SETTINGS_TOO_LARGE");
     // Chrome's storage.local set is a single-key operation. Reconcile an ambiguous
@@ -97,6 +97,8 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     recover:identity=>serial(async()=>recovery((await read()).data,identity)),
     // T04 owns command editing policy, this is its validated storage boundary.
     saveCommandData:({commands,favoriteCommands,recentCommands})=>serial(()=>mutate(d=>({...d,commands,favoriteCommands,recentCommands}))),
+    // Trusted internal transaction; UI never supplies a callback. Same single-writer queue.
+    updateCommandState:change=>serial(()=>mutate(change)),
     exportBackup:()=>serial(async()=>encodeBackup((await read()).data)),
     prepareImport:text=>serial(async()=>{
       pending=null;
