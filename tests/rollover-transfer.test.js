@@ -198,3 +198,12 @@ test("T07 failed interruption write latches authority after reconnection",async(
  assert.equal((await f.s.status(identity(1),a.id)).count,0);
  await f.s.emergencyStop();assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
 });
+
+test("T07 stale pause must not cancel or stop a pending local handoff",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a);f.rows.set(2,f.tab(2));
+ const config={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ const moved=f.targets.transferRollover(key(1),a.id,2,key(2),config);
+ const pause=f.targets.change(1,key(1),a.id,"pause",false);
+ const result=await moved;assert.equal(result.phase,"PAUSED");await assert.rejects(pause,/SESSION_NOT_FOUND/);
+ assert.equal((await f.s.status(identity(2),a.id)).phase,"PAUSED");assert.equal(result.count,0);
+});

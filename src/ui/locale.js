@@ -1,4 +1,12 @@
 const EN=Object.freeze({
+  "Yerel sohbet kimliği uyuşmuyor; kayıt inceleme gerektiriyor.":"Local conversation identity mismatch; review the record.",
+  "Oturum değişti; listeyi yenileyin.":"The session changed; refresh the list.",
+  "Oturum bulunamadı; listeyi yenileyin.":"Session not found; refresh the list.",
+  "İşlem için açık kullanıcı onayı gerekiyor.":"Explicit user confirmation is required.",
+  "Yerel yazım doğrulanamadı; ilerlemeden önce kaydı kontrol edin.":"Local write could not be verified; review the record before continuing.",
+  "Yerel kayıt çakışması; mevcut veriyi kontrol edin.":"Local record conflict; review the existing data.",
+  "Yerel kayıt kapasitesi doldu; mevcut veriyi koruyarak ayarları inceleyin.":"Local record capacity reached; review settings without losing existing data.",
+
   "Çevrimdışı — ":"Offline — ",
   "Güvenlik durdurması — ":"Safety stop — ",
   "Sohbet uzunluk sınırı; oturumu inceleyin.":"Conversation length limit; review the session.",
