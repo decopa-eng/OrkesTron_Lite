@@ -100,7 +100,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   prepare:(tabId,key,id,confirmed)=>serial(()=>prepare(tabId,key,id,confirmed)),
   change:(tabId,key,id,action,confirmed)=>serial(()=>change(tabId,key,id,action,confirmed)),
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
-  save:(tabId,key,settings,favorite)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite)).revision}}),
+  save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets)=>serial(()=>copySettings(source,targets)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),

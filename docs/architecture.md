@@ -61,3 +61,5 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 
 - popup.html/js/css ve saf model.js: tek yerel uzantı sayfası; sohbet kimliğiyle grupla, filtreye bağlı seçimi temizle, kayıtlı ayar, yerel oturum görünümü, açık komut panosu, kişisel kütüphane, isteğe bağlı oluşturucu ve JSON yedek. ChatGPT sayfasına hiçbir öğe eklenmez.
 - Batch başlatma açık tam metin/ayar önizlemesi ve her hedef için güncel doğrulama gerektirir; sonuç sohbet bazında. Global durdurma hedef hizmeti kuyruğuyla sıralanır ve bekleyen batch başlatmaları iptal eder. Kopya/gönderim ayrı; üretimde sayaç artışı yok. T09 yerel yan panel, dil/tema ve bildirimler; T12 gerçek Edge saha.
+
+- T08 yazım revizyonu kontrolü; eski görünüm geçerli yeni ayarı ezmez. Pano metni DOM textarea normalizasyonundan bağımsız özgün metindir. Sekme izni reddedilse de yerel kütüphane/oluşturucu erişilebilir. Tarayıcı DOM testi yerel HTTP fixture, gerçek UI modülleri ve gerçek yerel servisler, sentetik Chrome/clipboard; Edge saha kabulü değildir.

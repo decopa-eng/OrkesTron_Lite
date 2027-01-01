@@ -73,7 +73,8 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
   return {
     read:()=>serial(read),
     savePreferences:v=>serial(()=>mutate(d=>({...d,preferences:preferences(v)}))),
-    saveChat:(identity,v,favorite)=>serial(()=>mutate(d=>{
+    saveChat:(identity,v,favorite,expectedRevision)=>serial(()=>mutate((d,revision)=>{
+      if(expectedRevision!==undefined&&expectedRevision!==revision)fail("COMMAND_STALE");
       const k=verifiedChat(identity);return {...d,chats:{...d.chats,[k]:{settings:settings(v),favorite}}};
     })),
     copySettings:(source,targets)=>serial(()=>mutate(d=>{

@@ -95,3 +95,20 @@ test("T07 direct target registration and pending navigation fail closed without 
  assert.equal((await g.sessions.list()).find(x=>x.id===b.id).reason,"UNKNOWN_STATE");
  await assert.rejects(g.targets.prepare(2,bk,b.id,true),/UNKNOWN_STATE/);
 });
+
+test("T08 checked settings and batch preview snapshots reject stale edits independently",async()=>{
+ const f=fixture(),a=await f.targets.preview(1,ak,"tr","continue"),b=await f.targets.preview(2,bk,"tr","continue");
+ const item=(p)=>({tabId:p.tabId,chatKey:p.chatKey,config:{expectedText:p.text,expectedSettings:p.settings,confirmed:true,language:"tr",variant:"continue"}});
+ await f.targets.save(2,bk,{...defaultSettings(),turnLimit:99},false);
+ await assert.rejects(f.targets.save(1,ak,defaultSettings(),false,a.revision),/COMMAND_STALE/);
+ const r=await f.targets.batchStart([item(a),item(b)]);assert.equal(r[0].ok,true);assert.equal(r[1].error,"PREVIEW_MISMATCH");
+ const state=await f.sessions.list();assert.equal(state.length,1);assert.equal(state[0].chatKey,ak);
+});
+test("T08 emergency cancels queued batch starts before any new session",async()=>{
+ const f=fixture(),a=await f.targets.preview(1,ak,"tr","continue"),b=await f.targets.preview(2,bk,"tr","continue");
+ const item=(p)=>({tabId:p.tabId,chatKey:p.chatKey,config:{expectedText:p.text,expectedSettings:p.settings,confirmed:true,language:"tr",variant:"continue"}});
+ const pending=f.targets.batchStart([item(a),item(b)]),stop=f.targets.emergencyStop();
+ const r=await pending;await stop;
+ assert.ok(r.every(x=>!x.ok&&x.error==="SESSION_HALTED"));
+ assert.equal((await f.sessions.list()).length,0);
+});
