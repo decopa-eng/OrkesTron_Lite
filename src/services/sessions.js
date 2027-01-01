@@ -14,12 +14,13 @@ export function createSessions(store,{
  clock={monotonic:()=>performance.now(),wall:()=>Date.now()},
  makeId=()=>crypto.randomUUID(),
  // Test-only capability. Production never enables or exposes evidence/reservation.
- syntheticEvidence=false,syntheticContinuation=false,manualRollover=false,liveConfirmed=false
+ syntheticEvidence=false,syntheticContinuation=false,manualRollover=false,liveConfirmed=false,liveAutomatic=false
 }={}){
  let tail=Promise.resolve(),initialized=false,halted=false,stopFailed=false;
  const waits=new Map(),monitors=new Map(),proofs=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
+ const liveMode=mode=>mode==="confirm"&&liveConfirmed||mode==="auto"&&liveAutomatic;
  const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
  const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key)};
  const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()};
@@ -92,13 +93,13 @@ export function createSessions(store,{
    assert(!previous||!previous.session||["STOPPED","COMPLETE"].includes(previous.session.phase),"SESSION_EXISTS");
    assert(!previous||previous.session||previous.count===0,"SESSION_REVIEW_REQUIRED");
    const snapshot=settings(d.chats[key]?.settings??d.preferences.defaults);
-   assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation)||liveConfirmed&&snapshot.mode==="confirm","MODE_BLOCKED");
+   assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation)||liveMode(snapshot.mode),"MODE_BLOCKED");
    // Only explicit local manual rollover is available in production; live modes remain blocked.
    assert(canRollover({settings:snapshot}),"ROLLOVER_UNAVAILABLE");
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
    const cp={chatKey:key,count:0,settings:snapshot,segment:firstSegment(),session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
-   if((snapshot.rollover.enabled||snapshot.mode==="confirm"&&liveConfirmed)&&scope!==undefined)cp.transfer={scope,history:[],pending:null};
+   if((snapshot.rollover.enabled||liveMode(snapshot.mode))&&scope!==undefined)cp.transfer={scope,history:[],pending:null};
    return replace(d,key,cp);
   });
   // Explicit fresh start clears emergency latch only after successful durable commit.
@@ -116,7 +117,7 @@ export function createSessions(store,{
     next=cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED");
    }else if(action==="resume"){
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
-    assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation)||liveConfirmed&&cp.settings.mode==="confirm","MODE_BLOCKED");
+    assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation)||liveMode(cp.settings.mode),"MODE_BLOCKED");
     assert(!cp.transfer?.pending,"ROLLOVER_REQUIRED");
     assert(!cp.transfer||cp.transfer.scope===scope,"ROLLOVER_SCOPE_MISMATCH");
     assert(canRollover(cp),"ROLLOVER_UNAVAILABLE");
@@ -171,7 +172,7 @@ export function createSessions(store,{
   return {chatKey:key,sessionId:id,operationId:next.data.checkpoints[key].session.pending};
  }
  async function complete(identity,evidence,strict=false,liveGuard=null){
-  assert(liveGuard?liveConfirmed:syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
+  assert(liveGuard?liveConfirmed||liveAutomatic:syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity);
   assert(evidence&&evidence.verified===true&&evidence.chatKey===key&&validToken(evidence.sessionId)&&validToken(evidence.operationId),"INVALID_EVIDENCE");
   const current=await store.read(),cp=checked(current.data,key,evidence.sessionId);
@@ -181,7 +182,7 @@ export function createSessions(store,{
    if(liveGuard)liveGuard();
    const active=checked(d,key,evidence.sessionId);
    assert(active.session.phase==="AWAITING_EVIDENCE"&&active.session.pending===evidence.operationId,"EVIDENCE_STALE");
-   assert(liveGuard?active.settings.mode==="confirm":strict?active.settings.mode!=="manual":active.settings.mode==="manual","MODE_BLOCKED");
+   assert(liveGuard?liveMode(active.settings.mode):strict?active.settings.mode!=="manual":active.settings.mode==="manual","MODE_BLOCKED");
    assert(active.count<active.settings.turnLimit,"INVALID_TRANSITION");
    const count=active.count+1;
    return replace(d,key,transition(active,count===active.settings.turnLimit?"COMPLETE":sample?"WAITING":"INTERVENTION_REQUIRED",count===active.settings.turnLimit||sample?"NONE":"CLOCK_CHANGED",null,count));
@@ -190,12 +191,12 @@ export function createSessions(store,{
   if(saved.session.phase==="WAITING")waits.set(key,{id:saved.session.id,sample});
   return summary(saved);
  }
- async function reserveLive(identity,id,{expectedText,confirmed,scope},guard){
-  assert(liveConfirmed&&confirmed===true,"MODE_BLOCKED");assert(!halted&&!stopFailed,"SESSION_HALTED");
+ async function reserveLive(identity,id,{expectedText,confirmed,scope,mode="confirm"},guard){
+  assert(liveMode(mode)&&confirmed===true,"MODE_BLOCKED");assert(!halted&&!stopFailed,"SESSION_HALTED");
   const key=verifiedChat(identity);await refresh(key,id);guard();
   const operationId=makeId();assert(validToken(operationId),"INVALID_SESSION");
   const next=await update(d=>{guard();const cp=checked(d,key,id);
-   assert(cp.session.phase==="READY"&&cp.settings.mode==="confirm"&&!cp.settings.rollover.enabled,"INVALID_TRANSITION");
+   assert(cp.session.phase==="READY"&&cp.settings.mode===mode&&!cp.settings.rollover.enabled,"INVALID_TRANSITION");
    assert(cp.transfer?.scope===scope,"ROLLOVER_SCOPE_MISMATCH");assert(cp.session.text===expectedText,"PREVIEW_MISMATCH");
    return replace(d,key,transition(cp,"AWAITING_EVIDENCE","NONE",operationId));
   });

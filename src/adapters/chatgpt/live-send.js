@@ -138,10 +138,10 @@ function snapshot(v){
  if(v.started!==undefined){const e=v.started;if(!e||Object.keys(e).length!==4||!token(e.turn)||!token(e.user)||e.turn!==v.turn||e.user!==v.user||v.role!=="assistant"||!v.match||!Number.isFinite(e.age)||!Number.isFinite(e.wallAge)||e.age<0||e.age>5000||e.wallAge<0||Math.abs(e.age-e.wallAge)>2000)fail("INVALID_EVIDENCE")}
  return v;
 }
-export function createLiveSend({adapter,permissions,execute,sessions,extensionId,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
+export function createLiveSend({adapter,permissions,execute,sessions,extensionId,automaticEnabled=false,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
  const active=new Map();
  const cancel=t=>{t.canceled=true;t.controller.abort()};
- const guard=t=>{if(t.canceled||active.get(t.key)!==t)fail("SESSION_HALTED")};
+ const guard=t=>{if(t.canceled||active.get(t.key)!==t)fail("SESSION_HALTED");t.authority?.()};
  // A native Promise may never settle. Timeout or cancellation revokes the ticket;
  // late native results are ignored, never retried. Cleanup has its own bounded attempt.
  function bounded(t,fn){
@@ -201,36 +201,40 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
      proof=advanceEvidence(proof,event("STARTED",captured?startedSample(s.role,s.turn):observation(t,s)));
     }else if(["STARTED","STABILIZING"].includes(proof.stage)){
      proof=advanceEvidence(proof,event("COMPLETED",observation(t,s)));
-     if(proof.stage==="COMPLETE"){guard(t);return await sessions.completeLive(t.row.identity,t.op,()=>guard(t))}
+     if(proof.stage==="COMPLETE"){guard(t);const state=await sessions.completeLive(t.row.identity,t.op,()=>guard(t));return t.mode==="auto"?{state,binding:{...t.binding,turn:proof.responseId,user:proof.deliveredTurn}}:state}
     }
     // No retries of a mutation; bounded observation only while a single attempt is pending.
     await bounded(t,()=>delay(1000));
    }
   }catch{await uncertain(t);return null}finally{await cleanup(t);if(active.get(t.key)===t)active.delete(t.key)}
  }
- async function send(tabId,key,id,expectedText,confirmed){
+ async function send(tabId,key,id,expectedText,confirmed,automatic=null){
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
+  if(automatic&&!automaticEnabled)fail("MODE_BLOCKED");
   if(active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
-  const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController()};active.set(key,t);
+  const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController(),mode:automatic?"auto":"confirm",authority:automatic?.guard,binding:automatic?.binding};active.set(key,t);
   try{
    await allowed(t);t.row=await bounded(t,()=>adapter.resolve(tabId,key));guard(t);
    // Explicit user-selected active tab; never focus or activate a target for sending.
    if(!t.row.active)fail("INVALID_TARGET");
    const session=await sessions.status(t.row.identity,id);guard(t);
-   if(session.halted||session.phase!=="READY"||session.settings.mode!=="confirm"||session.settings.rollover.enabled||session.rolloverScope!==t.row.scope)fail("INVALID_TRANSITION");
+   if(session.halted||session.phase!=="READY"||session.settings.mode!==t.mode||session.settings.rollover.enabled||session.rolloverScope!==t.row.scope)fail("INVALID_TRANSITION");
    if(session.text!==expectedText)fail("PREVIEW_MISMATCH");
    t.expected={origin:t.row.origin,path:t.row.scope==="normal"?"/c/"+t.row.identity.conversationId:"/g/"+t.row.scope+"/c/"+t.row.identity.conversationId};
-   const a=await read(t,"sample"),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;t.baselineUser=s.user;
+   if(automatic){const b=t.binding;if(!b||b.tabId!==tabId||b.key!==key||b.id!==id||b.scope!==t.row.scope||b.origin!==t.row.origin||b.windowId!==t.row.windowId||!token(b.documentId)||!token(b.turn))fail("IDENTITY_CHANGED")}
+   const a=await read(t,"sample",t.binding?.documentId),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;t.baselineUser=s.user;
+   if(automatic&&(s.turn!==t.binding.turn||s.user!==t.binding.user))fail("IDENTITY_CHANGED");
    if(s.role!=="assistant"||s.generating||!s.ready||s.draft!=="empty")fail("INVALID_TRANSITION");
    const first=observation(t,s);
    await bounded(t,()=>delay(1500));const b=snapshot((await read(t,"sample",t.docId)).result),second=observation(t,b);
    if(b.turn!==s.turn||b.user!==s.user||b.role!=="assistant"||b.generating||!b.ready||b.draft!=="empty"||second.mono-first.mono<1500||second.mono-first.mono>MAX_SAMPLE_GAP_MS||Math.abs((second.wall-first.wall)-(second.mono-first.mono))>2000)fail("INVALID_TRANSITION");
-   guard(t);t.reserving=true;const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope},()=>guard(t));
+   guard(t);t.reserving=true;const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope,mode:t.mode},()=>guard(t));
    t.op={chatKey:key,sessionId:id,operationId:reserved.operationId};t.text=reserved.text;
    const proof=beginEvidence(t.op,second);t.started=second.mono;t.startedWall=second.wall;
    const result=await read(t,"submit",t.docId);
    if(result.result?.status!=="ATTEMPTED"||Object.keys(result.result).length!==1||t.grant!==2)fail("UNCERTAIN_OUTCOME");
    t.job=monitor(t,proof);
+   if(automatic)return await t.job;
    return {status:"AWAITING_EVIDENCE",delivery:"ATTEMPTED"};
   }catch(e){await uncertain(t);await cleanup(t);if(active.get(key)===t)active.delete(key);throw e}
  }
@@ -246,5 +250,23 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    try{const row=await verify(t);if(!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");fresh();t.grant++;return {ok:true}}finally{t.authorizing=false}
   }catch{return {ok:false}}
  }
- return {send,authorize,invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
+ // Capture only an explicit initial target. No send and no persisted authority.
+ async function bindAutomatic(tabId,key,id,expectedText,authority){
+  if(!automaticEnabled)fail("MODE_BLOCKED");
+  if(typeof authority!=="function"||active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
+  const t={tabId,key,id,mode:"auto",authority,controller:new AbortController()};active.set(key,t);
+  try{
+   await allowed(t);t.row=await bounded(t,()=>adapter.resolve(tabId,key));guard(t);
+   const state=await sessions.status(t.row.identity,id);guard(t);
+   if(!t.row.active||state.halted||state.phase!=="READY"||state.settings.mode!=="auto"||state.settings.rollover.enabled||state.rolloverScope!==t.row.scope||state.text!==expectedText)fail("INVALID_TRANSITION");
+   t.expected={origin:t.row.origin,path:t.row.scope==="normal"?"/c/"+t.row.identity.conversationId:"/g/"+t.row.scope+"/c/"+t.row.identity.conversationId};
+   const a=await read(t,"sample"),v=snapshot(a.result);
+   if(v.role!=="assistant"||v.generating||!v.ready||v.draft!=="empty")fail("INVALID_TRANSITION");
+   return {tabId,key,id,documentId:a.documentId,origin:t.row.origin,scope:t.row.scope,windowId:t.row.windowId,turn:v.turn,user:v.user};
+  }finally{if(active.get(key)===t)active.delete(key)}
+ }
+ return {send:(...args)=>send(...args.slice(0,5)),bindAutomatic,sendAutomatic:(binding,text,authority)=>{
+  if(!automaticEnabled||typeof authority!=="function")return Promise.reject(Error("MODE_BLOCKED"));
+  return send(binding.tabId,binding.key,binding.id,text,true,{binding,guard:authority});
+ },authorize,invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
 }

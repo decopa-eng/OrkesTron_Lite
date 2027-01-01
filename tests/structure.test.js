@@ -49,3 +49,9 @@ test("confirmed send has one explicit normal UI click and no assistant content e
  assert.match(s,/live\.commit/);
  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|cookie|localStorage|sessionStorage|innerHTML|outerHTML)\b/);
 });
+
+test("automatic continuation stays disabled in production until the live acceptance gate",()=>{
+ const bg=read("src/background.js");
+ assert.doesNotMatch(bg,/createAutomaticContinuation|automaticEnabled:\s*true|liveAutomatic:\s*true/);
+ assert.match(read("src/adapters/chatgpt/capabilities.js"),/automatic:"BLOCKED"/);
+});
