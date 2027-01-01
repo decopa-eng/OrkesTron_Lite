@@ -9,11 +9,11 @@ import {createTabAdapter} from "../src/adapters/chatgpt/tabs.js";
 const uuid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const identity=n=>({provider:"chatgpt",conversationId:uuid(n),verified:true});
 const key=n=>"chatgpt:"+uuid(n);
-function fixture(){
+function fixture(synthetic=true){
  let id=0,ms=0,failMode=null;
  const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(failMode==="before"){failMode=null;throw Error("quota")}Object.assign(db,structuredClone(v));if(failMode==="after"){failMode=null;throw Error("ack lost")}}};
  const store=createSettingsStore(area),library=createCommandLibrary(store);
- const open=()=>createSessions(store,{manualRollover:true,syntheticEvidence:true,syntheticContinuation:true,makeId:()=>String(++id),clock:{monotonic:()=>ms,wall:()=>100000+ms}});
+ const open=()=>createSessions(store,{manualRollover:true,syntheticEvidence:synthetic,syntheticContinuation:synthetic,makeId:()=>String(++id),clock:{monotonic:()=>ms,wall:()=>100000+ms}});
  const s=open();
  const revision=async()=> (await store.read()).revision;
  const rows=new Map(),tab=(n,scope="normal")=>({id:n,windowId:1,url:"https://chatgpt.com/"+(scope==="normal"?"":"g/"+scope+"/")+"c/"+uuid(n),title:"same"});
@@ -93,4 +93,24 @@ test("R07 transferred scope change cannot resume or prepare through tab adapter"
  f.rows.set(2,f.tab(2));await f.targets.change(2,key(2),a.id,"resume",true);
  f.rows.set(2,f.tab(2,"g-p-other"));await f.targets.list();
  assert.equal((await f.s.status(identity(2),a.id)).phase,"INTERVENTION_REQUIRED");
+});
+
+test("R07 manual-only service handoff uses no synthetic send authority and requires fresh resume",async()=>{
+ const f=fixture(false),scope="g-p-example";
+ f.rows.set(1,f.tab(1,scope));
+ const a=await f.start();
+ await assert.rejects(f.s.reserveFixture(identity(1),a.id),/MODE_BLOCKED/);
+ const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2,scope));f.rows.delete(1);
+ const c=await f.targets.transferRollover(key(1),a.id,2,key(2),{operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ assert.equal(c.count,0);assert.equal(c.phase,"PAUSED");
+ await assert.rejects(f.targets.prepare(2,key(2),a.id,true),/INVALID_TRANSITION/);
+ const resumed=await f.targets.change(2,key(2),a.id,"resume",true);assert.equal(resumed.phase,"READY");
+ const local=await f.targets.prepare(2,key(2),a.id,true);assert.equal(local.delivery,"NOT_SENT");assert.equal(local.count,0);
+ const recovered=await f.open().status(identity(2),a.id);assert.equal(recovered.phase,"PAUSED");assert.equal(recovered.segmentIndex,2);assert.equal(recovered.count,0);
+});
+test("R07 bounded history rejects further reservation without losing current master",async()=>{
+ const f=fixture(),a=await f.start();
+ await f.store.updateSessionState(d=>({...d,checkpoints:{...d.checkpoints,[key(1)]:{...d.checkpoints[key(1)],count:500,segment:{index:501,startCount:500,activeMs:0},transfer:{scope:"normal",history:Array.from({length:500},(_,i)=>key(i+2)),pending:null}}}}));
+ const before=await f.store.read();await assert.rejects(f.begin(a),/ROLLOVER_CAPACITY/);assert.deepEqual(await f.store.read(),before);
 });
