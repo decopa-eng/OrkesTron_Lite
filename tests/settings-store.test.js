@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {defaultData,defaultSettings,migrate,verifiedChat} from "../src/core/settings-schema.js";
+import {createSettingsStore,SETTINGS_KEY,MIGRATION_KEY} from "../src/services/settings-store.js";
+import {createHandler} from "../src/services/messaging.js";
+const clone=x=>structuredClone(x);
+const A={provider:"chatgpt",conversationId:"00000000-0000-0000-0000-000000000001",verified:true};
+const B={...A,conversationId:"00000000-0000-0000-0000-000000000002"};
+const ak=verifiedChat(A),bk=verifiedChat(B);
+function fixture(initial={}){
+  const map=clone(initial);let failWrite=null;
+  const area={async get(k){return Object.hasOwn(map,k)?{[k]:clone(map[k])}:{}},async set(values){for(const [k,v] of Object.entries(values)){if(failWrite===k){failWrite=null;throw Error("quota or interruption")}map[k]=clone(v)}}};
+  let token=0;
+  return {map,area,open:()=>createSettingsStore(area,{makeToken:()=>String(++token)}),failNext:k=>{failWrite=k}};
+}
+const withLimit=n=>({...defaultSettings(),turnLimit:n});
+test("T03-01 defaults and numeric boundaries without clipping",async()=>{
+  const f=fixture(),s=f.open();assert.equal((await s.read()).data.preferences.defaults.turnLimit,20);
+  for(const n of [1,49,50,51,1000,Number.MAX_SAFE_INTEGER]){await s.saveChat(A,withLimit(n),false);assert.equal((await s.read()).data.chats[ak].settings.turnLimit,n)}
+  for(const n of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1,"50"])await assert.rejects(s.saveChat(A,withLimit(n),false),/INVALID_NUMBER/);
+  assert.equal((await s.read()).data.chats[ak].settings.turnLimit,Number.MAX_SAFE_INTEGER);
+});
+test("T03-02 concurrent writes, isolated chat, reject unverified and failed save",async()=>{
+  const f=fixture(),s=f.open();
+  await Promise.all([s.saveChat(A,withLimit(51),true),s.saveChat(B,withLimit(1000),false)]);
+  const before=await s.read();assert.equal(before.data.chats[ak].settings.turnLimit,51);assert.equal(before.data.chats[bk].settings.turnLimit,1000);
+  await assert.rejects(s.saveChat({...A,verified:false},withLimit(3),false),/UNVERIFIED_CHAT/);
+  await assert.rejects(s.saveChat({tabId:1},withLimit(3),false));
+  f.failNext(SETTINGS_KEY);await assert.rejects(s.saveChat(A,withLimit(60),false));assert.deepEqual(await s.read(),before);
+});
+test("T03-03 restart recovers preferences, commands and safe checkpoint only",async()=>{
+  const f=fixture(),s=f.open();const prefs={...defaultData().preferences,language:"en",theme:"dark",fontScale:1.4,compact:true};
+  await s.savePreferences(prefs);await s.saveChat(A,withLimit(100),true);
+  await s.saveCommandData({commands:{"custom-one":{name:"Özel",text:"  Komut\n"}},favoriteCommands:["custom-one"],recentCommands:["OP-01"]});
+  await s.saveCheckpoint(A,87,withLimit(100));const n=f.open(),d=(await n.read()).data;
+  assert.deepEqual(d.preferences,prefs);assert.equal(d.chats[ak].favorite,true);assert.equal(d.commands["custom-one"].text,"  Komut\n");
+  assert.deepEqual(await n.recover(A),{status:"USER_RESUME_REQUIRED",count:87,settings:withLimit(100)});
+  assert.equal((await n.recover(B)).status,"NONE");
+  assert.ok(!JSON.stringify(d).includes("sendPermission"));
+  f.map[SETTINGS_KEY].data.checkpoints[ak].chatKey=bk;
+  assert.equal((await n.recover(A)).status,"INTERVENTION_REQUIRED");
+  f.map[SETTINGS_KEY].data.checkpoints[ak].chatKey=ak;f.map[SETTINGS_KEY].data.checkpoints[ak].count=101;
+  assert.equal((await n.recover(A)).status,"INTERVENTION_REQUIRED");
+});
+test("T03-04 migration is repeatable, verified backup survives interruption, future rejects",async()=>{
+  const d=defaultData();delete d.preferences.compact;const old={schemaVersion:1,revision:2,data:d};
+  const f=fixture({[SETTINGS_KEY]:old});f.failNext(SETTINGS_KEY);
+  await assert.rejects(f.open().read());assert.deepEqual(f.map[SETTINGS_KEY],old);assert.deepEqual(f.map[MIGRATION_KEY],old);
+  const migrated=await f.open().read();assert.deepEqual(migrated,migrate(old));assert.deepEqual(await f.open().read(),migrated);
+  f.map[SETTINGS_KEY]={...migrated,schemaVersion:99};await assert.rejects(f.open().read(),/UNSUPPORTED_SCHEMA/);assert.equal(f.map[SETTINGS_KEY].schemaVersion,99);
+});
+test("T03-05 copy/reset affects only selected settings, not checkpoints or favorites",async()=>{
+  const f=fixture(),s=f.open();await s.saveChat(A,withLimit(100),true);await s.saveChat(B,withLimit(25),false);await s.saveCheckpoint(B,10,withLimit(25));
+  await s.copySettings(A,[B]);let d=(await s.read()).data;
+  assert.equal(d.chats[bk].settings.turnLimit,100);assert.equal(d.chats[bk].favorite,false);assert.equal(d.checkpoints[bk].settings.turnLimit,25);
+  await s.resetChat(B);d=(await s.read()).data;assert.equal(d.chats[bk].settings.turnLimit,20);assert.equal(d.chats[ak].settings.turnLimit,100);assert.equal(d.checkpoints[bk].count,10);
+  await assert.rejects(s.copySettings(A,[B,B]),/DUPLICATE_TARGET/);
+});
+test("T03-06 backup roundtrip, explicit confirmation, collision summary, stale and malicious imports",async()=>{
+  const f=fixture(),s=f.open();await s.saveChat(A,withLimit(100),true);await s.saveCheckpoint(A,4,withLimit(100));
+  const exported=await s.exportBackup();assert.ok(!exported.includes("checkpoints"));
+  const other=fixture(),o=other.open();const preview=await o.prepareImport(exported);
+  await assert.rejects(o.applyImport(preview.token,false),/IMPORT_CONFIRMATION_REQUIRED/);
+  await o.applyImport(preview.token,true);assert.equal(await o.exportBackup(),exported);
+  const p=await s.prepareImport(exported);assert.equal(p.summary.overlappingChats,1);await s.saveChat(B,withLimit(70),false);
+  await assert.rejects(s.applyImport(p.token,true),/IMPORT_CONFIRMATION_REQUIRED|IMPORT_STALE/);
+  const p2=await s.prepareImport(exported);await s.applyImport(p2.token,true);assert.equal((await s.recover(A)).count,4);
+  const before=await s.read();
+  for(const bad of ["{","x".repeat(524289),exported.replace('"version":1','"version":2'),exported.replace('"commands":{}','"commands":{"__proto__":{}}'),exported.replace('"commands":{}','"commands":{},"sendPermission":true')])await assert.rejects(s.prepareImport(bad));
+  assert.deepEqual(await s.read(),before);
+});
+test("T03 integration: authorized popup storage messaging, no provider/checkpoint mutation",async()=>{
+  const f=fixture(),s=f.open(),url="chrome-extension://test/src/ui/popup.html",sender={id:"test",url};
+  const h=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"test",allowedUrls:[url],settingsStore:s});
+  const send=(type,extra={},who=sender)=>h({version:1,type,...extra},who);
+  assert.equal((await send("ui.settings.read")).data.defaults.turnLimit,20);
+  const prefs={...defaultData().preferences,defaults:withLimit(100)};
+  assert.equal((await send("ui.settings.save",{preferences:prefs})).ok,true);
+  assert.equal((await send("ui.settings.save",{preferences:{...prefs,defaults:withLimit(-1)}})).error,"INVALID_NUMBER");
+  assert.equal((await send("ui.settings.read",{}, {...sender,id:"foreign"})).error,"UNAUTHORIZED");
+  assert.equal((await send("provider.complete")).error,"INVALID_REQUEST");
+  assert.equal((await send("ui.checkpoint.save")).error,"INVALID_REQUEST");
+  const b=(await send("ui.backup.export")).data,pr=(await send("ui.backup.preview",{text:b})).data;
+  assert.equal((await send("ui.backup.apply",{token:pr.token,confirmed:false})).ok,false);
+  assert.equal((await send("ui.backup.apply",{token:pr.token,confirmed:true})).ok,true);
+  assert.equal((await f.open().read()).data.preferences.defaults.turnLimit,100);
+});

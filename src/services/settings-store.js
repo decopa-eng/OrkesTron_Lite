@@ -1,0 +1,89 @@
+import {SCHEMA_VERSION,MAX_BACKUP_BYTES,defaultData,envelope,migrate,validateData,settings,preferences,verifiedChat,recovery,exact,fail} from "../core/settings-schema.js";
+import {encodeBackup,decodeBackup,describeBackup} from "./backup.js";
+export const SETTINGS_KEY="ol.settings";
+export const MIGRATION_KEY="ol.settings.migration-backup";
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const size=v=>new TextEncoder().encode(JSON.stringify(v)).length;
+export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={}) {
+  let tail=Promise.resolve(),pending=null;
+  // Single writer in background. Every operation rereads storage; no cached revision across worker restarts.
+  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
+  const readKey=async key=>(await area.get(key))[key];
+  const writeKey=async(key,v)=>area.set({[key]:v});
+  async function writeChecked(key,v) {
+    await writeKey(key,v);
+    const read=await readKey(key);
+    if(!equal(read,v))fail("WRITE_UNVERIFIED");
+  }
+  async function read() {
+    const raw=await readKey(SETTINGS_KEY);
+    if(raw===undefined)return {schemaVersion:SCHEMA_VERSION,revision:0,data:defaultData()};
+    const next=migrate(raw);
+    if(raw.schemaVersion===SCHEMA_VERSION)return next;
+    // Verify backup before attempting any migration. Never overwrite an unsupported future schema.
+    const previous=await readKey(MIGRATION_KEY);
+    if(previous!==undefined&&!equal(previous,raw))fail("MIGRATION_BACKUP_CONFLICT");
+    if(previous===undefined)await writeChecked(MIGRATION_KEY,raw);
+    try {
+      await writeChecked(SETTINGS_KEY,next);
+      return envelope(await readKey(SETTINGS_KEY));
+    } catch(error) {
+      // If storage cannot be read, preserve the verified backup and report uncertainty.
+      const actual=await readKey(SETTINGS_KEY);
+      if(equal(actual,next))return envelope(actual);
+      if(!equal(actual,raw))await writeChecked(SETTINGS_KEY,raw);
+      throw error;
+    }
+  }
+  async function mutate(change) {
+    const current=await read();
+    const next=envelope({schemaVersion:SCHEMA_VERSION,revision:current.revision+1,data:change(current.data)});
+    // Bound storage and export size, rejecting rather than truncating user data.
+    if(size(next)>MAX_BACKUP_BYTES)fail("SETTINGS_TOO_LARGE");
+    await writeChecked(SETTINGS_KEY,next);
+    pending=null;
+    return next;
+  }
+  return {
+    read:()=>serial(read),
+    savePreferences:v=>serial(()=>mutate(d=>({...d,preferences:preferences(v)}))),
+    saveChat:(identity,v,favorite)=>serial(()=>mutate(d=>{
+      const k=verifiedChat(identity);return {...d,chats:{...d.chats,[k]:{settings:settings(v),favorite}}};
+    })),
+    copySettings:(source,targets)=>serial(()=>mutate(d=>{
+      const k=verifiedChat(source);
+      if(!Array.isArray(targets)||!targets.length||targets.length>500)fail("INVALID_TARGETS");
+      const keys=targets.map(verifiedChat);
+      if(new Set(keys).size!==keys.length)fail("DUPLICATE_TARGET");
+      const value=d.chats[k]?.settings??d.preferences.defaults, chats={...d.chats};
+      for(const target of keys)chats[target]={settings:settings(value),favorite:chats[target]?.favorite??false};
+      return {...d,chats};
+    })),
+    resetChat:identity=>serial(()=>mutate(d=>{
+      const k=verifiedChat(identity);return {...d,chats:{...d.chats,[k]:{settings:settings(d.preferences.defaults),favorite:d.chats[k]?.favorite??false}}};
+    })),
+    // Trusted core only; never exposed as a provider or UI message. T06 owns actual evidence and count transitions.
+    saveCheckpoint:(identity,count,snapshot)=>serial(()=>mutate(d=>{
+      const k=verifiedChat(identity),s=settings(snapshot);
+      if(!Number.isSafeInteger(count)||count<0||count>s.turnLimit)fail("INVALID_CHECKPOINT");
+      return {...d,checkpoints:{...d.checkpoints,[k]:{chatKey:k,count,settings:s}}};
+    })),
+    recover:identity=>serial(async()=>recovery((await read()).data,identity)),
+    // T04 owns command editing policy, this is its validated storage boundary.
+    saveCommandData:({commands,favoriteCommands,recentCommands})=>serial(()=>mutate(d=>({...d,commands,favoriteCommands,recentCommands}))),
+    exportBackup:()=>serial(async()=>encodeBackup((await read()).data)),
+    prepareImport:text=>serial(async()=>{
+      pending=null;
+      const incoming=decodeBackup(text),current=await read(),token=makeToken();
+      pending={token,revision:current.revision,incoming};
+      return {token,revision:current.revision,summary:describeBackup(current.data,incoming)};
+    }),
+    applyImport:(token,confirmed)=>serial(async()=>{
+      if(confirmed!==true||!pending||pending.token!==token)fail("IMPORT_CONFIRMATION_REQUIRED");
+      const preview=pending;pending=null;
+      const current=await read();
+      if(current.revision!==preview.revision)fail("IMPORT_STALE");
+      return mutate(d=>({...preview.incoming,checkpoints:d.checkpoints}));
+    })
+  };
+}

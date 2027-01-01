@@ -1,9 +1,11 @@
 import { createHandler } from "./services/messaging.js";
 import { localStore } from "./services/storage.js";
+import { createSettingsStore } from "./services/settings-store.js";
 import { capabilities } from "./adapters/chatgpt/capabilities.js";
 
 const handle=createHandler({
   storage:localStore(chrome.storage.local),
+  settingsStore:createSettingsStore(chrome.storage.local),
   provider:capabilities,
   extensionId:chrome.runtime.id,
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]

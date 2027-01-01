@@ -117,7 +117,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 |---|---|---|---:|---|---|
 | T01 | Kaynak temeli ve gereksinim | — | 5 | PASS | 5/5 |
 | T02 | Modüler temel | T01 | 4 | PASS | 4/4 |
-| T03 | Yerel depolama ve kurtarma | T02 | 6 | OPEN | 0/6 |
+| T03 | Yerel depolama ve kurtarma | T02 | 6 | IN_PROGRESS | 0/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
@@ -160,12 +160,12 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T03-01 | Şema ve varsayılanlar | AC-T03-01 | Geçerli kayıtlar okunur; 20 varsayılan tur, 1/49/50/51/1000 geçerli; sıfır, negatif, kesir, NaN, sonsuz ve güvenli tamsayı dışı reddedilir; 50'ye kırpma yok | U | OPEN |
-| T03-02 | Otomatik kayıt ve izolasyon | AC-T03-02 | Geçerli ayar otomatik kaydedilir; iki sohbet ayrıdır; bozuk veri geçerli ayarı ezmez; eşzamanlı yazımda kayıp yok; depolama hatası görünür; tab kimliği kalıcı sohbet kimliği yerine kullanılmaz; kimlik doğrulanamazsa oturum ayarı bağlanmaz | U | OPEN |
-| T03-03 | Kalıcılık ve oturum kurtarma | AC-T03-03 | Sohbet ayarı, doğrulanmış sayaç, favori, dil/tema/ölçek ve kişisel komutlar yeniden açılışta korunur; gönderim izni geri yüklenmez; açık eylem olmadan gönderim yok; sayaç veya aktif oturum kimliği çelişiyorsa sürdürme yerine müdahale durumu | U,I | OPEN |
-| T03-04 | Güncelleme ve şema geçişi | AC-T03-04 | Eski desteklenen şemadan geçiş tekrar çalıştırılabilir; geçersiz/gelecek şema güvenli reddedilir; yarıda kesilen geçişte son geçerli veri korunur; sürüm düşürme sınırı belgeli; geçiş öncesi doğrulanmış kopya, geçiş sonrası doğrulama ve başarısızlıkta geri dönüş; gelecekteki sürüm veri şeması otomatik düşürülmez | U | OPEN |
-| T03-05 | Kopyalama ve sıfırlama | AC-T03-05 | Sadece izinli ayarlar seçili hedefe kopyalanır; kimlik, sayaç, aktif durum ve izin taşınmaz; sıfırlama yalnız hedef sohbeti etkiler; çalışan oturum sessiz değişmez | U | OPEN |
-| T03-06 | JSON yedekleme ve geri yükleme | AC-T03-06 | Yerel dışa aktarım ve geçerli içe aktarım eşdeğer; bozuk/aşırı büyük/uyumsuz dosya, zararlı alanlar ve çakışmalar güvenli ele alınır; hata mevcut kaydı bozmaz; otomatik gönderim yetkisi içe alınmaz; içe aktarım öncesi boyut ve şema kontrolü; izinli alanlar dışında içerik işlenmez; değişiklik öncesi özet ve açık onay | U,I | OPEN |
+| T03-01 | Şema ve varsayılanlar | AC-T03-01 | Geçerli kayıtlar okunur; 20 varsayılan tur, 1/49/50/51/1000 geçerli; sıfır, negatif, kesir, NaN, sonsuz ve güvenli tamsayı dışı reddedilir; 50'ye kırpma yok | U | IN_PROGRESS |
+| T03-02 | Otomatik kayıt ve izolasyon | AC-T03-02 | Geçerli ayar otomatik kaydedilir; iki sohbet ayrıdır; bozuk veri geçerli ayarı ezmez; eşzamanlı yazımda kayıp yok; depolama hatası görünür; tab kimliği kalıcı sohbet kimliği yerine kullanılmaz; kimlik doğrulanamazsa oturum ayarı bağlanmaz | U | IN_PROGRESS |
+| T03-03 | Kalıcılık ve oturum kurtarma | AC-T03-03 | Sohbet ayarı, doğrulanmış sayaç, favori, dil/tema/ölçek ve kişisel komutlar yeniden açılışta korunur; gönderim izni geri yüklenmez; açık eylem olmadan gönderim yok; sayaç veya aktif oturum kimliği çelişiyorsa sürdürme yerine müdahale durumu | U,I | IN_PROGRESS |
+| T03-04 | Güncelleme ve şema geçişi | AC-T03-04 | Eski desteklenen şemadan geçiş tekrar çalıştırılabilir; geçersiz/gelecek şema güvenli reddedilir; yarıda kesilen geçişte son geçerli veri korunur; sürüm düşürme sınırı belgeli; geçiş öncesi doğrulanmış kopya, geçiş sonrası doğrulama ve başarısızlıkta geri dönüş; gelecekteki sürüm veri şeması otomatik düşürülmez | U | IN_PROGRESS |
+| T03-05 | Kopyalama ve sıfırlama | AC-T03-05 | Sadece izinli ayarlar seçili hedefe kopyalanır; kimlik, sayaç, aktif durum ve izin taşınmaz; sıfırlama yalnız hedef sohbeti etkiler; çalışan oturum sessiz değişmez | U | IN_PROGRESS |
+| T03-06 | JSON yedekleme ve geri yükleme | AC-T03-06 | Yerel dışa aktarım ve geçerli içe aktarım eşdeğer; bozuk/aşırı büyük/uyumsuz dosya, zararlı alanlar ve çakışmalar güvenli ele alınır; hata mevcut kaydı bozmaz; otomatik gönderim yetkisi içe alınmaz; içe aktarım öncesi boyut ve şema kontrolü; izinli alanlar dışında içerik işlenmez; değişiklik öncesi özet ve açık onay | U,I | IN_PROGRESS |
 
 ### T04 — Profesyonel komut kütüphanesi
 
@@ -292,7 +292,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - OLP-001-R05: kullanıcıya ait kaynakların yeniden kullanım izni kaydedildi; repo erişimi, görünürlük ve 5.3.0 manifest sürümü doğrulandı. AC-T01-02 IN_PROGRESS (seçilecek parçaların köken incelemesi bekliyor). Uygulama 0/55 PASS, 0/12 PASS; üretim kodu yok.
 - T01 tamamlandı (5/5); T02 ilk kaynak iskeleti ve ücretsiz CI eklendi. Ayrıntı: docs/acceptance/T01-T02-initial.md. T07-03/04 uygunluk engeli açık. Toplam 5/55 AC, 1/12 paket PASS. T02 Node/CI kanıtı bekliyor. RELEASE_READY=false.
 - T02 CI kabulü: kaynak dc9e9298c8baa6a249aeb9da4b26fc68f598a4b7, standard ücretsiz Ubuntu runner Foundation CI #1, run 53177190168, completed/success. T02 4/4 PASS (sentetik/statik kapsam; gerçek Edge saha T12). Toplam 9/55 AC, 2/12 paket PASS. T07-03/04 canlı uygunluk engeli değişmedi. RELEASE_READY=false.
-- Sonraki: T03-01 — yerel depolama ve ayar şeması.
+- T03: yerel veri şeması, seri yazıcı, kurtarma, geçiş, kopyalama ve JSON yedek modülleri ile yetkili mesajlaşma eklendi. CI kanıtı bekliyor; T03 IN_PROGRESS. RELEASE_READY=false.
+- Sonraki: T03 CI kanıtını değerlendir ve gerekli düzeltmeleri yap.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
