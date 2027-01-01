@@ -49,6 +49,7 @@ try{
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
  // Actual Chromium DOM classifier, separate from synthetic native execution transport.
  const probeFrame=document.createElement("iframe");document.body.append(probeFrame);
+ await until(()=>probeFrame.contentDocument?.readyState==="complete","probe fixture document ready");
  const probeDoc=probeFrame.contentDocument,probeLoc={origin:"https://chatgpt.com",pathname:"/c/"+A},expected={path:"/c/"+A};
  const composer=probeDoc.createElement("textarea");composer.id="prompt-textarea";probeDoc.body.append(composer);
  const send=probeDoc.createElement("button");send.dataset.testid="send-button";send.textContent="send";probeDoc.body.append(send);
