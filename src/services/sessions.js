@@ -31,7 +31,7 @@ export function createSessions(store,{
  function replace(d,key,cp){return {...d,checkpoints:{...d.checkpoints,[key]:cp}}}
  function summary(cp){
   if(!cp.session)return {chatKey:cp.chatKey,count:cp.count,phase:"INTERVENTION_REQUIRED",reason:"LEGACY_CHECKPOINT",turnLimit:cp.settings.turnLimit};
-  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text,...(cp.transfer?.pending?{rolloverPending:{id:cp.transfer.pending.id,scope:cp.transfer.pending.scope}}:{})};
+  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text,...(cp.transfer?{rolloverScope:cp.transfer.scope}:{}),...(cp.transfer?.pending?{rolloverPending:{id:cp.transfer.pending.id,scope:cp.transfer.pending.scope}}:{})};
  }
  async function init(){
   if(initialized)return;
@@ -82,7 +82,7 @@ export function createSessions(store,{
   // Explicit fresh start clears emergency latch only after successful durable commit.
   halted=false;waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(result.data.checkpoints[key]);
  }
- async function change(identity,id,action,confirmed){
+ async function change(identity,id,action,confirmed,scope){
   const key=verifiedChat(identity);
   if(action==="resume"||action==="dismiss")assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
   if(action==="resume")assert(!stopFailed,"SESSION_HALTED");
@@ -96,6 +96,7 @@ export function createSessions(store,{
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
     assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
     assert(!cp.transfer?.pending,"ROLLOVER_REQUIRED");
+    assert(!cp.transfer||cp.transfer.scope===scope,"ROLLOVER_SCOPE_MISMATCH");
     assert(canRollover(cp),"ROLLOVER_UNAVAILABLE");
     next=transition(cp,"READY");
    }else if(action==="dismiss"){
@@ -124,11 +125,12 @@ export function createSessions(store,{
    return Object.entries(next.data.checkpoints).filter(([k])=>keys===null||keys.has(k)).map(([,cp])=>summary(cp));
   }catch(error){stopFailed=true;waits.clear();monitors.clear();proofs.clear();throw error}
  }
- async function prepare(identity,id,confirmed){
+ async function prepare(identity,id,confirmed,scope){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity),{cp}=await refresh(key,id);
   assert(cp.session.phase==="READY","INVALID_TRANSITION");
   assert(!cp.transfer?.pending,"ROLLOVER_REQUIRED");
+  assert(!cp.transfer||cp.transfer.scope===scope,"ROLLOVER_SCOPE_MISMATCH");
   // Local preview only. This does not count a turn, send, copy or reserve delivery.
   return {kind:"LOCAL_PREPARATION",...summary(cp)};
  }
@@ -291,12 +293,12 @@ export function createSessions(store,{
   nextLocalDeadline:()=>serial(()=>command(nextLocalDeadline)),
   start:(identity,config)=>serial(()=>command(()=>start(identity,config))),
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),
-  resume:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"resume",confirmed))),
+  resume:(identity,id,confirmed,scope)=>serial(()=>command(()=>change(identity,id,"resume",confirmed,scope))),
   stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"))),
   dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed))),
   stopSelected:identities=>serial(()=>command(()=>stopMany(identities))),
   emergencyStop:()=>serial(()=>command(()=>stopMany())),
-  prepare:(identity,id,confirmed)=>serial(()=>command(()=>prepare(identity,id,confirmed))),
+  prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),

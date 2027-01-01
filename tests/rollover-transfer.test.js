@@ -37,7 +37,9 @@ test("R07 local handoff keeps single master and exact counter; old and duplicate
  assert.equal((await f.s.list()).length,1);
  await assert.rejects(f.s.status(identity(1),a.id),/SESSION_NOT_FOUND/);
  await assert.rejects(f.commit(a,b),/SESSION_NOT_FOUND/);
- await f.s.resume(identity(2),a.id,true);assert.equal((await f.work(a,2)).count,2);
+ await assert.rejects(f.s.resume(identity(2),a.id,true,"g-p-other"),/ROLLOVER_SCOPE_MISMATCH/);
+ await f.s.resume(identity(2),a.id,true,"normal");
+ await assert.rejects(f.s.prepare(identity(2),a.id,true,"g-p-other"),/ROLLOVER_SCOPE_MISMATCH/);assert.equal((await f.work(a,2)).count,2);
 });
 test("R07 candidate scope, existing open chat, prior revision, and existing checkpoint are rejected",async()=>{
  const f=fixture(),a=await f.start(),b=await f.begin(a,1,{excluded:[key(1),key(2)]});
@@ -69,6 +71,26 @@ test("R07 native metadata path rejects wrong route and preserves candidate setti
 });
 test("R07 101 transfers preserve total, reject prior segment and require no second active target",async()=>{
  const f=fixture(),a=await f.start(1,105);let n=1;
- for(;n<=101;n++){await f.work(a,n);const b=await f.begin(a,n);if(n===2)await assert.rejects(f.commit(a,b,n,1),/ROLLOVER_TARGET_CONFLICT/);const c=await f.commit(a,b,n,n+1);assert.equal(c.count,n);assert.equal(c.segmentIndex,n+1);assert.equal((await f.s.list()).length,1);await f.s.resume(identity(n+1),a.id,true)}
+ for(;n<=101;n++){await f.work(a,n);const b=await f.begin(a,n);if(n===2)await assert.rejects(f.commit(a,b,n,1),/ROLLOVER_TARGET_CONFLICT/);const c=await f.commit(a,b,n,n+1);assert.equal(c.count,n);assert.equal(c.segmentIndex,n+1);assert.equal((await f.s.list()).length,1);await f.s.resume(identity(n+1),a.id,true,"normal")}
  const last=await f.s.status(identity(n),a.id);assert.equal(last.count,101);assert.equal(last.remainingTurns,4);
+});
+
+test("R07 selected stop during committed handoff stops destination without affecting other master",async()=>{
+ const f=fixture(),a=await f.start(),other=await f.start(3);const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));
+ let release,entered;const gate=new Promise(r=>release=r),ready=new Promise(r=>entered=r),original=f.s.transferRollover;
+ f.s.transferRollover=async(...args)=>{const result=await original(...args);entered();await gate;return result};
+ const transfer=f.targets.transferRollover(key(1),a.id,2,key(2),{operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ await ready;const stop=f.targets.stopSelected([key(1)]);release();
+ await assert.rejects(transfer,/SESSION_HALTED/);await stop;
+ assert.equal((await f.s.status(identity(2),a.id)).phase,"STOPPED");
+ assert.equal((await f.s.status(identity(3),other.id)).phase,"READY");
+});
+test("R07 transferred scope change cannot resume or prepare through tab adapter",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));await f.targets.transferRollover(key(1),a.id,2,key(2),{operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2,"g-p-other"));await assert.rejects(f.targets.change(2,key(2),a.id,"resume",true),/ROLLOVER_SCOPE_MISMATCH/);
+ f.rows.set(2,f.tab(2));await f.targets.change(2,key(2),a.id,"resume",true);
+ f.rows.set(2,f.tab(2,"g-p-other"));await f.targets.list();
+ assert.equal((await f.s.status(identity(2),a.id)).phase,"INTERVENTION_REQUIRED");
 });

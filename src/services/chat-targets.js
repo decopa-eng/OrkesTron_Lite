@@ -9,13 +9,20 @@ function identityForKey(key){
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
 export function createChatTargets({adapter,store,sessions,library,protection}){
- let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set();
+ let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set(),handoffs=new Set();
+ const cancelHandoffs=keys=>{for(const h of handoffs)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
+ const queueHandoff=(source,dest,fn)=>{const h={source,dest,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
+ const canceled=h=>h.canceled||h.epoch!==stopEpoch;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
   const open=new Set(rows.filter(x=>x.identity).map(x=>x.chatKey));
   const current=await sessions.list();
   for(const session of current){
-   if(!session.id||!ACTIVE.has(session.phase)||open.has(session.chatKey))continue;
+   if(!session.id||!ACTIVE.has(session.phase))continue;
+   if(open.has(session.chatKey)){
+    if(session.rolloverScope&&!rows.some(r=>r.identity&&r.chatKey===session.chatKey&&r.scope===session.rolloverScope))await sessions.disrupt(identityForKey(session.chatKey),session.id,"IDENTITY_CHANGED");
+    continue;
+   }
    const previous=[...known.values()].filter(x=>x.chatKey===session.chatKey);
    const moved=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey!==null&&r.chatKey!==x.chatKey));
    const sleeping=rows.some(r=>r.status==="TAB_SUSPENDED"&&r.hintKey===session.chatKey);
@@ -76,8 +83,9 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
  }
  async function prepare(tabId,key,id,confirmed){
   const row=await target(tabId,key);
-  const prepared=await sessions.prepare(row.identity,id,confirmed);
-  await target(tabId,key);
+  const prepared=await sessions.prepare(row.identity,id,confirmed,row.scope);
+  const fresh=await target(tabId,key);
+  if(prepared.rolloverScope&&fresh.scope!==prepared.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   return {...prepared,tabId:row.tabId,delivery:"NOT_SENT",providerState:"UNKNOWN"};
  }
  async function change(tabId,key,id,action,confirmed){
@@ -87,24 +95,30 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
    try{if(action==="stop")return await sessions.stop(identity,id);if(action==="pause")return await sessions.pause(identity,id);return await sessions.dismissIntervention(identity,id,confirmed)}finally{if(protection)await protection.sync()}
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
-  const row=await target(tabId,key),result=await sessions.resume(row.identity,id,confirmed);
-  if(protection)await protection.bind(await target(tabId,key),result);
+  const row=await target(tabId,key),result=await sessions.resume(row.identity,id,confirmed,row.scope);
+  const fresh=await target(tabId,key);
+  if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
+  if(protection)await protection.bind(fresh,result);
   return result;
  }
  // User-controlled local handoff; never creates, navigates, reads, or sends a chat.
- async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},epoch){
+ async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},h){
   const rows=await scan(),row=await target(tabId,key);
-  if(epoch!==stopEpoch)fail("SESSION_HALTED");
+  if(canceled(h))fail("SESSION_HALTED");
   const excluded=[...new Set([key,...rows.map(r=>r.chatKey??r.hintKey).filter(Boolean)])];
   const result=await sessions.reserveRollover(row.identity,id,{scope:row.scope,excluded,confirmed,safeState,revision,limitKind});
+  if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   if(protection)await protection.sync();
+  if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   return result;
  }
- async function transferRollover(sourceKey,id,tabId,key,config,epoch){
+ async function transferRollover(sourceKey,id,tabId,key,config,h){
   const row=await target(tabId,key);
-  if(epoch!==stopEpoch)fail("SESSION_HALTED");
+  if(canceled(h))fail("SESSION_HALTED");
   const result=await sessions.transferRollover(identityForKey(sourceKey),id,row.identity,{...config,scope:row.scope});
+  if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   if(protection)await protection.sync();
+  if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   // A committed handoff is paused; a later explicit resume revalidates target.
   return result;
  }
@@ -121,17 +135,17 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   batchStart:items=>{const epoch=stopEpoch;return batchStart(items,epoch)},
   emergencyStop:()=>{stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
   prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
-  change:(tabId,key,id,action,confirmed)=>{const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
+  change:(tabId,key,id,action,confirmed)=>{if(action==="stop")cancelHandoffs([key]);const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
-  reserveRollover:(tabId,key,id,config)=>{const epoch=stopEpoch;return serial(()=>reserveRollover(tabId,key,id,config,epoch))},
-  transferRollover:(sourceKey,id,tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>transferRollover(sourceKey,id,tabId,key,config,epoch))},
+  reserveRollover:(tabId,key,id,config)=>queueHandoff(key,key,h=>reserveRollover(tabId,key,id,config,h)),
+  transferRollover:(sourceKey,id,tabId,key,config)=>queueHandoff(sourceKey,key,h=>transferRollover(sourceKey,id,tabId,key,config,h)),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
-  stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
+  stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelHandoffs(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
   onConnectionLost:()=>{stopEpoch++;return serial(async()=>{await reconcile([],"CONNECTION_LOST");if(protection)await protection.sync()})},
-  onPermissionRemoved:()=>serial(scan)
+  onPermissionRemoved:()=>{stopEpoch++;return serial(scan)}
  };
 }

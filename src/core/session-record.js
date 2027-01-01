@@ -23,7 +23,7 @@ export function restartRecord(cp){
  return cp;
 }
 export function stopRecord(cp){
- if(cp.transfer?.pending)return {...transition(cp,"STOPPED"),transfer:{history:cp.transfer.history,pending:null}};
+ if(cp.transfer?.pending)return {...transition(cp,"STOPPED"),transfer:{...cp.transfer,pending:null}};
  if(!cp.session||["COMPLETE","STOPPED","INTERVENTION_REQUIRED"].includes(cp.session.phase))return cp;
  if(cp.session.phase==="AWAITING_EVIDENCE")return transition(cp,"INTERVENTION_REQUIRED","STOPPED_UNCERTAIN");
  return transition(cp,"STOPPED");
