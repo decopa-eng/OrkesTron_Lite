@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createProtection,PROTECTION_KEY} from "../src/services/protection.js";
+import {tabMetadata} from "../src/adapters/chatgpt/tabs.js";
+const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000000002";
+const tab=(id,uuid,autoDiscardable=true)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,autoDiscardable,status:"complete"});
+function fixture(){
+ const rows=new Map([[1,tab(1,A)],[2,tab(2,B)],[3,{id:3,windowId:1,url:"https://example.com",autoDiscardable:true}]]);
+ const state=[{id:"a",chatKey:"chatgpt:"+A,phase:"READY"},{id:"b",chatKey:"chatgpt:"+B,phase:"READY"}];
+ let host=true,permit=true,seq=0;
+ const makeArea=()=>{const db={};return {db,async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}}};
+ const local=makeArea(),session=makeArea(),writes=[],powerCalls=[];
+ const args={local,session,sessions:{async list(){return state}},tabs:{async get(id){if(!rows.has(id))throw Error("gone");return {...rows.get(id)}},async update(id,v){writes.push([id,v.autoDiscardable]);Object.assign(rows.get(id),v)}},permissions:{async contains(x){return x.origins?host:permit}},power:{requestKeepAwake(x){powerCalls.push(x)},releaseKeepAwake(){powerCalls.push("release")}},makeId:()=>String(++seq)};
+ const open=()=>createProtection(args),p=open(),bind=(i)=>p.bind(tabMetadata(rows.get(i)),state[i-1]);
+ return {p,open,bind,state,rows,local,session,writes,powerCalls,denyHost:()=>host=false,grantHost:()=>host=true,denyPower:()=>permit=false};
+}
+test("T07-06 selected ownership, independent release, preexisting false and external override",async()=>{
+ const f=fixture();f.rows.get(2).autoDiscardable=false;
+ await f.bind(1);await f.bind(2);assert.deepEqual(f.writes,[[1,false]]);
+ assert.equal((await f.p.status()).protectedTabs,1);
+ f.rows.get(1).autoDiscardable=true;await f.p.sync();await f.p.sync();assert.deepEqual(f.writes,[[1,false]]);
+ f.state[0].phase="STOPPED";f.state[1].phase="STOPPED";await f.p.sync();
+ assert.equal(f.rows.get(2).autoDiscardable,false);assert.equal(f.rows.get(3).autoDiscardable,true);
+});
+test("T07-06 stop and worker recreation restore only matching tab within browser session",async()=>{
+ const f=fixture();await f.bind(1);await f.bind(2);f.state[0].phase="PAUSED";await f.p.sync();
+ assert.deepEqual(f.writes,[[1,false],[2,false],[1,true]]);
+ const next=f.open();await next.sync();assert.deepEqual(f.writes,[[1,false],[2,false],[1,true],[2,true]]);
+ assert.equal((await next.status()).protectedTabs,0);
+ const g=fixture();await g.bind(1);for(const k of Object.keys(g.session.db))delete g.session.db[k];
+ const n=g.open();const r=await n.sync();assert.equal(r.fault,"TAB_RESTORE_UNVERIFIED");assert.deepEqual(g.writes,[[1,false]]);
+});
+test("T07-06 permission, navigation, closure and unsupported property",async()=>{
+ const f=fixture();await f.bind(1);f.denyHost();assert.equal((await f.p.sync()).fault,"TAB_RESTORE_UNVERIFIED");
+ assert.deepEqual(f.writes,[[1,false]]);f.grantHost();await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
+ const g=fixture();await g.bind(1);g.rows.get(1).url="https://example.com";await g.p.sync();assert.deepEqual(g.writes,[[1,false]]);
+ const h=fixture();await h.bind(1);h.rows.delete(1);await h.p.tabRemoved(1);assert.equal((await h.p.status()).protectedTabs,0);
+ const j=fixture();delete j.rows.get(1).autoDiscardable;assert.equal((await j.bind(1)).fault,"TAB_PROTECTION_UNSUPPORTED");assert.equal(j.writes.length,0);
+});
+test("T07-07 opt-in shared system request, release on last active/permission/off and no restart arming",async()=>{
+ const f=fixture();await f.bind(1);await f.bind(2);assert.ok(!f.powerCalls.includes("system"));
+ await f.p.setEnabled(true);assert.equal(f.powerCalls.filter(x=>x==="system").length,1);
+ f.state[0].phase="STOPPED";await f.p.sync();assert.equal(f.powerCalls.at(-1),"system");
+ f.state[1].phase="PAUSED";await f.p.sync();assert.equal(f.powerCalls.at(-1),"release");
+ f.state[1].phase="READY";await f.bind(2);assert.equal(f.powerCalls.at(-1),"system");
+ f.denyPower();await f.p.sync();assert.equal(f.powerCalls.at(-1),"release");
+ const p=f.open();await p.sync();assert.notEqual((await p.status()).powerStatus,"REQUESTED");
+ const g=fixture();await g.bind(1);await g.p.setEnabled(true);await g.p.setEnabled(false);assert.equal(g.powerCalls.at(-1),"release");
+ assert.equal(g.local.db[PROTECTION_KEY].enabled,false);
+});
+test("T07 protection emergency clears all owned tabs and system request",async()=>{
+ const f=fixture();await f.bind(1);await f.bind(2);await f.p.setEnabled(true);
+ await f.p.failSafe();assert.equal(f.rows.get(1).autoDiscardable,true);assert.equal(f.rows.get(2).autoDiscardable,true);assert.equal(f.powerCalls.at(-1),"release");
+});

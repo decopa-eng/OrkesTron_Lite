@@ -7,7 +7,7 @@ function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
-export function createChatTargets({adapter,store,sessions,library}){
+export function createChatTargets({adapter,store,sessions,library,protection}){
  let known=new Map(),tail=Promise.resolve(),stopEpoch=0;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
@@ -51,7 +51,8 @@ export function createChatTargets({adapter,store,sessions,library}){
   const row=await target(tabId,key);
   const result=await sessions.start(row.identity,config);
   // Navigation/closure during the durable write must not leave a falsely ready target.
-  await target(tabId,key);
+  const fresh=await target(tabId,key);
+  if(protection)await protection.bind(fresh,result);
   return result;
  }
  async function batchStart(items,epoch){
@@ -85,7 +86,9 @@ export function createChatTargets({adapter,store,sessions,library}){
    return sessions.dismissIntervention(identity,id,confirmed);
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
-  const row=await target(tabId,key);return sessions.resume(row.identity,id,confirmed);
+  const row=await target(tabId,key),result=await sessions.resume(row.identity,id,confirmed);
+  if(protection)await protection.bind(await target(tabId,key),result);
+  return result;
  }
  async function copySettings(source,targets,expectedSettings){
   if(!Array.isArray(targets)||!targets.length||targets.length>500)fail("INVALID_TARGETS");
@@ -98,7 +101,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   preview:(tabId,key,language,variant)=>serial(()=>preview(tabId,key,language,variant)),
   start:(tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");return start(tabId,key,config)})},
   batchStart:items=>{const epoch=stopEpoch;return serial(()=>batchStart(items,epoch))},
-  emergencyStop:()=>{stopEpoch++;return serial(()=>sessions.emergencyStop())},
+  emergencyStop:()=>{stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
   prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
   change:(tabId,key,id,action,confirmed)=>{const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),

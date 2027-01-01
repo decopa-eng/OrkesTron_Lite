@@ -1,0 +1,150 @@
+import {HOSTS,tabMetadata} from "../adapters/chatgpt/tabs.js";
+export const PROTECTION_KEY="ol.protection.v1";
+const EPOCH_KEY="ol.protection.epoch";
+const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
+const ID=/^[a-zA-Z0-9_-]{1,100}$/;
+const CHAT=/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isActive=s=>s&&ACTIVE.has(s.phase)&&!s.halted;
+const safeLease=v=>v&&Number.isSafeInteger(v.tabId)&&v.tabId>=0&&CHAT.test(v.chatKey)&&ID.test(v.sessionId);
+const read=(area,key)=>area.get(key).then(x=>x[key]);
+export function createProtection({tabs,permissions,power,local,session,sessions,makeId=()=>crypto.randomUUID()}){
+ let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null;
+ const bindings=new Map();
+ const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next};
+ const snapshot=()=>({enabled:ledger?.enabled===true,protectedTabs:Object.keys(ledger?.leases??{}).length,powerStatus,fault});
+ async function persist(next){
+  await local.set({[PROTECTION_KEY]:next});
+  const observed=await read(local,PROTECTION_KEY);
+  if(JSON.stringify(observed)!==JSON.stringify(next))throw Error("PROTECTION_STORAGE_ERROR");
+  ledger=next;
+ }
+ async function writeLease(lease,remove=false){
+  const leases={...ledger.leases};
+  if(remove)delete leases[lease.tabId];else leases[lease.tabId]=lease;
+  await persist({...ledger,leases});
+ }
+ async function warn(code){fault=code;if(ledger&&ledger.warning!==code)await persist({...ledger,warning:code})}
+ async function hasHost(){try{return await permissions.contains({origins:[...HOSTS]})}catch{return false}}
+ async function hasPower(){try{return !!power?.requestKeepAwake&&!!power?.releaseKeepAwake&&await permissions.contains({permissions:["power"]})}catch{return false}}
+ async function releasePower(force=false){
+  if(!held&&!force)return;
+  try{if(power?.releaseKeepAwake)await power.releaseKeepAwake();held=false;powerStatus="OFF"}catch{powerStatus="RELEASE_UNVERIFIED";fault="POWER_RELEASE_UNVERIFIED"}
+ }
+ async function getTab(id){
+  // Absence of host metadata is not proof of closure or identity.
+  try{return await tabs.get(id)}catch{return null}
+ }
+ function same(raw,lease){
+  const r=tabMetadata(raw);
+  return r&&r.tabId===lease.tabId&&r.hintKey===lease.chatKey&&(!raw.pendingUrl||raw.pendingUrl===raw.url);
+ }
+ async function releaseLease(lease){
+  if(!await hasHost()){await warn("TAB_RESTORE_UNVERIFIED");return}
+  const raw=await getTab(lease.tabId);
+  if(!same(raw,lease)){
+   // Never write into a different or unverifiable tab. Keep a warning; no retry on another identity.
+   await warn("TAB_RESTORE_UNVERIFIED");await writeLease(lease,true);return;
+  }
+  if(raw.autoDiscardable===true){await writeLease(lease,true);return}
+  if(raw.autoDiscardable!==false){await warn("TAB_RESTORE_UNVERIFIED");return}
+  try{
+   // Tabs API offers no compare-and-swap; confirm immediately before and after mutation.
+   const fresh=await getTab(lease.tabId);
+   if(!same(fresh,lease)||fresh.autoDiscardable!==false){await warn("TAB_RESTORE_UNVERIFIED");return}
+   await tabs.update(lease.tabId,{autoDiscardable:true});
+   const after=await getTab(lease.tabId);
+   if(!same(after,lease)||after.autoDiscardable!==true){await warn("TAB_RESTORE_UNVERIFIED");return}
+   await writeLease(lease,true);
+  }catch{await warn("TAB_RESTORE_UNVERIFIED")}
+ }
+ async function init(){
+  if(ready)return;
+  const raw=await read(local,PROTECTION_KEY);
+  if(raw!==undefined&&(!raw||typeof raw.enabled!=="boolean"||!ID.test(raw.epoch)||!raw.leases||typeof raw.leases!=="object"||Array.isArray(raw.leases)||Object.keys(raw.leases).length>500||Object.entries(raw.leases).some(([k,v])=>!safeLease(v)||String(v.tabId)!==k)))throw Error("PROTECTION_STORAGE_ERROR");
+  if(!session?.get||!session?.set)throw Error("PROTECTION_UNSUPPORTED");
+  epoch=await read(session,EPOCH_KEY);
+  if(!ID.test(epoch??"")){epoch=makeId();if(!ID.test(epoch))throw Error("PROTECTION_STORAGE_ERROR");await session.set({[EPOCH_KEY]:epoch});if(await read(session,EPOCH_KEY)!==epoch)throw Error("PROTECTION_STORAGE_ERROR")}
+  ledger=raw??{epoch,enabled:false,leases:{},warning:null};
+  fault=ledger.warning??null;
+  await releasePower(true);
+  if(ledger.epoch!==epoch){
+   const warning=Object.keys(ledger.leases).length?"TAB_RESTORE_UNVERIFIED":fault;
+   await persist({epoch,enabled:ledger.enabled,leases:{},warning});fault=warning;
+  }else{
+   if(!raw)await persist(ledger);
+   // New worker never inherits active leases. Session service also pauses recovered sessions.
+   for(const lease of Object.values(ledger.leases))await releaseLease(lease);
+  }
+  ready=true;
+ }
+ async function acquire(binding){
+  if(!await hasHost())return;
+  const raw=await getTab(binding.tabId),r=tabMetadata(raw);
+  if(!r?.identity||r.chatKey!==binding.chatKey||r.tabId!==binding.tabId)return;
+  if(raw.autoDiscardable===false)return; // already protected by someone else; not owned
+  if(raw.autoDiscardable!==true){fault="TAB_PROTECTION_UNSUPPORTED";return}
+  if(Object.keys(ledger.leases).length>=500||ledger.leases[binding.tabId])return;
+  await writeLease(binding); // durable intent before native mutation
+  try{
+   const fresh=await getTab(binding.tabId);
+   if(!same(fresh,binding)||!tabMetadata(fresh)?.identity||fresh.autoDiscardable!==true){await writeLease(binding,true);return}
+   await tabs.update(binding.tabId,{autoDiscardable:false});
+   const after=await getTab(binding.tabId);
+   if(!same(after,binding)||after.autoDiscardable!==false){await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
+  }catch{await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
+ }
+ async function reconcile(){
+  const state=await sessions.list(),active=new Map(state.filter(isActive).map(s=>[s.chatKey,s.id]));
+  const host=await hasHost();
+  let valid=0;
+  for(const [key,b] of bindings){
+   const r=host?tabMetadata(await getTab(b.tabId)):null;
+   if(active.get(key)!==b.sessionId||!r?.identity||r.chatKey!==key){bindings.delete(key);continue}
+   valid++;
+  }
+  for(const lease of Object.values(ledger.leases)){
+   const b=bindings.get(lease.chatKey);
+   if(!b||b.tabId!==lease.tabId||b.sessionId!==lease.sessionId){await releaseLease(lease);continue}
+   const raw=await getTab(lease.tabId);
+   if(same(raw,lease)&&raw.autoDiscardable===true)await writeLease(lease,true); // external override, no automatic reacquire
+  }
+  const permitted=await hasPower();
+  if(!ledger.enabled||!valid||!host||!permitted){
+   await releasePower();
+   if(!held&&powerStatus!=="RELEASE_UNVERIFIED")powerStatus=ledger.enabled&&!permitted?"UNAVAILABLE":"OFF";
+  }else if(!held){
+   try{await power.requestKeepAwake("system");held=true;powerStatus="REQUESTED"}catch{await releasePower(true);powerStatus="UNAVAILABLE"}
+  }
+  return snapshot();
+ }
+ async function guarded(fn){
+  try{await init();return await fn()}
+  catch{bindings.clear();await releasePower(true);fault="PROTECTION_STORAGE_ERROR";return snapshot()}
+ }
+ return {
+  sync:()=>serial(()=>guarded(reconcile)),
+  bind:(row,state)=>serial(()=>guarded(async()=>{
+   if(!row?.identity||!isActive(state)||row.chatKey!==state.chatKey)return snapshot();
+   const b={tabId:row.tabId,chatKey:row.chatKey,sessionId:state.id};if(!safeLease(b))return snapshot();
+   const existing=bindings.get(b.chatKey);
+   if(existing&&existing.sessionId===b.sessionId&&existing.tabId===b.tabId)return reconcile();
+   bindings.set(b.chatKey,b);
+   await reconcile();
+   if(bindings.get(b.chatKey)===b)await acquire(b);
+   return reconcile();
+  })),
+  setEnabled:value=>serial(()=>guarded(async()=>{
+   if(typeof value!=="boolean")throw Error("INVALID_BOOLEAN");
+   if(value&&!await hasPower()){powerStatus="UNAVAILABLE";return snapshot()}
+   await persist({...ledger,enabled:value});return reconcile();
+  })),
+  tabRemoved:id=>serial(()=>guarded(async()=>{
+   for(const [k,b] of bindings)if(b.tabId===id)bindings.delete(k);
+   if(ledger.leases[id])await writeLease(ledger.leases[id],true);
+   return reconcile();
+  })),
+  status:()=>serial(()=>guarded(reconcile)),
+  // Called on permission removal or when stop state cannot be read.
+  failSafe:()=>serial(()=>guarded(async()=>{bindings.clear();await releasePower(true);return reconcile()}))
+ };
+}

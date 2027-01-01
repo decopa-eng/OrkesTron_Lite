@@ -4,6 +4,7 @@ import {groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStar
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
 const t=text=>translate(language,text);
+function renderProtection(p){$("system-awake").checked=p.enabled;const labels={OFF:"Kapalı",REQUESTED:"Sistem uyanıklığı istendi",UNAVAILABLE:"Destek/izin yok",RELEASE_UNVERIFIED:"Güç bırakma doğrulanamadı"};$("protection-status").textContent=t("Korunan sekme: ")+p.protectedTabs+" · "+t(labels[p.powerStatus]??"Bilinmiyor")+(p.fault?" · "+t("Koruma doğrulanamadı; Edge sekme/enerji ayarını kontrol edin."):"");}
 let windowId=null;
 const names={IDLE:"Hazır",READY:"Yerel oturum hazır",WAITING:"Bekleme",AWAITING_EVIDENCE:"Kanıt bekleniyor",PAUSED:"Duraklatıldı",STOPPED:"Durduruldu",COMPLETE:"Tamamlandı",INTERVENTION_REQUIRED:"Müdahale gerekiyor",UNKNOWN_STATE:"Kimlik/durum bilinmiyor"};
 const errors={TAB_SUSPENDED:"Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.",PANEL_UNAVAILABLE:"Yerel yan panel açılamadı. Ayrı sayfayı kullanın.",INVALID_NUMBER:"Geçerli pozitif tam sayı girin.",INVALID_TEXT:"Metin veya ad boş ya da geçersiz.",EMPTY_PROMPT:"Komut boş olamaz.",PROMPT_TOO_LONG:"Komut 4.000 karakter sınırını aşıyor.",COMMAND_STALE:"Ayar değişti. Önizlemeyi yenileyin ve tekrar deneyin.",PREVIEW_MISMATCH:"Önizleme değişti. Yeniden kontrol edin.",MISSING_COMMAND:"Komut bulunamadı; yeni komut seçin.",MODE_BLOCKED:"Bu mod kullanılamıyor. Manuel modu seçin.",PERMISSION_DENIED:"ChatGPT sekme erişim iznini kontrol edin.",TAB_CLOSED:"Sekme kapandı. Listeyi yenileyin.",IDENTITY_CHANGED:"Sohbet kimliği değişti. Yeniden seçin.",CONNECTION_LOST:"Tarayıcı bağlantısı kesildi. Yenileyin.",UNKNOWN_STATE:"Hedef doğrulanamadı. Sohbeti açıp yenileyin.",SESSION_HALTED:"Güvenlik durdurması etkin. Tümünü durdurup açıkça yeniden başlatın.",SESSION_EXISTS:"Bu sohbet için açık oturum var.",SESSION_REVIEW_REQUIRED:"Önceki oturum inceleme gerektiriyor.",INVALID_TRANSITION:"İşlem bu oturum durumunda kullanılamıyor.",UNDO_UNAVAILABLE:"Geri alınabilir düzenleme yok.",IMPORT_STALE:"Yedek önizlemesi eskidi; yeniden önizleyin.",CLIPBOARD_UNAVAILABLE:"Pano yazılamadı. Seçili metni elle kopyalayın.",RESTART_REQUIRES_USER:"Yeniden başlatma sonrası açık sürdürme gerekli.",UNCERTAIN_OUTCOME:"Önceki sonuç belirsiz; kontrol edin.",STOPPED_UNCERTAIN:"Durduruldu; önceki sonuç belirsiz.",USAGE_LIMIT:"Kullanım sınırı; hizmeti kontrol edin.",CLOCK_CHANGED:"Saat değişti; oturumu inceleyin.",LEGACY_CHECKPOINT:"Eski kayıt; komut metni doğrulanamadı.",STORAGE_UNAVAILABLE:"Yerel kayıt doğrulanamadı."};
@@ -91,6 +92,7 @@ async function refresh(){
  preview=null;invalidSettings=true;controls();
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
+ try{renderProtection(await api("ui.protection.status"))}catch(e){problem(e)}
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
@@ -135,6 +137,7 @@ async function clipboard(text,field){
 function bind(id,event,fn){$(id).addEventListener(event,fn)}
 const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
 for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
+bind("system-awake","change",()=>{const enabled=$("system-awake").checked;let permission;try{permission=enabled?chrome.permissions.request({permissions:["power"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("system-awake").checked=false;throw Error("PERMISSION_DENIED")}renderProtection(await api("ui.protection.set",{enabled}))},{reload:false})});
 bind("open-panel","click",()=>{void openNativePanel(chrome,windowId).catch(problem)});
 bind("open-page","click",()=>{void openStandalone(chrome).catch(problem)});
 if(chrome.windows?.getCurrent)chrome.windows.getCurrent().then(w=>{windowId=w.id}).catch(()=>{});
@@ -214,7 +217,7 @@ function requestRefresh(){
 document.addEventListener("focusout",()=>{if(refreshQueued)setTimeout(requestRefresh,0)});
 const knownTab=id=>view?.rows?.some(r=>r.tabId===id);
 const chatUrl=url=>typeof url==="string"&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url);
-chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"])requestRefresh()});
+chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&(changes["ol.settings"]||changes["ol.protection.v1"]))requestRefresh()});
 chrome.tabs?.onUpdated?.addListener((id,change,tab)=>{
  if((knownTab(id)||chatUrl(change?.url)||chatUrl(tab?.url))&&["url","pendingUrl","title","status","discarded","frozen"].some(k=>Object.hasOwn(change??{},k)))requestRefresh();
 });

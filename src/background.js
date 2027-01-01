@@ -7,12 +7,14 @@ import { capabilities } from "./adapters/chatgpt/capabilities.js";
 import { createTabAdapter } from "./adapters/chatgpt/tabs.js";
 import { createChatTargets } from "./services/chat-targets.js";
 import {createBrowserStatus} from "./services/browser-status.js";
+import {createProtection} from "./services/protection.js";
 
 const settingsStore=createSettingsStore(chrome.storage.local);
 const commandLibrary=createCommandLibrary(settingsStore);
 const sessions=createSessions(settingsStore);
 const adapter=createTabAdapter({tabs:chrome.tabs,windows:chrome.windows,permissions:chrome.permissions});
-const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary});
+const protection=createProtection({tabs:chrome.tabs,permissions:chrome.permissions,power:chrome.power,local:chrome.storage.local,session:chrome.storage.session,sessions});
+const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary,protection});
 const browserStatus=createBrowserStatus({action:chrome.action,notifications:chrome.notifications,area:chrome.storage.local,store:settingsStore,sessions,iconUrl:chrome.runtime.getURL("src/ui/icon48.png")});
 const handle=createHandler({
   storage:localStore(chrome.storage.local),
@@ -20,6 +22,7 @@ const handle=createHandler({
   commandLibrary,
   sessions,
   chatTargets,
+  protection,
   provider:capabilities,
   extensionId:chrome.runtime.id,
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]
@@ -30,12 +33,14 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
 });
 
 // Browser metadata events only; never trigger message delivery.
-chrome.tabs.onUpdated.addListener((id,change)=>{chatTargets.onTabChanged(id,change).catch(()=>{})});
-chrome.tabs.onRemoved.addListener(id=>{chatTargets.onTabChanged(id).catch(()=>{})});
-chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(removed).catch(()=>{})});
-chrome.permissions.onRemoved.addListener(()=>{chatTargets.onPermissionRemoved().catch(()=>{})});
+chrome.tabs.onUpdated.addListener((id,change)=>{chatTargets.onTabChanged(id,change).catch(()=>{}).then(()=>{if(["url","pendingUrl","status","frozen","discarded","autoDiscardable"].some(k=>Object.hasOwn(change,k)))void protection.sync()})});
+chrome.tabs.onRemoved.addListener(id=>{chatTargets.onTabChanged(id).catch(()=>{}).then(()=>protection.tabRemoved(id))});
+chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(removed).catch(()=>{}).then(()=>protection.tabRemoved(removed))});
+chrome.permissions.onRemoved.addListener(()=>{void protection.sync();chatTargets.onPermissionRemoved().catch(()=>{}).then(()=>protection.sync())});
+chrome.permissions.onAdded.addListener(()=>{void protection.sync()});
 
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"])void browserStatus.sync()});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync()}});
 chrome.runtime.onStartup.addListener(()=>{void browserStatus.sync()});
 chrome.runtime.onInstalled.addListener(()=>{void browserStatus.sync()});
 void browserStatus.sync();
+void protection.sync();

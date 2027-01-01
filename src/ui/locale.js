@@ -1,4 +1,13 @@
 const EN=Object.freeze({
+  "Etkin oturumlarda bilgisayar uykusunu önle (isteğe bağlı)":"Prevent system sleep during active sessions (optional)",
+  "Ekran kapanabilir. Pil tüketimi artabilir. Zorunlu uyku engellenemez.":"The display can turn off. Battery use may increase. Forced sleep cannot be prevented.",
+  "Sekme koruması dondurmayı garanti etmez. Edge performans ayarlarında ChatGPT’yi uyku istisnasına ekleyebilirsiniz.":"Tab protection cannot guarantee prevention of freezing. You can add ChatGPT to Edge sleeping-tab exceptions.",
+  "Korunan sekme: ":"Protected tabs: ",
+  "Sistem uyanıklığı istendi":"System wakefulness requested",
+  "Destek/izin yok":"Unsupported or permission denied",
+  "Güç bırakma doğrulanamadı":"Power release unverified",
+  "Kapalı":"Off",
+  "Koruma doğrulanamadı; Edge sekme/enerji ayarını kontrol edin.":"Protection could not be verified; check Edge tab/power settings.",
   "Sekme uykuya alındı":"Tab suspended",
   "Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.":"Tab suspended. Open the tab in the browser and explicitly resume the session.",
   "Bu ayarları varsayılan yap":"Use these settings as defaults",
