@@ -69,8 +69,10 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   doc.defaultView[marker]=owned;
   const interrupt=e=>{if(e.isTrusted)owned.interrupted=true};
   const inEditor=e=>e.target===first.editor||first.editor.contains(e.target);
-  doc.addEventListener("input",e=>{if(inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
-  doc.addEventListener("beforeinput",e=>{if(inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
+  let inserting=false; // The synchronous browser editor API may emit trusted input itself.
+  const editorInput=e=>{if(!inserting&&inEditor(e))interrupt(e)};
+  doc.addEventListener("input",editorInput,{capture:true,signal:controller.signal});
+  doc.addEventListener("beforeinput",editorInput,{capture:true,signal:controller.signal});
   doc.addEventListener("click",e=>{if(e.target?.closest?.('button[data-testid="stop-button"],button[data-testid="send-button"],button[data-testid*="regenerate"],button[data-testid*="edit-message"]'))interrupt(e)},{capture:true,signal:controller.signal});
   doc.addEventListener("keydown",e=>{if(e.key==="Enter"&&inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
   doc.defaultView.addEventListener("pagehide",cleanup,{once:true,signal:controller.signal});
@@ -84,10 +86,17 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   fresh.editor.focus();
   if(doc.activeElement!==fresh.editor||!stillOwned())return unknown();
   const focused=inspect();if(!focused||focused.editor!==fresh.editor||!focused.empty||focused.generating||!focused.finished||focused.turn!==baseline||focused.user!==first.user)return unknown();
-  if(fresh.editor.tagName==="TEXTAREA"){
-   const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype,"value")?.set;
-   if(!setter)return unknown();setter.call(fresh.editor,prompt);fresh.editor.dispatchEvent(new doc.defaultView.Event("input",{bubbles:true}));
-  }else if(!doc.execCommand("insertText",false,prompt))return unknown();
+  // Suppress only our synchronous insertion input event, never clicks/keys or later input.
+  inserting=true;
+  try{
+   if(fresh.editor.tagName==="TEXTAREA"){
+    const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype,"value")?.set;
+    if(!setter)return unknown();setter.call(fresh.editor,prompt);fresh.editor.dispatchEvent(new doc.defaultView.Event("input",{bubbles:true}));
+   }else{
+    const selection=doc.getSelection();if(!selection||!selection.isCollapsed||!fresh.editor.contains(selection.anchorNode)||!fresh.editor.contains(selection.focusNode))return unknown();
+    if(!doc.execCommand("insertText",false,prompt))return unknown();
+   }
+  }finally{inserting=false}
   // Let the normal editor update its send control; no timeout-driven submission.
   await Promise.resolve();
   const filled=inspect();

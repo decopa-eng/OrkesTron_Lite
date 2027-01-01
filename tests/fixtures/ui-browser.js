@@ -90,6 +90,16 @@ try{
   // A focus handler that creates a new draft must never be overwritten.
   user.remove();reply.remove();editor.addEventListener("focus",()=>{editor.value="new draft"},{once:true});editor.blur();
   check((await livePageAction(exp,"submit","approved","old-assistant","operation-2",d,l)).status==="UNKNOWN"&&editor.value==="new draft"&&clicks===1,"focus-time draft preserved");
+  // ChatGPT typically uses a contenteditable composer, not a textarea.
+  const rich=d.createElement("div");rich.id="prompt-textarea";rich.contentEditable="true";rich.style.cssText="min-height:24px;width:200px";rich.setAttribute("role","textbox");editor.replaceWith(rich);
+  let inputSeen=false;
+  rich.addEventListener("input",e=>{inputSeen=true;submit.disabled=!rich.innerText});
+  const setCaret=()=>{const sel=d.getSelection(),range=d.createRange();range.selectNodeContents(rich);range.collapse(true);sel.removeAllRanges();sel.addRange(range)};
+  rich.addEventListener("focus",setCaret);
+  rich.focus();setCaret();
+  const richResult=await livePageAction(exp,"submit","approved","old-assistant","operation-3",d,l);
+  check(richResult.status==="ATTEMPTED"&&inputSeen&&rich.innerText==="approved"&&clicks===2,"contenteditable normal insert and send");
+  await livePageAction(exp,"cleanup","","","operation-3",d,l);
  }finally{chrome.runtime.sendMessage=originalSend;frame.remove()}
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");
