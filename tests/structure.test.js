@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync,readdirSync,existsSync } from "node:fs";
+import { join,dirname,normalize } from "node:path";
+const read=p=>readFileSync(p,"utf8");
+test("manifest and runtime boundaries",()=>{
+ const m=JSON.parse(read("manifest.json")),p=JSON.parse(read("package.json"));
+ assert.equal(m.manifest_version,3);assert.deepEqual(m.permissions,["storage"]);
+ assert.equal(m.host_permissions,undefined);assert.equal(m.content_scripts,undefined);
+ assert.ok(existsSync(m.background.service_worker));assert.ok(existsSync(m.action.default_popup));
+ assert.equal(p.dependencies,undefined);
+ for(const x of read(m.action.default_popup).matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(existsSync(join(dirname(m.action.default_popup),x[1])));
+ const paths=readdirSync("src",{recursive:true}).filter(x=>x.endsWith(".js")).map(x=>join("src",x));
+ const graph=new Map(paths.map(p=>[p,[...read(p).matchAll(/from "(\.[^"]+)"/g)].map(x=>normalize(join(dirname(p),x[1])))]));
+ function visit(p,stack=[]){assert.ok(graph.has(p));assert.ok(!stack.includes(p),"cyclic import");for(const x of graph.get(p))visit(x,[...stack,p]);}
+ for(const p of paths)visit(p);
+});

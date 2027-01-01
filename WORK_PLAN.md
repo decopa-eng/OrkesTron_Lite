@@ -3,7 +3,7 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R05 · önceki plan ve kullanıcı onaylı kapsam korunur  
-Durum: **PLAN HAZIR — UYGULAMA BEKLİYOR** · Uygulama turları 0/12 · RELEASE_READY=false  
+Durum: **UYGULAMA BAŞLADI** · Uygulama turları 1/12 · RELEASE_READY=false  
 Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
@@ -107,7 +107,7 @@ Her tur bir kapsam paketi; 12 paket öngörülür, süre veya tek konuşmada bit
 
 Durumlar: OPEN / IN_PROGRESS / BLOCKED / FAIL / PASS. NOT_TESTED kanıt seviyesidir, PASS değildir. PASS yalnız teslimat mevcut, kabul kriterleri karşılanmış ve kanıt okunabiliyorsa verilir. BLOCKED, PASS değildir. Bağımsız işler engellenmiş bağımlılığa dokunmadan ilerleyebilir. Zorunlu kapı atlanmaz; kapsam değişikliği OLP-POL-002 Feature Gate ve kullanıcı onayıyla revize edilir. Uygulama turu yüzdesi = PASS paket sayısı / 12; bu efor, kalite veya yayın hazır olma yüzdesi değildir. Ürün gereksinimleri aşağıdaki kabul matrisiyle takip edilir. Paket PASS tüm görevlerin ve gereken kanıt türlerinin PASS olmasına bağlıdır. Yerel teslimat hazır fakat saha bekliyorsa IN_PROGRESS (yerel hazır); gerçek engel varsa BLOCKED. İlerleme yüzdesi yalnız PASS paketlerine göre, alt görev PASS sayısı ayrıca raporlanır.
 
-Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, kaynak incelemesi, gerekli regresyon, düzeltme, etkilenen doğrulamanın tekrarı, commit/readback, durum ve sonraki adım. Gereksiz tekrar testleri, salt kozmetik revizyon ve ölçümsüz optimizasyon yok. Üretim dosyalarıyla ilgili her değişiklik izlenebilir commit'te olmalı; eşzamanlı başka değişiklik varsa ezilmez. Tam yerel test yalnız entegrasyon/RC kapılarında veya risk gerektirirse. Gerçek cihaz ve Edge saha kabulü en sonda; kullanıcıdan aynı geçerli kanıt tekrar istenmez. Test aracına erişim yoksa NOT TESTED/BLOCKED olarak kaydedilir. CI, ücretli hizmet veya yeni bağımlılık kullanıcıya dayatılmaz.
+Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, kaynak incelemesi, gerekli regresyon, düzeltme, etkilenen doğrulamanın tekrarı, commit/readback, durum ve sonraki adım. Gereksiz tekrar testleri, salt kozmetik revizyon ve ölçümsüz optimizasyon yok. Üretim dosyalarıyla ilgili her değişiklik izlenebilir commit'te olmalı; eşzamanlı başka değişiklik varsa ezilmez. Tam yerel test yalnız entegrasyon/RC kapılarında veya risk gerektirirse. Gerçek cihaz ve Edge saha kabulü en sonda; kullanıcıdan aynı geçerli kanıt tekrar istenmez. Test aracına erişim yoksa NOT TESTED/BLOCKED olarak kaydedilir. Kullanıcı ücretsiz GitHub runner ve ücretsiz depo özelliklerine izin verdi. Public depoda standard GitHub-hosted runner, gerekli kaynak testleri için kullanılır; ücretli/larger runner, ücretli servis ve gereksiz CI yok. Üretim bağımlılığı eklenmez.
 
 ## 3. Uygulama paketleri ve eksiksiz kabul matrisi
 
@@ -115,8 +115,8 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | Paket | Hedef | Bağımlılık / giriş | Alt görev | Durum | PASS |
 |---|---|---|---:|---|---|
-| T01 | Kaynak temeli ve gereksinim | — | 5 | IN_PROGRESS | 0/5 |
-| T02 | Modüler temel | T01 | 4 | OPEN | 0/4 |
+| T01 | Kaynak temeli ve gereksinim | — | 5 | PASS | 5/5 |
+| T02 | Modüler temel | T01 | 4 | IN_PROGRESS | 0/4 |
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | OPEN | 0/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
@@ -141,20 +141,20 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T01-01 | 5.3.0 referansını sabitle | AC-T01-01 | Kaynak commit/tree/manifest sürümü ve ilgili dosya envanteri okunabilir; kullanıcı saha bildirimi ayrı; kaynak kodu yayınlanmaz | S | OPEN |
-| T01-02 | Yayın ve yeniden kullanım yetkisi | AC-T01-02 | Kullanıcının kendi koduna ilişkin izni ve açık depo riski kayıtlı; yeniden kullanılacak parçaların kökeni kontrol edilir; üçüncü taraf lisans/atıf koşulları korunur; belirsiz parça aktarılmaz, uygun alternatif veya özgün uygulama seçilir; kişisel veri ve gizli bilgi yayımlanmaz; kaynak aktarım yetkisi kapsamı aşılmaz | S | IN_PROGRESS |
-| T01-03 | Desteklenen entegrasyon kararı | AC-T01-03 | ChatGPT için güncel resmi belge/koşul, izinli mekanizma ve yetki sınırı kaydedilir; otomatik yol kanıtlanamıyorsa BLOCKED kararı; DOM sözleşmesi varsayılmaz; manuel alternatif ayrı | S | OPEN |
-| T01-04 | Gereksinim ve kabul envanteri | AC-T01-04 | Bu plandaki tüm görevler, NEG ve politikalar kimlikli; plan değişikliği yetkisi ve kapsam belirli; her kriterin kanıt yeri belli | S | OPEN |
-| T01-05 | Uygulama araçları ve test sınırı | AC-T01-05 | GitHub yazma, yerel araç/test/ZIP aktarım olanakları ve Edge saha erişimi ayrı kaydedilir; olmayan imkan için gerçekçi BLOCKED veya NOT_TESTED; repo public, yalnız izinli içerik; otomatik destek bulunamaması ayrı ürün blokajı | S | OPEN |
+| T01-01 | 5.3.0 referansını sabitle | AC-T01-01 | Kaynak commit/tree/manifest sürümü ve ilgili dosya envanteri okunabilir; kullanıcı saha bildirimi ayrı; kaynak kodu yayınlanmaz | S | PASS |
+| T01-02 | Yayın ve yeniden kullanım yetkisi | AC-T01-02 | Kullanıcının kendi koduna ilişkin izni ve açık depo riski kayıtlı; yeniden kullanılacak parçaların kökeni kontrol edilir; üçüncü taraf lisans/atıf koşulları korunur; belirsiz parça aktarılmaz, uygun alternatif veya özgün uygulama seçilir; kişisel veri ve gizli bilgi yayımlanmaz; kaynak aktarım yetkisi kapsamı aşılmaz | S | PASS |
+| T01-03 | Desteklenen entegrasyon kararı | AC-T01-03 | ChatGPT için güncel resmi belge/koşul, izinli mekanizma ve yetki sınırı kaydedilir; otomatik yol kanıtlanamıyorsa BLOCKED kararı; DOM sözleşmesi varsayılmaz; manuel alternatif ayrı | S | PASS |
+| T01-04 | Gereksinim ve kabul envanteri | AC-T01-04 | Bu plandaki tüm görevler, NEG ve politikalar kimlikli; plan değişikliği yetkisi ve kapsam belirli; her kriterin kanıt yeri belli | S | PASS |
+| T01-05 | Uygulama araçları ve test sınırı | AC-T01-05 | GitHub yazma, yerel araç/test/ZIP aktarım olanakları ve Edge saha erişimi ayrı kaydedilir; olmayan imkan için gerçekçi BLOCKED veya NOT_TESTED; repo public, yalnız izinli içerik; otomatik destek bulunamaması ayrı ürün blokajı | S | PASS |
 
 ### T02 — Modüler temel
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T02-01 | MV3 ve proje iskeleti | AC-T02-01 | Manifest şeması ve tüm giriş/varlık yolları geçerli; üretim bağımlılığı 0; ChatGPT dışı host 0; gerekli izinler gerekçeli | S,U | OPEN |
-| T02-02 | Modül sınırları ve veri sözleşmesi | AC-T02-02 | Core, adapter, prompts, services, UI ayrı; tek durum sahibi; çevrimsel bağımlılık 0; doğrudan UI depolama/iş mantığı yok; mesaj ve hata şeması doğrulanır; her sözleşmede sahibi, girdi/çıktı, hata kodu, izin ve değişim sınırı belirtilir; adaptör yerine sentetik fixture takılabilir | S,U | OPEN |
-| T02-03 | Platform yaşam döngüsü ve mesajlaşma | AC-T02-03 | Servis çalışanı kapanıp açıldığında geçerli durum okunur; geçersiz/eskimiş mesaj reddedilir; yabancı kaynak işlem yetkisi kazanmaz; UI'dan gelen eylem ve sağlayıcı geri bildirimi farklı tür; bilinmeyen sürüm güvenli hata; yetki veren sahte UI mesajı kabul edilmez | U | OPEN |
-| T02-04 | Test altyapısı ve iskelet kontrolü | AC-T02-04 | Yerel sentetik test komutu ve fixture örneği çalışır; statik manifest kontrolü ile gerçek tarayıcı yükleme ayrılır; yerel Edge yoksa saha kontrolü T12'ye atanır | S,U | OPEN |
+| T02-01 | MV3 ve proje iskeleti | AC-T02-01 | Manifest şeması ve tüm giriş/varlık yolları geçerli; üretim bağımlılığı 0; ChatGPT dışı host 0; gerekli izinler gerekçeli | S,U | IN_PROGRESS |
+| T02-02 | Modül sınırları ve veri sözleşmesi | AC-T02-02 | Core, adapter, prompts, services, UI ayrı; tek durum sahibi; çevrimsel bağımlılık 0; doğrudan UI depolama/iş mantığı yok; mesaj ve hata şeması doğrulanır; her sözleşmede sahibi, girdi/çıktı, hata kodu, izin ve değişim sınırı belirtilir; adaptör yerine sentetik fixture takılabilir | S,U | IN_PROGRESS |
+| T02-03 | Platform yaşam döngüsü ve mesajlaşma | AC-T02-03 | Servis çalışanı kapanıp açıldığında geçerli durum okunur; geçersiz/eskimiş mesaj reddedilir; yabancı kaynak işlem yetkisi kazanmaz; UI'dan gelen eylem ve sağlayıcı geri bildirimi farklı tür; bilinmeyen sürüm güvenli hata; yetki veren sahte UI mesajı kabul edilmez | U | IN_PROGRESS |
+| T02-04 | Test altyapısı ve iskelet kontrolü | AC-T02-04 | Yerel sentetik test komutu ve fixture örneği çalışır; statik manifest kontrolü ile gerçek tarayıcı yükleme ayrılır; yerel Edge yoksa saha kontrolü T12'ye atanır | S,U | IN_PROGRESS |
 
 ### T03 — Yerel depolama ve kurtarma
 
@@ -200,8 +200,8 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 |---|---|---|---|---|---|
 | T07-01 | Sekme keşfi ve hedef kimliği | AC-T07-01 | Yalnız izinli ChatGPT sekme metadata'sı; normal/proje sohbetleri, başlık değişimi ve kapanış ayrılır; belirsiz kimlikte eylem yok; sohbet metni toplanmaz; izinli metadata yetersizse kimlik belirsiz olarak işaretlenir; geçici sekme kimliği ile yanlış birleştirme yapılmaz | U,I,F | OPEN |
 | T07-02 | Kullanıcı kontrollü manuel hazırlama | AC-T07-02 | Seçili sohbet ve tam komut önizlemesi; açık kopyala/hedefe geç işlemi; gönderim kullanıcı tarafından; kopyalama başarıyla gönderilmiş gibi sayılmaz | U,I,F | OPEN |
-| T07-03 | Onaylı devam uyumluluğu | AC-T07-03 | Desteklenen, izinli yol ve açık kullanıcı onayı kanıtlıysa ayrı mod kabulü; destek yoksa BLOCKED ve UI doğru durumu gösterir; manuel hazırlama PASS tek başına bu modu kapatmaz | S,I,F | OPEN |
-| T07-04 | Otomatik devam uygunluğu | AC-T07-04 | Yalnız resmi/izinli yol varsa ayrı canlı kabul; yoksa BLOCKED; 5.3.0 kullanıcı bildirimi veya sentetik test tek başına PASS değildir; erişim/kullanım sınırı atlatılmaz | S,I,F | OPEN |
+| T07-03 | Onaylı devam uyumluluğu | AC-T07-03 | Desteklenen, izinli yol ve açık kullanıcı onayı kanıtlıysa ayrı mod kabulü; destek yoksa BLOCKED ve UI doğru durumu gösterir; manuel hazırlama PASS tek başına bu modu kapatmaz | S,I,F | BLOCKED |
+| T07-04 | Otomatik devam uygunluğu | AC-T07-04 | Yalnız resmi/izinli yol varsa ayrı canlı kabul; yoksa BLOCKED; 5.3.0 kullanıcı bildirimi veya sentetik test tek başına PASS değildir; erişim/kullanım sınırı atlatılmaz | S,I,F | BLOCKED |
 | T07-05 | Adaptör arıza sözleşmesi | AC-T07-05 | Bilinmeyen durum, bağlantı kaybı, izin reddi, limit ve yanlış hedef güvenli durum kodlarına dönüşür; erişilemeyen olay uydurulmaz; UI/çekirdek sözleşmesi sabit | U,I | OPEN |
 
 ### T08 — Ana kontrol merkezi
@@ -290,7 +290,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - Kapsam güncellemesi: kullanıcı onaylı kapsam dışı özellikler NEG-01–NEG-12, Feature Gate ve mühendislik ilkeleri OLP-POL-001–003 olarak eklendi; T01/T10/T11 ve uygulama sözleşmesine bağlandı. Mevcut işlevler ve 12 paket korundu. Uygulama henüz yapılmadı.
 - OLP-001-R04: 55 alt görev / 55 kabul kimliği; son dayanıklılık/UX önerileri ve beş plan incelemesi eklendi. Uygulama durumu 0/55 AC PASS, 0/12 paket PASS; üretim kodu ve ürün testi yok.
 - OLP-001-R05: kullanıcıya ait kaynakların yeniden kullanım izni kaydedildi; repo erişimi, görünürlük ve 5.3.0 manifest sürümü doğrulandı. AC-T01-02 IN_PROGRESS (seçilecek parçaların köken incelemesi bekliyor). Uygulama 0/55 PASS, 0/12 PASS; üretim kodu yok.
-- Sonraki: T01-01 ve kalan gerekli T01 hazırlıkları; uygun yerel kapsamda T02 kodlaması. RELEASE_READY=false.
+- T01 tamamlandı (5/5); T02 ilk kaynak iskeleti ve ücretsiz CI eklendi. Ayrıntı: docs/acceptance/T01-T02-initial.md. T07-03/04 uygunluk engeli açık. Toplam 5/55 AC, 1/12 paket PASS. T02 Node/CI kanıtı bekliyor. RELEASE_READY=false.
+- Sonraki: T02 Node/CI sonucunu değerlendir, gerekli düzeltmeleri yap; ardından T03.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

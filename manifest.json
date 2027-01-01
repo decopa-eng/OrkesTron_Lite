@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "OrkesTron Lite",
+  "version": "0.0.1",
+  "description": "Local ChatGPT companion – development foundation",
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "OrkesTron Lite",
+    "default_popup": "src/ui/popup.html"
+  }
+}
