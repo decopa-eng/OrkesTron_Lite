@@ -4,6 +4,11 @@ import {responseObservation} from "./response-monitor.js";
 import {STABLE_MS,MAX_SLOW_GAP_MS,RESPONSE_START_TIMEOUT_MS} from "./continuation-lifecycle.js";
 const fail=code=>{throw Error(code)};
 const validKind=new Set(["DELIVERED","STARTED","COMPLETED"]);
+export function evidenceExpired(state,now){
+ const mono=now.mono-state.last.mono,wall=now.wall-state.last.wall;
+ const limit=["RESERVED","DELIVERED"].includes(state.stage)?RESPONSE_START_TIMEOUT_MS:MAX_SLOW_GAP_MS;
+ return !Number.isFinite(mono)||!Number.isFinite(wall)||mono<0||wall<0||Math.abs(mono-wall)>2000||mono>limit;
+}
 export function beginEvidence(binding,observation){
  const o=responseObservation(observation);
  if(!validToken(binding.sessionId)||!validToken(binding.operationId)||typeof binding.chatKey!=="string"||!o.turn)fail("INVALID_EVIDENCE");
@@ -15,7 +20,7 @@ export function advanceEvidence(state,event){
  for(const k of ["chatKey","sessionId","operationId"])if(event[k]!==state[k])fail("EVIDENCE_STALE");
  const o=responseObservation(event.observation),prev=state.last;
  if(o.sequence<=prev.sequence)fail("EVIDENCE_STALE");
- if(o.documentId!==state.documentId||o.suspended||o.connection!=="online"||o.limit||o.draft!=="empty"||o.mono<prev.mono||o.wall<prev.wall||o.mono-prev.mono>MAX_SLOW_GAP_MS||Math.abs((o.mono-prev.mono)-(o.wall-prev.wall))>2000)fail("UNCERTAIN_OUTCOME");
+ if(o.documentId!==state.documentId||o.suspended||o.connection!=="online"||o.limit||o.draft!=="empty"||evidenceExpired(state,o))fail("UNCERTAIN_OUTCOME");
  if(state.deliveryId!==null&&event.deliveryId!==state.deliveryId)fail("EVIDENCE_STALE");
  if(event.kind==="DELIVERED"){
   if(state.stage!=="RESERVED"||o.role!=="user"||!o.turn||o.turn===state.baseline||o.mono-prev.mono>RESPONSE_START_TIMEOUT_MS)fail("INVALID_EVIDENCE");
@@ -25,7 +30,8 @@ export function advanceEvidence(state,event){
   if(state.stage!=="DELIVERED"||!o.generating||o.role!=="assistant"||!o.turn||[state.baseline,state.deliveredTurn].includes(o.turn)||o.mono-prev.mono>RESPONSE_START_TIMEOUT_MS)fail("INVALID_EVIDENCE");
   return {...state,last:o,stage:"STARTED",responseId:o.turn};
  }
- if(!["STARTED","STABILIZING"].includes(state.stage)||o.role!=="assistant"||o.turn!==state.responseId)fail("INVALID_EVIDENCE");
+ if(!["STARTED","STABILIZING"].includes(state.stage))fail("INVALID_EVIDENCE");
+ if(o.role!=="assistant"||o.turn!==state.responseId)fail("UNCERTAIN_OUTCOME");
  if(o.generating||!o.ready)return {...state,last:o,stage:"STARTED",stableSince:null};
  const since=state.stableSince??o.mono;
  return {...state,last:o,stableSince:since,stage:o.mono-since>=STABLE_MS?"COMPLETE":"STABILIZING"};

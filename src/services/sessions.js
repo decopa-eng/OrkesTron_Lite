@@ -3,7 +3,7 @@ import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecor
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
 import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
-import {beginEvidence,advanceEvidence} from "../core/delivery-evidence.js";
+import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
 const DISRUPTIONS=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","USAGE_LIMIT","UNKNOWN_STATE"]);
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const assert=(condition,code)=>{if(!condition)sessionError(code)};
@@ -167,11 +167,27 @@ export function createSessions(store,{
   assert(cp.settings.mode!=="manual"&&cp.session.phase==="READY"&&m?.id===id,"INVALID_TRANSITION");
   assert(expectedText===cp.session.text,"PREVIEW_MISMATCH");
   if(cp.settings.mode==="confirm")assert(confirmed===true&&reviewedSequence===m.state.observation.sequence,"SESSION_CONFIRMATION_REQUIRED");
-  const next=reserveResponse(m.state,observation,cp.settings.delaySeconds);
+  let next;
+  try{next=reserveResponse(m.state,observation,cp.settings.delaySeconds)}catch(error){
+   // A fresh adverse observation revokes a prior ready/approval grant even when reservation fails.
+   let observed;
+   try{observed=monitorResponse(m.state,observation,cp.settings.delaySeconds)}catch{monitors.delete(key);throw error}
+   if(observed.blocked)await disrupt(identity,id,observed.blocked);
+   else monitors.set(key,{id,state:observed});
+   throw error;
+  }
   // Durable reservation before returning any attempt grant; no actual send is performed.
   const op=await reserve(identity,id,true);
   proofs.set(key,beginEvidence(op,next.observation));monitors.delete(key);
   return {...op,kind:"FIXTURE_ATTEMPT_RESERVED",text:cp.session.text,delivery:"NOT_SENT"};
+ }
+ async function checkContinuation(identity,id){
+  allowContinuation();const key=verifiedChat(identity),proof=proofs.get(key);
+  const {cp}=await refresh(key,id);
+  if(cp.session.phase!=="AWAITING_EVIDENCE")return summary(cp);
+  let now;try{now=clockSample(clock)}catch{now=null}
+  if(!proof||proof.sessionId!==id||!now||evidenceExpired(proof,now))return disrupt(identity,id,"UNKNOWN_STATE");
+  return summary(cp);
  }
  async function delivery(identity,event){
   allowContinuation();const key=verifiedChat(identity),proof=proofs.get(key);
@@ -226,6 +242,7 @@ export function createSessions(store,{
   // These are only enabled in offline fixtures. No runtime message invokes them.
   observeContinuationFixture:(identity,id,o)=>serial(()=>command(()=>observe(identity,id,o))),
   reserveContinuationFixture:(identity,id,c)=>serial(()=>command(()=>reserveContinuation(identity,id,c))),
+  checkContinuationFixture:(identity,id)=>serial(()=>command(()=>checkContinuation(identity,id))),
   deliveryContinuationFixture:(identity,event)=>serial(()=>command(()=>delivery(identity,event))),
   reserveFixture:(identity,id)=>serial(()=>command(()=>reserve(identity,id))),
   completeFixture:(identity,evidence)=>serial(()=>command(()=>complete(identity,evidence)))

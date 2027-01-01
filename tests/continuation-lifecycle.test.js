@@ -5,7 +5,7 @@ const sample=(ms,extra={})=>({mono:ms,wall:100000+ms,generating:false,ready:true
 const step=(s,ms,extra)=>observeLifecycle(s,sample(ms,extra),3);
 function ready(){let s=step(initialLifecycle(),0);s=step(s,1500);s=step(s,4500);assert.equal(s.phase,"READY");return s}
 test("baseline 5.3.0 completion stability and countdown; no stale grant after long background gap",()=>{
- for(const gap of [60000,3600000,86400000]){
+ for(const gap of [60000,3600000,86400000,259200000]){
   const first=ready(),woke=step(first,4500+gap);assert.equal(woke.phase,"OBSERVE");assert.equal(woke.deadline,null);
   let next=step(woke,4600+gap);assert.equal(next.phase,"STABILIZING");
   next=step(next,6100+gap);assert.equal(next.phase,"COUNTDOWN");

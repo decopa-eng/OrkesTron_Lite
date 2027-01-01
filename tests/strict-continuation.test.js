@@ -76,3 +76,35 @@ test("T07 production and manual mode cannot use strict fixture capability",async
  const a=await f.s.start(A,await f.config(A,"manual"));
  await assert.rejects(f.s.observeContinuationFixture(A,a.id,f.sample(1,0)),/INVALID_TRANSITION/);
 });
+
+test("T07 adverse reservation observation invalidates prior approval and document change stops session",async()=>{
+ const f=fixture(),a=await f.ready();
+ await assert.rejects(f.reserve(a,A,{observation:f.sample(4,4502,{draft:"occupied"})}),/INVALID_TRANSITION/);
+ await assert.rejects(f.reserve(a,A,{observation:f.sample(5,4503),reviewedSequence:4}),/INVALID_TRANSITION/);
+ await f.s.observeContinuationFixture(A,a.id,f.sample(6,6003));await f.s.observeContinuationFixture(A,a.id,f.sample(7,9003));
+ await assert.rejects(f.reserve(a,A,{observation:f.sample(8,9004,{documentId:"new-doc"}),reviewedSequence:7}),/INVALID_TRANSITION/);
+ const stopped=await f.s.status(A,a.id);assert.equal(stopped.phase,"INTERVENTION_REQUIRED");assert.equal(stopped.reason,"IDENTITY_CHANGED");assert.equal(stopped.count,0);
+});
+test("T07 missing ack deadline and contradictory completion require intervention",async()=>{
+ const f=fixture(),a=await f.ready(),op=await f.reserve(a);
+ f.sample(5,64502);const timed=await f.s.checkContinuationFixture(A,a.id);assert.equal(timed.phase,"INTERVENTION_REQUIRED");assert.equal(timed.count,0);
+ await assert.rejects(f.s.deliveryContinuationFixture(A,f.delivered(op)),/EVIDENCE_STALE/);
+ const g=fixture(),b=await g.ready(),p=await g.reserve(b);
+ await g.s.deliveryContinuationFixture(A,g.delivered(p));await g.s.deliveryContinuationFixture(A,g.started(p));
+ const other=g.event(p,"COMPLETED",7,5000,{turn:"unrelated-response"});
+ const result=await g.s.deliveryContinuationFixture(A,other);assert.equal(result.phase,"INTERVENTION_REQUIRED");assert.equal((await g.s.status(A,b.id)).count,0);
+});
+test("T07 two distinct verified operations count to limit without duplicate or changed snapshot",async()=>{
+ const f=fixture(),a=await f.ready(A,"auto",2),p=await f.reserve(a,A,{confirmed:false});
+ await f.s.deliveryContinuationFixture(A,f.delivered(p));await f.s.deliveryContinuationFixture(A,f.started(p));await f.s.deliveryContinuationFixture(A,f.completed(p));
+ const first=await f.s.deliveryContinuationFixture(A,f.completed(p,8,6500));assert.equal(first.count,1);assert.equal(first.phase,"WAITING");
+ await f.store.saveChat(A,{...defaultSettings(),mode:"manual",turnLimit:99,delaySeconds:10},false);
+ await f.s.observeContinuationFixture(A,a.id,f.sample(9,8000,{turn:"turn-b"}));
+ const ready=await f.s.observeContinuationFixture(A,a.id,f.sample(10,11000,{turn:"turn-b"}));assert.equal(ready.ready,true);
+ const op=await f.s.reserveContinuationFixture(A,a.id,{observation:f.sample(11,11001,{turn:"turn-b"}),expectedText:a.text,confirmed:false});assert.notEqual(op.operationId,p.operationId);
+ await assert.rejects(f.s.deliveryContinuationFixture(A,f.completed(p,12,11002)),/EVIDENCE_STALE/);
+ await f.s.deliveryContinuationFixture(A,f.event(op,"DELIVERED",12,11100,{role:"user",turn:"user-c",ready:false},"delivery-b"));
+ await f.s.deliveryContinuationFixture(A,f.event(op,"STARTED",13,11200,{turn:"turn-c",generating:true,ready:false},"delivery-b"));
+ await f.s.deliveryContinuationFixture(A,f.event(op,"COMPLETED",14,11300,{turn:"turn-c"},"delivery-b"));
+ const end=await f.s.deliveryContinuationFixture(A,f.event(op,"COMPLETED",15,12800,{turn:"turn-c"},"delivery-b"));assert.equal(end.count,2);assert.equal(end.turnLimit,2);assert.equal(end.phase,"COMPLETE");
+});
