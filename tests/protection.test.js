@@ -32,7 +32,7 @@ test("T07-06 stop and worker recreation restore only matching tab within browser
 });
 test("T07-06 permission, navigation, closure and unsupported property",async()=>{
  const f=fixture();await f.bind(1);f.denyHost();assert.equal((await f.p.sync()).fault,"TAB_RESTORE_UNVERIFIED");
- assert.deepEqual(f.writes,[[1,false]]);f.grantHost();await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
+ assert.equal((await f.p.status()).protectedTabs,0);assert.deepEqual(f.writes,[[1,false]]);f.grantHost();await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
  const g=fixture();await g.bind(1);g.rows.get(1).url="https://example.com";await g.p.sync();assert.deepEqual(g.writes,[[1,false]]);
  const h=fixture();await h.bind(1);h.rows.delete(1);await h.p.tabRemoved(1);assert.equal((await h.p.status()).protectedTabs,0);
  const j=fixture();delete j.rows.get(1).autoDiscardable;assert.equal((await j.bind(1)).fault,"TAB_PROTECTION_UNSUPPORTED");assert.equal(j.writes.length,0);
@@ -51,4 +51,16 @@ test("T07-07 opt-in shared system request, release on last active/permission/off
 test("T07 protection emergency clears all owned tabs and system request",async()=>{
  const f=fixture();await f.bind(1);await f.bind(2);await f.p.setEnabled(true);
  await f.p.failSafe();assert.equal(f.rows.get(1).autoDiscardable,true);assert.equal(f.rows.get(2).autoDiscardable,true);assert.equal(f.powerCalls.at(-1),"release");
+});
+
+test("T07 protection ignores unrelated tab events and resolves optional power API lazily",async()=>{
+ const f=fixture();await f.bind(1);let reads=0;
+ const area={async get(k){return {[k]:undefined}},async set(){}};
+ const calls=[];let api;
+ const p=createProtection({tabs:{async get(){reads++;return tab(1,A)}},permissions:{async contains(){return true}},getPower:()=>api,local:f.local,session:f.session,sessions:{async list(){return f.state}}});
+ await p.sync();const prior=reads;await p.tabChanged(3);await p.tabRemoved(3);assert.equal(reads,prior);
+ await p.setEnabled(true);assert.equal((await p.status()).enabled,false);
+ api={requestKeepAwake(x){calls.push(x)},releaseKeepAwake(){calls.push("release")}};
+ await p.bind(tabMetadata(tab(1,A)),f.state[0]);await p.setEnabled(true);
+ assert.equal(calls.at(-1),"system");api=undefined;await p.sync();assert.equal((await p.status()).powerStatus,"RELEASE_UNVERIFIED");
 });

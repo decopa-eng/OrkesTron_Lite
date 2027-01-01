@@ -81,9 +81,7 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   if(action==="stop"||action==="pause"||action==="dismiss"){
    // These can only reduce/clear existing local state, even when its tab is closed.
    const identity=identityForKey(key);
-   if(action==="stop")return sessions.stop(identity,id);
-   if(action==="pause")return sessions.pause(identity,id);
-   return sessions.dismissIntervention(identity,id,confirmed);
+   try{if(action==="stop")return await sessions.stop(identity,id);if(action==="pause")return await sessions.pause(identity,id);return await sessions.dismissIntervention(identity,id,confirmed)}finally{if(protection)await protection.sync()}
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
   const row=await target(tabId,key),result=await sessions.resume(row.identity,id,confirmed);
@@ -109,7 +107,7 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
-  stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),
+  stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey)).finally(()=>protection?.sync())}),
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
   onPermissionRemoved:()=>serial(scan)
  };

@@ -57,7 +57,7 @@ function controls(){
  setDisabled("batch-start",busy||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
  for(const id of ["command-new","command-edit","command-undo","command-delete","command-favorite","command-default","builder-copy","builder-save","backup-preview","backup-export","backup-file","builder-reset"])setDisabled(id,busy);
  setDisabled("backup-apply",busy||!backupToken);
- $("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
+ $("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
 }
 function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}

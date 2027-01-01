@@ -1,3 +1,4 @@
+import {createProtection} from "/src/services/protection.js";
 import {createSettingsStore} from "/src/services/settings-store.js";
 import {createSessions} from "/src/services/sessions.js";
 import {createCommandLibrary} from "/src/services/command-library.js";
@@ -16,21 +17,24 @@ const record=(name,max)=>{check(actions<=max,"UX "+name+" "+actions+">"+max);ux[
 const change=(id,value)=>{actions++;$(id).value=value;$(id).dispatchEvent(new Event("change",{bubbles:true}))};
 const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000000002",key="chatgpt:"+A;
 const identity={provider:"chatgpt",conversationId:A,verified:true};
-const tab=(id,uuid,title,active=false)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,title,active});
+const tab=(id,uuid,title,active=false)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,title,active,autoDiscardable:true});
 const tabs=new Map([[1,tab(1,A,"Alpha",true)],[2,tab(2,B,"Beta")],[3,tab(3,A,"Alpha duplicate")],[4,{id:4,windowId:1,url:"https://chatgpt.com/",title:"Unknown"}]]);
 const db={},area={async get(k){return Object.hasOwn(db,k)?{[k]:structuredClone(db[k])}:{}},async set(v){Object.assign(db,structuredClone(v))}};
 const store=createSettingsStore(area),sessions=createSessions(store),library=createCommandLibrary(store);
 let focused=null,copied=null,allowed=true;
 const adapter=createTabAdapter({tabs:{async query(){return [...tabs.values()]},async get(i){if(!tabs.has(i))throw Error("closed");return tabs.get(i)},async update(i){focused=i;tabs.get(i).active=true}},windows:{async update(){}},permissions:{async contains(){return allowed}}});
-const targets=createChatTargets({adapter,store,sessions,library}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
-const handler=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets});
+const powerCalls=[];let powerGranted=false;
+const nativeTabs={async get(i){if(!tabs.has(i))throw Error("closed");return {...tabs.get(i)}},async update(i,v){Object.assign(tabs.get(i),v)}};
+const protectionSession={};const protection=createProtection({tabs:nativeTabs,permissions:{async contains(x){return x.origins?allowed:powerGranted}},getPower:()=>({requestKeepAwake:x=>powerCalls.push(x),releaseKeepAwake:()=>powerCalls.push("release")}),local:area,session:{async get(k){return {[k]:protectionSession[k]}},async set(v){Object.assign(protectionSession,v)}},sessions});
+const targets=createChatTargets({adapter,store,sessions,library,protection}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
+const handler=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
 let panelWindow=null,standalone=null;
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
 globalThis.chrome.windows={async getCurrent(){return {id:7}}};
 globalThis.chrome.sidePanel={async open(v){panelWindow=v.windowId}};
 const event=()=>{const listeners=[];return {addListener:f=>listeners.push(f),emit:(...args)=>listeners.forEach(f=>f(...args))}};
 globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async create(v){standalone=v.url}};
-globalThis.chrome.permissions={onRemoved:event(),onAdded:event()};
+globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){powerGranted=x.permissions.includes("power");return powerGranted}};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;
 try{
@@ -46,12 +50,15 @@ try{
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);
+ check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
+ $("appearance-panel").open=true;$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");
  click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");
  check((await sessions.list())[0].count===0,"copy is not delivery");
- begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);
+ begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);check(tabs.get(1).autoDiscardable===true,"pause restore");check(powerCalls.at(-1)==="release","pause power release");
  click("resume");await until(()=>!$("copy").disabled,"resume");
  begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
- begin();click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);
+ begin();click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);check(tabs.get(1).autoDiscardable===true,"stop restore");check(powerCalls.at(-1)==="release","stop power release");
+ $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("start").disabled,"power opt-out");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");

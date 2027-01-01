@@ -5,13 +5,14 @@ const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const ID=/^[a-zA-Z0-9_-]{1,100}$/;
 const CHAT=/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isActive=s=>s&&ACTIVE.has(s.phase)&&!s.halted;
-const safeLease=v=>v&&Number.isSafeInteger(v.tabId)&&v.tabId>=0&&CHAT.test(v.chatKey)&&ID.test(v.sessionId);
+const validId=x=>typeof x==="string"&&ID.test(x);
+const safeLease=v=>v&&Number.isSafeInteger(v.tabId)&&v.tabId>=0&&typeof v.chatKey==="string"&&CHAT.test(v.chatKey)&&validId(v.sessionId);
 const read=(area,key)=>area.get(key).then(x=>x[key]);
-export function createProtection({tabs,permissions,power,local,session,sessions,makeId=()=>crypto.randomUUID()}){
- let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null;
+export function createProtection({tabs,permissions,power,getPower=()=>power,local,session,sessions,makeId=()=>crypto.randomUUID()}){
+ let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null,verifiedCount=0;
  const bindings=new Map();
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next};
- const snapshot=()=>({enabled:ledger?.enabled===true,protectedTabs:Object.keys(ledger?.leases??{}).length,powerStatus,fault});
+ const snapshot=()=>({enabled:ledger?.enabled===true,protectedTabs:verifiedCount,powerStatus,fault});
  async function persist(next){
   await local.set({[PROTECTION_KEY]:next});
   const observed=await read(local,PROTECTION_KEY);
@@ -25,10 +26,10 @@ export function createProtection({tabs,permissions,power,local,session,sessions,
  }
  async function warn(code){fault=code;if(ledger&&ledger.warning!==code)await persist({...ledger,warning:code})}
  async function hasHost(){try{return await permissions.contains({origins:[...HOSTS]})}catch{return false}}
- async function hasPower(){try{return !!power?.requestKeepAwake&&!!power?.releaseKeepAwake&&await permissions.contains({permissions:["power"]})}catch{return false}}
+ async function hasPower(){try{const api=getPower();return !!api?.requestKeepAwake&&!!api?.releaseKeepAwake&&await permissions.contains({permissions:["power"]})}catch{return false}}
  async function releasePower(force=false){
   if(!held&&!force)return;
-  try{if(power?.releaseKeepAwake)await power.releaseKeepAwake();held=false;powerStatus="OFF"}catch{powerStatus="RELEASE_UNVERIFIED";fault="POWER_RELEASE_UNVERIFIED"}
+  try{const api=getPower();if(!api?.releaseKeepAwake&&held)throw Error("POWER_RELEASE_UNVERIFIED");if(api?.releaseKeepAwake)await api.releaseKeepAwake();held=false;powerStatus="OFF"}catch{powerStatus="RELEASE_UNVERIFIED";fault="POWER_RELEASE_UNVERIFIED"}
  }
  async function getTab(id){
   // Absence of host metadata is not proof of closure or identity.
@@ -60,10 +61,10 @@ export function createProtection({tabs,permissions,power,local,session,sessions,
  async function init(){
   if(ready)return;
   const raw=await read(local,PROTECTION_KEY);
-  if(raw!==undefined&&(!raw||typeof raw.enabled!=="boolean"||!ID.test(raw.epoch)||!raw.leases||typeof raw.leases!=="object"||Array.isArray(raw.leases)||Object.keys(raw.leases).length>500||Object.entries(raw.leases).some(([k,v])=>!safeLease(v)||String(v.tabId)!==k)))throw Error("PROTECTION_STORAGE_ERROR");
+  if(raw!==undefined&&(!raw||typeof raw.enabled!=="boolean"||!validId(raw.epoch)||!raw.leases||typeof raw.leases!=="object"||Array.isArray(raw.leases)||Object.keys(raw.leases).length>500||Object.entries(raw.leases).some(([k,v])=>!safeLease(v)||String(v.tabId)!==k)))throw Error("PROTECTION_STORAGE_ERROR");
   if(!session?.get||!session?.set)throw Error("PROTECTION_UNSUPPORTED");
   epoch=await read(session,EPOCH_KEY);
-  if(!ID.test(epoch??"")){epoch=makeId();if(!ID.test(epoch))throw Error("PROTECTION_STORAGE_ERROR");await session.set({[EPOCH_KEY]:epoch});if(await read(session,EPOCH_KEY)!==epoch)throw Error("PROTECTION_STORAGE_ERROR")}
+  if(!validId(epoch)){epoch=makeId();if(!validId(epoch))throw Error("PROTECTION_STORAGE_ERROR");await session.set({[EPOCH_KEY]:epoch});if(await read(session,EPOCH_KEY)!==epoch)throw Error("PROTECTION_STORAGE_ERROR")}
   ledger=raw??{epoch,enabled:false,leases:{},warning:null};
   fault=ledger.warning??null;
   await releasePower(true);
@@ -96,7 +97,7 @@ export function createProtection({tabs,permissions,power,local,session,sessions,
  async function reconcile(){
   const state=await sessions.list(),active=new Map(state.filter(isActive).map(s=>[s.chatKey,s.id]));
   const host=await hasHost();
-  let valid=0;
+  let valid=0;verifiedCount=0;
   for(const [key,b] of bindings){
    const r=host?tabMetadata(await getTab(b.tabId)):null;
    if(active.get(key)!==b.sessionId||!r?.identity||r.chatKey!==key){bindings.delete(key);continue}
@@ -107,19 +108,21 @@ export function createProtection({tabs,permissions,power,local,session,sessions,
    if(!b||b.tabId!==lease.tabId||b.sessionId!==lease.sessionId){await releaseLease(lease);continue}
    const raw=await getTab(lease.tabId);
    if(same(raw,lease)&&raw.autoDiscardable===true)await writeLease(lease,true); // external override, no automatic reacquire
+   else if(same(raw,lease)&&raw.autoDiscardable===false)verifiedCount++;
+   else await warn("TAB_PROTECTION_UNVERIFIED");
   }
   const permitted=await hasPower();
   if(!ledger.enabled||!valid||!host||!permitted){
    await releasePower();
    if(!held&&powerStatus!=="RELEASE_UNVERIFIED")powerStatus=ledger.enabled&&!permitted?"UNAVAILABLE":"OFF";
   }else if(!held){
-   try{await power.requestKeepAwake("system");held=true;powerStatus="REQUESTED"}catch{await releasePower(true);powerStatus="UNAVAILABLE"}
+   try{await getPower().requestKeepAwake("system");held=true;powerStatus="REQUESTED"}catch{await releasePower(true);powerStatus="UNAVAILABLE"}
   }
   return snapshot();
  }
  async function guarded(fn){
   try{await init();return await fn()}
-  catch{bindings.clear();await releasePower(true);fault="PROTECTION_STORAGE_ERROR";return snapshot()}
+  catch{bindings.clear();verifiedCount=0;await releasePower(true);if(ready&&ledger)for(const lease of Object.values(ledger.leases)){try{await releaseLease(lease)}catch{}}fault="PROTECTION_STORAGE_ERROR";return snapshot()}
  }
  return {
   sync:()=>serial(()=>guarded(reconcile)),
@@ -138,7 +141,9 @@ export function createProtection({tabs,permissions,power,local,session,sessions,
    if(value&&!await hasPower()){powerStatus="UNAVAILABLE";return snapshot()}
    await persist({...ledger,enabled:value});return reconcile();
   })),
+  tabChanged:id=>serial(()=>guarded(async()=>{if(!ledger.leases[id]&&![...bindings.values()].some(b=>b.tabId===id))return snapshot();return reconcile()})),
   tabRemoved:id=>serial(()=>guarded(async()=>{
+   if(!ledger.leases[id]&&![...bindings.values()].some(b=>b.tabId===id))return snapshot();
    for(const [k,b] of bindings)if(b.tabId===id)bindings.delete(k);
    if(ledger.leases[id])await writeLease(ledger.leases[id],true);
    return reconcile();
