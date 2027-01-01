@@ -1,6 +1,7 @@
 import {sessionRecord} from "./session-record.js";
+import {defaultRollover,rolloverPolicy,firstSegment,segmentRecord} from "./rollover-policy.js";
 import {MAX_PROMPT_LENGTH} from "../prompts/validation.js";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const MAX_BACKUP_BYTES = 512 * 1024;
 export const MAX_CHATS = 500;
 const MAX_COMMANDS = 100;
@@ -26,10 +27,10 @@ export function verifiedChat(identity) {
   if (identity.provider !== "chatgpt" || identity.verified !== true || typeof identity.conversationId !== "string" || !UUID.test(identity.conversationId)) fail("UNVERIFIED_CHAT");
   return chatKey("chatgpt:" + identity.conversationId);
 }
-export function defaultSettings() { return {turnLimit:20,delaySeconds:5,commandId:"OP-01",mode:"manual",sound:true}; }
+export function defaultSettings() { return {turnLimit:20,delaySeconds:5,commandId:"OP-01",mode:"manual",sound:true,rollover:defaultRollover()}; }
 export function settings(v) {
-  exact(v, ["turnLimit","delaySeconds","commandId","mode","sound"]);
-  return {turnLimit:integer(v.turnLimit,1),delaySeconds:integer(v.delaySeconds,3,300),commandId:commandId(v.commandId),mode:choice(v.mode,["manual","confirm","auto"]),sound:bool(v.sound)};
+  exact(v, ["turnLimit","delaySeconds","commandId","mode","sound","rollover"]);
+  return {turnLimit:integer(v.turnLimit,1),delaySeconds:integer(v.delaySeconds,3,300),commandId:commandId(v.commandId),mode:choice(v.mode,["manual","confirm","auto"]),sound:bool(v.sound),rollover:rolloverPolicy(v.rollover)};
 }
 export function preferences(v) {
   exact(v,["language","theme","fontScale","compact","visualNotifications","defaults"]);
@@ -50,9 +51,9 @@ function command(v,id) {
 function chat(v) { exact(v,["settings","favorite"]);return {settings:settings(v.settings),favorite:bool(v.favorite)}; }
 function checkpoint(v) {
   const extended=!!v&&Object.hasOwn(v,"session");
-  exact(v,extended?["chatKey","count","settings","session"]:["chatKey","count","settings"]);
+  exact(v,extended?["chatKey","count","settings","session","segment"]:["chatKey","count","settings"]);
   const cp={chatKey:chatKey(v.chatKey),count:integer(v.count,0),settings:settings(v.settings)};
-  if(extended)cp.session=sessionRecord(v.session,cp.count,cp.settings.turnLimit);
+  if(extended){cp.session=sessionRecord(v.session,cp.count,cp.settings.turnLimit);cp.segment=segmentRecord(v.segment,cp.count);}
   return cp;
 }
 export function defaultData() {
@@ -60,21 +61,36 @@ export function defaultData() {
 }
 export function validateData(v) {
   exact(v,["preferences","chats","commands","favoriteCommands","recentCommands","checkpoints"]);
-  return {preferences:preferences(v.preferences),chats:dictionary(v.chats,chatKey,chat,MAX_CHATS),commands:dictionary(v.commands,k=>{if(!CUSTOM.test(k))fail("INVALID_COMMAND");return k},command,MAX_COMMANDS),favoriteCommands:ids(v.favoriteCommands,110),recentCommands:ids(v.recentCommands,20),checkpoints:dictionary(v.checkpoints,chatKey,checkpoint,MAX_CHATS)};
+  const checkpoints=dictionary(v.checkpoints,chatKey,checkpoint,MAX_CHATS);
+  const masterIds=Object.values(checkpoints).filter(cp=>cp.session).map(cp=>cp.session.id);
+  if(new Set(masterIds).size!==masterIds.length)fail("SESSION_IDENTITY_CONFLICT");
+  return {preferences:preferences(v.preferences),chats:dictionary(v.chats,chatKey,chat,MAX_CHATS),commands:dictionary(v.commands,k=>{if(!CUSTOM.test(k))fail("INVALID_COMMAND");return k},command,MAX_COMMANDS),favoriteCommands:ids(v.favoriteCommands,110),recentCommands:ids(v.recentCommands,20),checkpoints};
 }
 export function envelope(v) {
   exact(v,["schemaVersion","revision","data"]);
   if(v.schemaVersion!==SCHEMA_VERSION)fail("UNSUPPORTED_SCHEMA");
   return {schemaVersion:SCHEMA_VERSION,revision:integer(v.revision,0),data:validateData(v.data)};
 }
+// v1/v2 values are validated against their original shape before adding defaults.
+export function upgradeLegacyData(data,version){
+ exact(data,["preferences","chats","commands","favoriteCommands","recentCommands","checkpoints"]);
+ const prefKeys=["language","theme","fontScale","visualNotifications","defaults",...(version===1?[]:["compact"])];
+ exact(data.preferences,prefKeys);
+ const oldSettings=v=>{exact(v,["turnLimit","delaySeconds","commandId","mode","sound"]);return settings({...v,rollover:defaultRollover()})};
+ const chats=dictionary(data.chats,chatKey,v=>{exact(v,["settings","favorite"]);return {settings:oldSettings(v.settings),favorite:bool(v.favorite)}},MAX_CHATS);
+ const checkpoints=dictionary(data.checkpoints,chatKey,v=>{
+  const extended=!!v&&Object.hasOwn(v,"session");
+  exact(v,extended?["chatKey","count","settings","session"]:["chatKey","count","settings"]);
+  return checkpoint({...v,settings:oldSettings(v.settings),...(extended?{segment:firstSegment()}:{})});
+ },MAX_CHATS);
+ return validateData({...data,preferences:{...data.preferences,compact:version===1?false:data.preferences.compact,defaults:oldSettings(data.preferences.defaults)},chats,checkpoints});
+}
 export function migrate(v) {
   if(!object(v))fail("INVALID_RECORD");
   if(v.schemaVersion===SCHEMA_VERSION)return envelope(v);
-  if(v.schemaVersion!==1)fail("UNSUPPORTED_SCHEMA");
+  if(v.schemaVersion!==1&&v.schemaVersion!==2)fail("UNSUPPORTED_SCHEMA");
   exact(v,["schemaVersion","revision","data"]);
-  exact(v.data,["preferences","chats","commands","favoriteCommands","recentCommands","checkpoints"]);
-  exact(v.data.preferences,["language","theme","fontScale","visualNotifications","defaults"]);
-  return envelope({schemaVersion:SCHEMA_VERSION,revision:v.revision,data:{...v.data,preferences:{...v.data.preferences,compact:false}}});
+  return envelope({schemaVersion:SCHEMA_VERSION,revision:v.revision,data:upgradeLegacyData(v.data,v.schemaVersion)});
 }
 export function recovery(data,identity) {
   const key=verifiedChat(identity), cp=data.checkpoints[key];

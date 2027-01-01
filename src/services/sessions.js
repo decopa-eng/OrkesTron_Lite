@@ -2,6 +2,7 @@ import {verifiedChat,settings} from "../core/settings-schema.js";
 import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecord} from "../core/session-record.js";
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
+import {firstSegment,evaluateRollover} from "../core/rollover-policy.js";
 import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
 import {RESPONSE_START_TIMEOUT_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
@@ -27,7 +28,7 @@ export function createSessions(store,{
  function replace(d,key,cp){return {...d,checkpoints:{...d.checkpoints,[key]:cp}}}
  function summary(cp){
   if(!cp.session)return {chatKey:cp.chatKey,count:cp.count,phase:"INTERVENTION_REQUIRED",reason:"LEGACY_CHECKPOINT",turnLimit:cp.settings.turnLimit};
-  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text};
+  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text};
  }
  async function init(){
   if(initialized)return;
@@ -68,9 +69,11 @@ export function createSessions(store,{
    assert(!previous||previous.session||previous.count===0,"SESSION_REVIEW_REQUIRED");
    const snapshot=settings(d.chats[key]?.settings??d.preferences.defaults);
    assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
+   // The production devir controller is not yet connected. Do not arm unsupported enabled settings.
+   assert(!snapshot.rollover.enabled||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
-   const cp={chatKey:key,count:0,settings:snapshot,session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
+   const cp={chatKey:key,count:0,settings:snapshot,segment:firstSegment(),session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
    return replace(d,key,cp);
   });
   // Explicit fresh start clears emergency latch only after successful durable commit.
@@ -89,6 +92,7 @@ export function createSessions(store,{
    }else if(action==="resume"){
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
     assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
+    assert(!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
     next=transition(cp,"READY");
    }else if(action==="dismiss"){
     assert(cp.session.phase==="INTERVENTION_REQUIRED","INVALID_TRANSITION");
@@ -130,6 +134,9 @@ export function createSessions(store,{
   const next=await update(d=>{
    const cp=checked(d,key,id);assert(cp.session.phase==="READY","INVALID_TRANSITION");
    assert(strict?cp.settings.mode!=="manual":cp.settings.mode==="manual","MODE_BLOCKED");
+   // Fixture turn-based devir is checked against the same durable total counter.
+   // No second counter, no automatic transfer or provider interaction.
+   if(cp.settings.rollover.enabled){const decision=evaluateRollover({policy:cp.settings.rollover,count:cp.count,goal:cp.settings.turnLimit,segment:cp.segment,phase:cp.session.phase,verified:true,connected:true,permitted:true,draft:"empty"});assert(decision.status==="NOT_DUE","ROLLOVER_REQUIRED");}
    return replace(d,key,transition(cp,"AWAITING_EVIDENCE","NONE",operation));
   });
   return {chatKey:key,sessionId:id,operationId:next.data.checkpoints[key].session.pending};

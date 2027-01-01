@@ -1,4 +1,5 @@
 import {previewCommand} from "../prompts/library.js";
+import {settings} from "../core/settings-schema.js";
 const fail=code=>{throw Error(code)};
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOWN_STATE"]);
@@ -65,7 +66,7 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
     if(epoch!==stopEpoch||canceled.has(chatKey))fail("SESSION_HALTED");
     if(config?.confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
     const p=await preview(tabId,chatKey,config.language,config.variant);
-    if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||Object.keys(p.settings).some(k=>p.settings[k]!==config.expectedSettings[k]))fail("PREVIEW_MISMATCH");
+    if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||JSON.stringify(settings(p.settings))!==JSON.stringify(settings(config.expectedSettings)))fail("PREVIEW_MISMATCH");
     if(epoch!==stopEpoch||canceled.has(chatKey))fail("SESSION_HALTED");
     return start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant});
     });out.push({chatKey,ok:true,data:result});

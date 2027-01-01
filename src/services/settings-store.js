@@ -2,6 +2,7 @@ import {SCHEMA_VERSION,MAX_BACKUP_BYTES,defaultData,envelope,migrate,validateDat
 import {encodeBackup,decodeBackup,describeBackup} from "./backup.js";
 export const SETTINGS_KEY="ol.settings";
 export const MIGRATION_KEY="ol.settings.migration-backup";
+export const MIGRATION_V2_KEY="ol.settings.migration-backup.v2";
 // Storage serializers need not preserve object property insertion order.
 function equal(a,b) {
   if(a===b)return true;
@@ -28,9 +29,10 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     if(size(next)>MAX_BACKUP_BYTES)fail("SETTINGS_TOO_LARGE");
     if(raw.schemaVersion===SCHEMA_VERSION)return next;
     // Verify backup before attempting any migration. Never overwrite an unsupported future schema.
-    const previous=await readKey(MIGRATION_KEY);
+    const backupKey=raw.schemaVersion===2?MIGRATION_V2_KEY:MIGRATION_KEY;
+    const previous=await readKey(backupKey);
     if(previous!==undefined&&!equal(previous,raw))fail("MIGRATION_BACKUP_CONFLICT");
-    if(previous===undefined)await writeChecked(MIGRATION_KEY,raw);
+    if(previous===undefined)await writeChecked(backupKey,raw);
     try {
       await writeChecked(SETTINGS_KEY,next);
       return next;
@@ -99,6 +101,7 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     // Trusted core only; never exposed as a provider or UI message. T06 owns actual evidence and count transitions.
     saveCheckpoint:(identity,count,snapshot)=>serial(()=>mutate(d=>{
       const k=verifiedChat(identity),s=settings(snapshot);
+      if(d.checkpoints[k]?.session)fail("SESSION_EXISTS");
       if(!Number.isSafeInteger(count)||count<0||count>s.turnLimit)fail("INVALID_CHECKPOINT");
       return {...d,checkpoints:{...d.checkpoints,[k]:{chatKey:k,count,settings:s}}};
     })),

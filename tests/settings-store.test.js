@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {defaultData,defaultSettings,migrate,verifiedChat} from "../src/core/settings-schema.js";
-import {createSettingsStore,SETTINGS_KEY,MIGRATION_KEY} from "../src/services/settings-store.js";
+import {createSettingsStore,SETTINGS_KEY,MIGRATION_KEY,MIGRATION_V2_KEY} from "../src/services/settings-store.js";
 import {createHandler} from "../src/services/messaging.js";
 const clone=x=>structuredClone(x);
 const A={provider:"chatgpt",conversationId:"00000000-0000-0000-0000-000000000001",verified:true};
@@ -13,6 +13,7 @@ function fixture(initial={}){
   let token=0;
   return {map,area,open:()=>createSettingsStore(area,{makeToken:()=>String(++token)}),failNext:k=>{failWrite=k}};
 }
+function legacyData(){const d=defaultData();delete d.preferences.defaults.rollover;return d}
 const withLimit=n=>({...defaultSettings(),turnLimit:n});
 test("T03-01 defaults and numeric boundaries without clipping",async()=>{
   const f=fixture(),s=f.open();assert.equal((await s.read()).data.preferences.defaults.turnLimit,20);
@@ -43,7 +44,7 @@ test("T03-03 restart recovers preferences, commands and safe checkpoint only",as
   assert.equal((await n.recover(A)).status,"INTERVENTION_REQUIRED");
 });
 test("T03-04 migration is repeatable, verified backup survives interruption, future rejects",async()=>{
-  const d=defaultData();delete d.preferences.compact;const old={schemaVersion:1,revision:2,data:d};
+  const d=legacyData();delete d.preferences.compact;const old={schemaVersion:1,revision:2,data:d};
   const f=fixture({[SETTINGS_KEY]:old});f.failNext(SETTINGS_KEY);
   await assert.rejects(f.open().read());assert.deepEqual(f.map[SETTINGS_KEY],old);assert.deepEqual(f.map[MIGRATION_KEY],old);
   const migrated=await f.open().read();assert.deepEqual(migrated,migrate(old));assert.deepEqual(await f.open().read(),migrated);
@@ -66,7 +67,7 @@ test("T03-06 backup roundtrip, explicit confirmation, collision summary, stale a
   await assert.rejects(s.applyImport(p.token,true),/IMPORT_CONFIRMATION_REQUIRED|IMPORT_STALE/);
   const p2=await s.prepareImport(exported);await s.applyImport(p2.token,true);assert.equal((await s.recover(A)).count,4);
   const before=await s.read();
-  for(const bad of ["{","x".repeat(524289),exported.replace('"version":1','"version":2'),exported.replace('"commands":{}','"commands":{"__proto__":{}}'),exported.replace('"commands":{}','"commands":{},"sendPermission":true')])await assert.rejects(s.prepareImport(bad));
+  for(const bad of ["{","x".repeat(524289),exported.replace('"version":2','"version":99'),exported.replace('"commands":{}','"commands":{"__proto__":{}}'),exported.replace('"commands":{}','"commands":{},"sendPermission":true')])await assert.rejects(s.prepareImport(bad));
   assert.deepEqual(await s.read(),before);
 });
 test("T03 integration: authorized popup storage messaging, no provider/checkpoint mutation",async()=>{
@@ -107,7 +108,7 @@ test("T03 storage: property order, ambiguous completion and damaged write recove
 });
 
 test("T03 migration does not overwrite a newer schema on ambiguous write",async()=>{
-  const data=defaultData();delete data.preferences.compact;
+  const data=legacyData();delete data.preferences.compact;
   const old={schemaVersion:1,revision:7,data},f=fixture({[SETTINGS_KEY]:old});
   const newer={schemaVersion:99,revision:8,data:{}};
   const area={get:k=>f.area.get(k),async set(values){
@@ -116,4 +117,28 @@ test("T03 migration does not overwrite a newer schema on ambiguous write",async(
   }};
   await assert.rejects(createSettingsStore(area).read(),/WRITE_CONFLICT/);
   assert.deepEqual(f.map[SETTINGS_KEY],newer);assert.deepEqual(f.map[MIGRATION_KEY],old);
+});
+
+test("R07 v2 migration preserves old v1 backup, exact snapshot, pending and legacy records",async()=>{
+ const d=legacyData(),oldSettings={...d.preferences.defaults,turnLimit:100};
+ d.chats[ak]={settings:oldSettings,favorite:true};
+ d.checkpoints[ak]={chatKey:ak,count:17,settings:oldSettings,session:{id:"master-a",text:"Original",phase:"AWAITING_EVIDENCE",reason:"NONE",pending:"op-a"}};
+ d.checkpoints[bk]={chatKey:bk,count:3,settings:oldSettings};
+ const old={schemaVersion:2,revision:9,data:d},prior={schemaVersion:1,revision:1,data:{}};
+ const f=fixture({[SETTINGS_KEY]:old,[MIGRATION_KEY]:prior});f.failNext(SETTINGS_KEY);
+ await assert.rejects(f.open().read());assert.deepEqual(f.map[SETTINGS_KEY],old);assert.deepEqual(f.map[MIGRATION_V2_KEY],old);assert.deepEqual(f.map[MIGRATION_KEY],prior);
+ const n=f.open(),m=await n.read(),a=m.data.checkpoints[ak];assert.equal(m.schemaVersion,3);assert.equal(m.revision,9);
+ assert.equal(a.count,17);assert.equal(a.session.id,"master-a");assert.equal(a.session.pending,"op-a");assert.equal(a.session.text,"Original");
+ assert.deepEqual(a.segment,{index:1,startCount:0,activeMs:0});assert.equal(a.settings.rollover.enabled,false);assert.equal(m.data.checkpoints[bk].count,3);assert.equal(m.data.checkpoints[bk].session,undefined);
+ assert.deepEqual(await n.read(),m);
+});
+test("R07 backups only copy policy, legacy v1 import defaults safely and current v2 is strict",async()=>{
+ const f=fixture(),s=f.open(),policy={...defaultSettings().rollover,enabled:true,turns:true,turnInterval:7};
+ await s.saveChat(A,{...defaultSettings(),rollover:policy},true);
+ await s.copySettings(A,[B]);assert.deepEqual((await s.read()).data.chats[bk].settings.rollover,policy);
+ await s.saveCheckpoint(A,3,withLimit(10));const text=await s.exportBackup(),b=JSON.parse(text);assert.equal(b.version,2);
+ assert.ok(!text.includes("checkpoints")&&!text.includes("segment"));
+ const old=legacyData();delete old.checkpoints;const p=await s.prepareImport(JSON.stringify({format:"orkestron-lite-settings",version:1,data:old}));
+ await s.applyImport(p.token,true);assert.equal((await s.read()).data.preferences.defaults.rollover.enabled,false);assert.equal((await s.recover(A)).count,3);
+ delete b.data.preferences.defaults.rollover;await assert.rejects(s.prepareImport(JSON.stringify(b)),/INVALID_RECORD/);
 });
