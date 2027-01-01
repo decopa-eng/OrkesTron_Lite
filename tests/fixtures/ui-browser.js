@@ -20,13 +20,13 @@ const identity={provider:"chatgpt",conversationId:A,verified:true};
 const tab=(id,uuid,title,active=false)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,title,active,autoDiscardable:true});
 const tabs=new Map([[1,tab(1,A,"Alpha",true)],[2,tab(2,B,"Beta")],[3,tab(3,A,"Alpha duplicate")],[4,{id:4,windowId:1,url:"https://chatgpt.com/",title:"Unknown"}]]);
 const db={},area={async get(k){return Object.hasOwn(db,k)?{[k]:structuredClone(db[k])}:{}},async set(v){Object.assign(db,structuredClone(v))}};
-const store=createSettingsStore(area),sessions=createSessions(store),library=createCommandLibrary(store);
+const store=createSettingsStore(area),sessions=createSessions(store,{manualRollover:true}),library=createCommandLibrary(store);
 let focused=null,copied=null,allowed=true;
 const adapter=createTabAdapter({tabs:{async query(){return [...tabs.values()]},async get(i){if(!tabs.has(i))throw Error("closed");return tabs.get(i)},async update(i){focused=i;tabs.get(i).active=true}},windows:{async update(){}},permissions:{async contains(){return allowed}}});
 const powerCalls=[];let powerGranted=false;
 const nativeTabs={async get(i){if(!tabs.has(i))throw Error("closed");return {...tabs.get(i)}},async update(i,v){Object.assign(tabs.get(i),v)}};
 const protectionSession={};const protection=createProtection({tabs:nativeTabs,permissions:{async contains(x){return x.origins?allowed:powerGranted}},getPower:()=>({requestKeepAwake:x=>powerCalls.push(x),releaseKeepAwake:()=>powerCalls.push("release")}),local:area,session:{async get(k){return {[k]:protectionSession[k]}},async set(v){Object.assign(protectionSession,v)}},sessions});
-const targets=createChatTargets({adapter,store,sessions,library,protection}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
+const targets=createChatTargets({adapter,store,sessions,library,protection,manualRollover:true}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
 const handler=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
 let panelWindow=null,standalone=null;
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
@@ -101,11 +101,23 @@ try{
  click("open-page");await until(()=>standalone==="chrome-extension://fixture/src/ui/popup.html","standalone API fixture");
  change("language","tr");await until(()=>document.documentElement.lang==="tr"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"Turkish restored");
  check($("emergency").textContent==="Tümünü durdur","Turkish static restored");
- const oldPolicy=(await store.read()).data.chats[key].settings;await store.saveChat(identity,{...oldPolicy,rollover:{...oldPolicy.rollover,enabled:true}},false);
- // The fixture storage area does not emit native storage.onChanged. Explicit refresh mirrors a supported user action.
- click("refresh");
- await until(()=>$("start").disabled&&!$("rollover-unavailable").hidden&&!$("rollover-disable").disabled,"R07 unavailable imported policy shown");
- click("rollover-disable");await until(()=>$("rollover-unavailable").hidden&&!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled===false,"R07 explicit disable restores manual start");
+ // Manual rollover via real extension UI and handler; native tabs and user actions simulated.
+ $("advanced-chat").open=true;$("rollover-enabled").checked=true;$("rollover-enabled").dispatchEvent(new Event("change"));
+ await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled,"R07 enable");
+ click("start");await until(()=>!$("copy").disabled,"R07 ready");
+ $("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");
+ await until(()=>!$("handoff-panel").hidden&&$("resume").disabled&&!$("handoff-cancel").disabled,"R07 reserved");
+ const C="00000000-0000-0000-0000-000000000003",ck="chatgpt:"+C;
+ tabs.set(6,tab(6,C,"New chat"));tabs.delete(1);tabs.delete(3);click("refresh");
+ await until(()=>$("handoff-candidate").options.length===2&&!$("handoff-candidate").disabled,"R07 closed source candidate");
+ change("handoff-candidate","6");check($("handoff-commit").disabled,"R07 requires attestations");
+ for(const id of ["handoff-new","handoff-context","handoff-safe"]){$(id).checked=true;$(id).dispatchEvent(new Event("change"))}
+ check(!$("handoff-commit").disabled,"R07 explicit approval");click("handoff-commit");
+ await until(()=>$("handoff-panel").hidden&&!$("resume").disabled&&$("target-heading").textContent==="New chat","R07 transfer paused");
+ check(!db["ol.settings"].data.checkpoints[key]&&db["ol.settings"].data.checkpoints[ck].count===0,"R07 single checkpoint no count");
+ click("resume");await until(()=>!$("copy").disabled,"R07 explicit resume");click("stop");await until(()=>!$("start").disabled,"R07 stop");
+ tabs.delete(6);tabs.set(1,tab(1,A,"Alpha",true));tabs.set(3,tab(3,A,"Alpha duplicate"));click("refresh");
+ await until(()=>!$("start").disabled&&$("target-heading").textContent==="Alpha","R07 restore original fixture view");
  const saved=(await store.read()).data.preferences;check(saved.fontScale===1.5&&saved.theme==="dark"&&saved.compact===true,"durable appearance");
  // Isolated CSS viewport, no duplicate application execution.
  const iframe=document.createElement("iframe");iframe.style.cssText="width:320px;height:900px;border:0;position:absolute;left:-10000px";document.body.append(iframe);

@@ -13,10 +13,10 @@ import {createDiagnostics} from "./services/diagnostics.js";
 
 const settingsStore=createSettingsStore(chrome.storage.local);
 const commandLibrary=createCommandLibrary(settingsStore);
-const sessions=createSessions(settingsStore);
+const sessions=createSessions(settingsStore,{manualRollover:true});
 const adapter=createTabAdapter({tabs:chrome.tabs,windows:chrome.windows,permissions:chrome.permissions});
 const protection=createProtection({tabs:chrome.tabs,permissions:chrome.permissions,getPower:()=>chrome.power,local:chrome.storage.local,session:chrome.storage.session,sessions});
-const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary,protection});
+const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary,protection,manualRollover:true});
 const browserStatus=createBrowserStatus({action:chrome.action,notifications:chrome.notifications,area:chrome.storage.local,store:settingsStore,sessions,iconUrl:chrome.runtime.getURL("src/ui/icon48.png")});
 const diagnostics=createDiagnostics({area:chrome.storage.local,version:chrome.runtime.getManifest().version});
 const scheduler=createLocalScheduler({sessions,alarms:chrome.alarms,report:code=>diagnostics.record(code)});

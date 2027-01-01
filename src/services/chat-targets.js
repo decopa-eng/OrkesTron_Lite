@@ -8,7 +8,7 @@ function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
-export function createChatTargets({adapter,store,sessions,library,protection}){
+export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false}){
  let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set(),handoffs=new Set();
  const cancelHandoffs=keys=>{for(const h of handoffs)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
  const queueHandoff=(source,dest,fn)=>{const h={source,dest,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
@@ -48,7 +48,8 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
  }
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
-  return {revision:r.revision,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
+  const handoffs=manualRollover?Object.values(r.data.checkpoints).filter(cp=>cp.transfer?.pending).map(cp=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
+  return {revision:r.revision,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
   const row=await target(tabId,key),r=await store.read();

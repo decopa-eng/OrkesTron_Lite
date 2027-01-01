@@ -20,3 +20,5 @@ test("R07 incomplete imported rollover cannot look ready to start",()=>{
  assert.equal(canStart(r),false);
  assert.equal(canStart({...r,settings:{...r.settings,rollover:{enabled:false}}}),true);
 });
+
+test("R07 manual rollover capability is explicit, auto method stays blocked",()=>{const r=row(1,"a","Alpha",{settings:{mode:"manual",rollover:{enabled:true,method:"confirm"}}});assert.equal(canStart(r),false);assert.equal(canStart(r,true),true);assert.equal(canStart({...r,settings:{...r.settings,rollover:{enabled:true,method:"auto"}}},true),false)});
