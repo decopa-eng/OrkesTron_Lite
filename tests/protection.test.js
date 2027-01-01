@@ -12,7 +12,7 @@ function fixture(){
  const local=makeArea(),session=makeArea(),writes=[],powerCalls=[];
  const args={local,session,sessions:{async list(){return state}},tabs:{async get(id){if(!rows.has(id))throw Error("gone");return {...rows.get(id)}},async update(id,v){writes.push([id,v.autoDiscardable]);Object.assign(rows.get(id),v)}},permissions:{async contains(x){return x.origins?host:permit}},power:{requestKeepAwake(x){powerCalls.push(x)},releaseKeepAwake(){powerCalls.push("release")}},makeId:()=>String(++seq)};
  const open=()=>createProtection(args),p=open(),bind=(i)=>p.bind(tabMetadata(rows.get(i)),state[i-1]);
- return {p,open,bind,state,rows,local,session,writes,powerCalls,denyHost:()=>host=false,grantHost:()=>host=true,denyPower:()=>permit=false};
+ return {p,open,bind,state,rows,local,session,writes,powerCalls,args,denyHost:()=>host=false,grantHost:()=>host=true,denyPower:()=>permit=false};
 }
 test("T07-06 selected ownership, independent release, preexisting false and external override",async()=>{
  const f=fixture();f.rows.get(2).autoDiscardable=false;
@@ -63,4 +63,25 @@ test("T07 protection ignores unrelated tab events and resolves optional power AP
  api={requestKeepAwake(x){calls.push(x)},releaseKeepAwake(){calls.push("release")}};
  await p.bind(tabMetadata(tab(1,A)),f.state[0]);await p.setEnabled(true);
  assert.equal(calls.at(-1),"system");api=undefined;await p.sync();assert.equal((await p.status()).powerStatus,"RELEASE_UNVERIFIED");
+});
+
+test("T10 protection lost storage acknowledgement is read back before native change",async()=>{
+ const f=fixture();await f.p.sync();const original=f.local.set;let lose=true;
+ f.local.set=async v=>{await original(v);if(lose){lose=false;throw Error("ack lost")}};
+ await f.bind(1);assert.deepEqual(f.writes,[[1,false]]);
+ f.state[0].phase="STOPPED";await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
+ assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});
+});
+test("T10 ambiguous system request retains release obligation until successful acknowledgement",async()=>{
+ const f=fixture();let releaseFails=false;const calls=[];
+ f.args.power={requestKeepAwake(){calls.push("request");releaseFails=true;throw Error("ack lost")},releaseKeepAwake(){calls.push("release");if(releaseFails)throw Error("release failed")}};
+ const p=f.open();await p.bind(tabMetadata(f.rows.get(1)),f.state[0]);
+ const result=await p.setEnabled(true);assert.equal(result.powerStatus,"RELEASE_UNVERIFIED");
+ f.state[0].phase="PAUSED";releaseFails=false;await p.sync();
+ assert.equal((await p.status()).powerStatus,"OFF");assert.equal(calls.filter(x=>x==="request").length,1);assert.equal(calls.at(-1),"release");
+});
+test("T10 changed project scope drops protection even before session reconcile",async()=>{
+ const f=fixture();f.state[0].rolloverScope="normal";await f.bind(1);await f.p.setEnabled(true);
+ f.rows.get(1).url="https://chatgpt.com/g/g-p-other/c/"+A;
+ await f.p.sync();assert.equal((await f.p.status()).protectedTabs,0);assert.equal(f.powerCalls.at(-1),"release");
 });

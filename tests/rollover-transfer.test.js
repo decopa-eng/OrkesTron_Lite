@@ -163,3 +163,24 @@ test("R07 failed exact cancellation latches shared storage safety; retry cannot 
  await f.s.emergencyStop();
  const fresh=await f.start(2);assert.equal(fresh.phase,"READY");
 });
+
+test("T10 pending handoff loses previous approval on offline; reconnect requires fresh revision and does not resume",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a);f.rows.set(2,f.tab(2));
+ const cfg={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ await f.targets.onConnectionLost();
+ assert.equal((await f.s.status(identity(1),a.id)).reason,"ROLLOVER_UNCERTAIN");
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),cfg),/CONNECTION_LOST/);
+ f.targets.onConnectionRestored();
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),cfg),/COMMAND_STALE/);
+ const moved=await f.targets.transferRollover(key(1),a.id,2,key(2),{...cfg,revision:await f.revision()});
+ assert.equal(moved.phase,"PAUSED");assert.equal(moved.count,0);
+});
+test("T10 optional power permission loss does not invalidate handoff; host loss revokes old review",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a);
+ const rev=await f.revision();await f.targets.onPermissionRemoved({permissions:["power"]});assert.equal(await f.revision(),rev);
+ await f.targets.onPermissionRemoved({origins:["https://chatgpt.com/*"]});
+ assert.equal((await f.s.status(identity(1),a.id)).reason,"ROLLOVER_UNCERTAIN");
+ assert.ok(await f.revision()>rev);f.rows.set(2,f.tab(2));
+ const cfg={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:rev};
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),cfg),/COMMAND_STALE/);
+});

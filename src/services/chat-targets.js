@@ -9,7 +9,8 @@ function identityForKey(key){
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
 export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false}){
- let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set(),handoffs=new Set();
+ let known=new Map(),tail=Promise.resolve(),stopEpoch=0,offline=globalThis.navigator?.onLine===false;
+ const requireConnected=()=>{if(offline)fail("CONNECTION_LOST")};const batches=new Set(),handoffs=new Set();
  const cancelHandoffs=keys=>{for(const h of handoffs)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
  const queueHandoff=(source,dest,fn,ids={})=>{const h={source,dest,...ids,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
  const canceled=h=>h.canceled||h.epoch!==stopEpoch;
@@ -33,6 +34,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  async function scan(){
   let rows;try{rows=await adapter.discover()}catch(e){
+   await sessions.invalidateHandoffs();
    await reconcile([],e?.message==="PERMISSION_DENIED"?"CONNECTION_LOST":DISRUPT.has(e?.message)?e.message:"UNKNOWN_STATE");throw e;
   }
   await reconcile(rows);
@@ -48,7 +50,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
-  const handoffs=manualRollover?Object.values(r.data.checkpoints).filter(cp=>cp.transfer?.pending).map(cp=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
+  const handoffs=manualRollover?Object.values(r.data.checkpoints).filter(cp=>cp.transfer?.pending).map(cp=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>!offline&&row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
   return {revision:r.revision,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
@@ -57,7 +59,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   return {...previewCommand(r.data,selected.commandId,language,variant),revision:r.revision,chatKey:row.chatKey,tabId:row.tabId,settings:selected};
  }
  async function start(tabId,key,config){
-  const row=await target(tabId,key);
+  requireConnected();const row=await target(tabId,key);requireConnected();
   const result=await sessions.start(row.identity,config,row.scope);
   // Navigation/closure during the durable write must not leave a falsely ready target.
   const fresh=await target(tabId,key);
@@ -84,7 +86,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   return out;}finally{batches.delete(canceled)}
  }
  async function prepare(tabId,key,id,confirmed){
-  const row=await target(tabId,key);
+  requireConnected();const row=await target(tabId,key);requireConnected();
   const prepared=await sessions.prepare(row.identity,id,confirmed,row.scope);
   const fresh=await target(tabId,key);
   if(prepared.rolloverScope&&fresh.scope!==prepared.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
@@ -97,7 +99,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
    try{if(action==="stop")return await sessions.stop(identity,id);if(action==="pause")return await sessions.pause(identity,id);return await sessions.dismissIntervention(identity,id,confirmed)}finally{if(protection)await protection.sync()}
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
-  const row=await target(tabId,key),result=await sessions.resume(row.identity,id,confirmed,row.scope);
+  requireConnected();const row=await target(tabId,key);requireConnected();const result=await sessions.resume(row.identity,id,confirmed,row.scope);
   const fresh=await target(tabId,key);
   if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
@@ -105,7 +107,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  // User-controlled local handoff; never creates, navigates, reads, or sends a chat.
  async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},h){
-  const rows=await scan(),row=await target(tabId,key);
+  requireConnected();const rows=await scan(),row=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
   const excluded=[...new Set([key,...rows.map(r=>r.chatKey??r.hintKey).filter(Boolean)])];
   const result=await sessions.reserveRollover(row.identity,id,{scope:row.scope,excluded,confirmed,safeState,revision,limitKind});
@@ -115,7 +117,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   return result;
  }
  async function transferRollover(sourceKey,id,tabId,key,config,h){
-  const row=await target(tabId,key);
+  requireConnected();const row=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
   const result=await sessions.transferRollover(identityForKey(sourceKey),id,row.identity,{...config,scope:row.scope});
   if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
@@ -148,7 +150,8 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelHandoffs(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
-  onConnectionLost:()=>{stopEpoch++;return serial(async()=>{await reconcile([],"CONNECTION_LOST");if(protection)await protection.sync()})},
-  onPermissionRemoved:()=>{stopEpoch++;return serial(scan)}
+  onConnectionLost:()=>{offline=true;stopEpoch++;return serial(async()=>{try{await sessions.invalidateHandoffs(true);await reconcile([],"CONNECTION_LOST")}finally{if(protection)await protection.failSafe()}})},
+  onConnectionRestored:()=>{offline=false}, // A connectivity hint never resumes a session.
+  onPermissionRemoved:removed=>{if(removed&&!(removed.origins?.length))return Promise.resolve();stopEpoch++;return serial(async()=>{await sessions.invalidateHandoffs(true);return scan()})}
  };
 }

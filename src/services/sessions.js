@@ -289,6 +289,13 @@ export function createSessions(store,{
   clearLocal(key);clearLocal(dest);return summary(next.data.checkpoints[dest]);
  }
  // Cancel is a reduction of authority, independent of host permission or target availability.
+ async function invalidateHandoffs(force=false){
+  const current=await store.read();
+  if(!Object.values(current.data.checkpoints).some(cp=>cp.transfer?.pending&&(force||cp.session.reason!=="ROLLOVER_UNCERTAIN")))return;
+  // Explicit interruption invalidates any prior UI revision, even on a previously uncertain handoff.
+  // Never abandon the reserved master or authorize a new target during interruption.
+  await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([key,cp])=>[key,cp.transfer?.pending?transition(cp,"INTERVENTION_REQUIRED","ROLLOVER_UNCERTAIN"):cp]))}));
+ }
  async function cancelRollover(identity,id,operationId){
   const key=verifiedChat(identity);
   let next;
@@ -356,6 +363,7 @@ export function createSessions(store,{
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const {current,remaining}=await refreshWaits(await store.read());const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){out.push({...summary(cp),remainingMs:remaining.get(key)??0,halted})}else out.push(summary(cp))}return out})),
+  invalidateHandoffs:force=>serial(()=>command(()=>invalidateHandoffs(force))),
   cancelRollover:(identity,id,operationId)=>serial(()=>command(()=>cancelRollover(identity,id,operationId))),
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
   transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),

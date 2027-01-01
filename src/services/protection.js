@@ -7,6 +7,8 @@ const CHAT=/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const isActive=s=>s&&ACTIVE.has(s.phase)&&!s.halted;
 const validId=x=>typeof x==="string"&&ID.test(x);
 const safeLease=v=>v&&Number.isSafeInteger(v.tabId)&&v.tabId>=0&&typeof v.chatKey==="string"&&CHAT.test(v.chatKey)&&validId(v.sessionId);
+// Native storage may acknowledge a write late or return properties in a different order.
+const equal=(a,b)=>a===b||!!a&&!!b&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
 const read=(area,key)=>area.get(key).then(x=>x[key]);
 export function createProtection({tabs,permissions,power,getPower=()=>power,local,session,sessions,makeId=()=>crypto.randomUUID()}){
  let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null,verifiedCount=0;
@@ -14,9 +16,9 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next};
  const snapshot=()=>({enabled:ledger?.enabled===true,protectedTabs:verifiedCount,powerStatus,fault});
  async function persist(next){
-  await local.set({[PROTECTION_KEY]:next});
+  let error;try{await local.set({[PROTECTION_KEY]:next})}catch(e){error=e}
   const observed=await read(local,PROTECTION_KEY);
-  if(JSON.stringify(observed)!==JSON.stringify(next))throw Error("PROTECTION_STORAGE_ERROR");
+  if(!equal(observed,next))throw error??Error("PROTECTION_STORAGE_ERROR");
   ledger=next;
  }
  async function writeLease(lease,remove=false){
@@ -95,12 +97,13 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   }catch{await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
  }
  async function reconcile(){
-  const state=await sessions.list(),active=new Map(state.filter(isActive).map(s=>[s.chatKey,s.id]));
+  const state=await sessions.list(),active=new Map(state.filter(isActive).map(s=>[s.chatKey,s]));
   const host=await hasHost();
   let valid=0;verifiedCount=0;
   for(const [key,b] of bindings){
    const r=host?tabMetadata(await getTab(b.tabId)):null;
-   if(active.get(key)!==b.sessionId||!r?.identity||r.chatKey!==key){bindings.delete(key);continue}
+   const owner=active.get(key);
+   if(owner?.id!==b.sessionId||!r?.identity||r.chatKey!==key||owner.rolloverScope&&r.scope!==owner.rolloverScope){bindings.delete(key);continue}
    valid++;
   }
   for(const lease of Object.values(ledger.leases)){
@@ -116,7 +119,10 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
    await releasePower();
    if(!held&&powerStatus!=="RELEASE_UNVERIFIED")powerStatus=ledger.enabled&&!permitted?"UNAVAILABLE":"OFF";
   }else if(!held){
-   try{await getPower().requestKeepAwake("system");held=true;powerStatus="REQUESTED"}catch{await releasePower(true);powerStatus="UNAVAILABLE"}
+   // A native request may take effect before an error reaches JS. Treat it as held
+   // until release is acknowledged; otherwise a failed release can be forgotten.
+   held=true;
+   try{await getPower().requestKeepAwake("system");powerStatus="REQUESTED"}catch{await releasePower(true);if(!held)powerStatus="UNAVAILABLE"}
   }
   return snapshot();
  }
@@ -127,7 +133,7 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
  return {
   sync:()=>serial(()=>guarded(reconcile)),
   bind:(row,state)=>serial(()=>guarded(async()=>{
-   if(!row?.identity||!isActive(state)||row.chatKey!==state.chatKey)return snapshot();
+   if(!row?.identity||!isActive(state)||row.chatKey!==state.chatKey||state.rolloverScope&&row.scope!==state.rolloverScope)return snapshot();
    const b={tabId:row.tabId,chatKey:row.chatKey,sessionId:state.id};if(!safeLease(b))return snapshot();
    const existing=bindings.get(b.chatKey);
    if(existing&&existing.sessionId===b.sessionId&&existing.tabId===b.tabId)return reconcile();
