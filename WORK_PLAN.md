@@ -120,7 +120,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | PASS | 6/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | PASS | 4/4 |
 | T05 | Dinamik oluşturucu | T04 | 3 | PASS | 3/3 |
-| T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
+| T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | IN_PROGRESS | 0/5 |
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 0/5 |
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | OPEN | 0/6 |
 | T09 | Yan panel, rozet, bildirim | T08 | 5 | OPEN | 0/5 |
@@ -188,11 +188,11 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T06-01 | Durum makinesi ve kullanıcı kontrolü | AC-T06-01 | Hazır/bekleme/duraklatılmış/durdurulmuş/tamamlanmış/müdahale durumları tanımlı; geçersiz geçiş reddedilir; durdurma ve acil durdurma kullanıcı kontrolünde; sahte başarı yok; aktif oturum komut/ayar görüntüsü sabit; düzenleme sonraki açık başlangıca uygulanır | U | OPEN |
-| T06-02 | Sayaç ve zamanlayıcı | AC-T06-02 | Yalnız doğrulanmış işlem sayılır; aynı kanıt tekrar sayılmaz; 49/50/51/1000 ve güvenli tamsayı sınırında taşma yok; durma hedefi, bekleme ve iptal sentetik saatle doğru; sistem saati değişimi, geç/tekrar olay ve askıdan dönüşte sahte artış veya otomatik yeniden işlem yok | U | OPEN |
-| T06-03 | Çift işlem ve çoklu sekme izolasyonu | AC-T06-03 | Aynı sohbetin iki görünümü, çift tıklama, iki UI, eşzamanlı olay tek işlem yetkisi; farklı sohbet bağımsız; belirsiz sonuç yeniden gönderime dönüşmez; farklı UI veya sekmeden aynı hedefe eşzamanlı başlatma ikinci etkin oturum yaratmaz | U,I | OPEN |
-| T06-04 | Oturum kurtarma ve kopma | AC-T06-04 | Kayıtlı komut/sayaç güvenli geri okunur; kimlik değişimi, sekme kapanması, bağlantı veya platform sınırı belirsizliğinde durur; yeniden açılışta açık kullanıcı işlemi gerekir | U,I | OPEN |
-| T06-05 | Toplu durdurma ve yaşam döngüsü | AC-T06-05 | Seçili/toplu durdurma ve global acil durdurma sonrasında bekleyen yeni işlem yok; eski/gecikmiş olaylar yeni oturumu değiştirmez; işlem sonrası kanıt kaydı tutarlı; durdurma daha önce tamamlanmış işlemi geri almış gibi gösterilmez; devam eden belirsiz işlem ayrı durum | U,I | OPEN |
+| T06-01 | Durum makinesi ve kullanıcı kontrolü | AC-T06-01 | Hazır/bekleme/duraklatılmış/durdurulmuş/tamamlanmış/müdahale durumları tanımlı; geçersiz geçiş reddedilir; durdurma ve acil durdurma kullanıcı kontrolünde; sahte başarı yok; aktif oturum komut/ayar görüntüsü sabit; düzenleme sonraki açık başlangıca uygulanır | U | IN_PROGRESS |
+| T06-02 | Sayaç ve zamanlayıcı | AC-T06-02 | Yalnız doğrulanmış işlem sayılır; aynı kanıt tekrar sayılmaz; 49/50/51/1000 ve güvenli tamsayı sınırında taşma yok; durma hedefi, bekleme ve iptal sentetik saatle doğru; sistem saati değişimi, geç/tekrar olay ve askıdan dönüşte sahte artış veya otomatik yeniden işlem yok | U | IN_PROGRESS |
+| T06-03 | Çift işlem ve çoklu sekme izolasyonu | AC-T06-03 | Aynı sohbetin iki görünümü, çift tıklama, iki UI, eşzamanlı olay tek işlem yetkisi; farklı sohbet bağımsız; belirsiz sonuç yeniden gönderime dönüşmez; farklı UI veya sekmeden aynı hedefe eşzamanlı başlatma ikinci etkin oturum yaratmaz | U,I | IN_PROGRESS |
+| T06-04 | Oturum kurtarma ve kopma | AC-T06-04 | Kayıtlı komut/sayaç güvenli geri okunur; kimlik değişimi, sekme kapanması, bağlantı veya platform sınırı belirsizliğinde durur; yeniden açılışta açık kullanıcı işlemi gerekir | U,I | IN_PROGRESS |
+| T06-05 | Toplu durdurma ve yaşam döngüsü | AC-T06-05 | Seçili/toplu durdurma ve global acil durdurma sonrasında bekleyen yeni işlem yok; eski/gecikmiş olaylar yeni oturumu değiştirmez; işlem sonrası kanıt kaydı tutarlı; durdurma daha önce tamamlanmış işlemi geri almış gibi gösterilmez; devam eden belirsiz işlem ayrı durum | U,I | IN_PROGRESS |
 
 ### T07 — ChatGPT adaptörü
 
@@ -298,7 +298,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T04 kabulü: kaynak 5878a4852f960c244b4b1eb54d353130584c30b0, Foundation CI #5 (run 53180065399, job 164681524176), 16/16 Node test PASS, fail 0, skip 0; T04 beş test grubu. 10 çift dilli şablon, kişisel CRUD, favori/recent/varsayılan, açık kapanış seçimi, revizyonlu önizleme ve hazırlama. Yerel hizmet/mesaj kabulü, gerçek UI T08, aktif oturum metin görüntüsü T06. T04 4/4 PASS; 19/55 AC, 4/12 paket PASS. T07-03/04 blokajı değişmedi. RELEASE_READY=false.
 - T05: deterministik oluşturucu, salt okunur ilke filtreleme, açık önizleme/hazırlama/kayıt sözleşmesi ve testler eklendi. CI kabulü bekliyor. RELEASE_READY=false.
 - T05 kabulü: kaynak 8c4f92ac6f9fe94124e71bbac63917afeb49f0ff, Foundation CI #6 (run 53180715034, job 164683594022), 20/20 Node test PASS, fail 0, skip 0; 4 yeni test grubu, 126 görev/derinlik/rapor/dil kombinasyonu. Deterministik oluşturucu, salt okunur ilke filtreleme, tam önizleme ve açık onayla yerel hazırlama/kayıt. T05 3/3 PASS; 22/55 AC, 5/12 paket PASS. Gerçek oluşturucu arayüzü T08, aktif oturum T06, saha T12; T07-03/04 blokajı değişmedi. RELEASE_READY=false.
-- Sonraki: T06-01 — oturum durum makinesi, kullanıcı kontrolü ve güvenlik.
+- T06: yerel oturum çekirdeği, sentetik zaman/kanıt, değişmez komut görüntüsü, güvenli durdurma/kurtarma ve testler eklendi. CI kabulü bekliyor. RELEASE_READY=false.
+- Sonraki: T06 CI kabulü ve gerekli düzeltmeler.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

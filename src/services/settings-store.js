@@ -99,6 +99,7 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     saveCommandData:({commands,favoriteCommands,recentCommands})=>serial(()=>mutate(d=>({...d,commands,favoriteCommands,recentCommands}))),
     // Trusted internal transaction; UI never supplies a callback. Same single-writer queue.
     updateCommandState:change=>serial(()=>mutate(change)),
+    updateSessionState:change=>serial(()=>mutate(change)),
     exportBackup:()=>serial(async()=>encodeBackup((await read()).data)),
     prepareImport:text=>serial(async()=>{
       pending=null;

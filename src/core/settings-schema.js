@@ -1,3 +1,4 @@
+import {sessionRecord} from "./session-record.js";
 import {MAX_PROMPT_LENGTH} from "../prompts/validation.js";
 export const SCHEMA_VERSION = 2;
 export const MAX_BACKUP_BYTES = 512 * 1024;
@@ -48,8 +49,11 @@ function command(v,id) {
 }
 function chat(v) { exact(v,["settings","favorite"]);return {settings:settings(v.settings),favorite:bool(v.favorite)}; }
 function checkpoint(v) {
-  exact(v,["chatKey","count","settings"]);
-  return {chatKey:chatKey(v.chatKey),count:integer(v.count,0),settings:settings(v.settings)};
+  const extended=!!v&&Object.hasOwn(v,"session");
+  exact(v,extended?["chatKey","count","settings","session"]:["chatKey","count","settings"]);
+  const cp={chatKey:chatKey(v.chatKey),count:integer(v.count,0),settings:settings(v.settings)};
+  if(extended)cp.session=sessionRecord(v.session,cp.count,cp.settings.turnLimit);
+  return cp;
 }
 export function defaultData() {
   return {preferences:{language:"tr",theme:"system",fontScale:1,compact:false,visualNotifications:true,defaults:defaultSettings()},chats:{},commands:{},favoriteCommands:[],recentCommands:[],checkpoints:{}};
@@ -76,5 +80,7 @@ export function recovery(data,identity) {
   const key=verifiedChat(identity), cp=data.checkpoints[key];
   if(!cp)return {status:"NONE"};
   if(cp.chatKey!==key||cp.count>cp.settings.turnLimit)return {status:"INTERVENTION_REQUIRED"};
+  if(cp.session?.phase==="INTERVENTION_REQUIRED"||cp.session?.phase==="AWAITING_EVIDENCE")return {status:"INTERVENTION_REQUIRED"};
+  if(cp.session?.phase==="STOPPED")return {status:"STOPPED",count:cp.count,settings:settings(cp.settings)};
   return {status:cp.count===cp.settings.turnLimit?"COMPLETE":"USER_RESUME_REQUIRED",count:cp.count,settings:settings(cp.settings)};
 }
