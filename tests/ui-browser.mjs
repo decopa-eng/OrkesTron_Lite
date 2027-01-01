@@ -27,5 +27,5 @@ try{
  const code=await new Promise((r,j)=>{child.on("error",j);child.on("close",r)});clearTimeout(timer);
  assert.equal(code,0,err.slice(-1800));
  const outcome=html.match(/<pre id="fixture-result"[^>]*>([\s\S]*?)<\/pre>/)?.[1];
- assert.equal(outcome,"PASS",outcome??html.slice(-2000));console.log("T08 browser DOM integration: PASS");
+ assert.equal(outcome,"PASS",outcome??html.slice(-2000));console.log("T08/T09 browser DOM integration: PASS");
 }finally{server.close();await rm(profile,{recursive:true,force:true})}

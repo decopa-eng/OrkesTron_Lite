@@ -4,6 +4,7 @@ import {badgeState,terminalEvent,createBrowserStatus} from "../src/services/brow
 import {openNativePanel,openStandalone} from "../src/ui/presentation.js";
 import {defaultData} from "../src/core/settings-schema.js";
 import {createSettingsStore} from "../src/services/settings-store.js";
+import {parseRequest} from "../src/services/messaging.js";
 test("T09 badge priority, active and paused counts, localized title",()=>{
  const rows=[{phase:"READY"},{phase:"WAITING"},{phase:"PAUSED"}];
  assert.equal(badgeState(rows).text,"2");assert.equal(badgeState(rows.slice(2),"en").text,"1");
@@ -24,6 +25,7 @@ test("T09 notification dedup persists across worker recreation; sound/visual and
  permission="denied";rows[0].id="3";await s.sync();assert.equal(shown.length,1);
  permission="granted";rows[0].id="4";rows[0].settings.sound=true;await s.sync();assert.equal(shown.length,2);assert.equal(shown[1].silent,false);
  await s.report("SETTINGS_UNAVAILABLE");await s.report("SETTINGS_UNAVAILABLE");assert.equal(shown.length,3);
+ s=createBrowserStatus(args);await s.sync();await s.report("SETTINGS_UNAVAILABLE");assert.equal(shown.length,3);
  await s.clearFault();assert.equal(terminalEvent({id:"x",phase:"WAITING"}),null);
 });
 test("T09 native panel and standalone open only through direct call; appearance merges defaults",async()=>{
@@ -36,4 +38,16 @@ test("T09 native panel and standalone open only through direct call; appearance 
  const result=await store.saveAppearance({language:"en",theme:"dark",fontScale:1.5,compact:true,visualNotifications:false});
  assert.equal(result.data.preferences.defaults.turnLimit,999);assert.equal(result.data.preferences.language,"en");
  assert.equal((await createSettingsStore(area).read()).data.preferences.fontScale,1.5);
+});
+
+test("T09 separate extension page authorization and appearance partial updates",async()=>{
+ const url="chrome-extension://test/src/ui/popup.html",message={version:1,type:"ui.settings.read"},sender={id:"test",url,tab:{id:1,url}};
+ assert.equal(parseRequest(message,sender,"test",[url]).ok,true);
+ assert.equal(parseRequest(message,{...sender,url:"https://chatgpt.com/"},"test",[url]).ok,false);
+ assert.equal(parseRequest(message,{...sender,tab:{id:1,url:"https://chatgpt.com/"}},"test",[url]).ok,false);
+ const db={},area={async get(k){return Object.hasOwn(db,k)?{[k]:structuredClone(db[k])}:{}},async set(v){Object.assign(db,structuredClone(v))}};
+ const store=createSettingsStore(area);
+ await Promise.all([store.saveAppearance({theme:"dark"}),store.saveAppearance({language:"en"})]);
+ const prefs=(await store.read()).data.preferences;assert.equal(prefs.theme,"dark");assert.equal(prefs.language,"en");
+ await assert.rejects(store.saveAppearance({defaults:{}}),/INVALID_RECORD/);
 });

@@ -18,7 +18,7 @@ export function terminalEvent(s){
 }
 const allowedFaults=new Set(["STATE_UNAVAILABLE","SETTINGS_UNAVAILABLE","WRITE_UNVERIFIED","WRITE_CONFLICT","MIGRATION_BACKUP_CONFLICT","STORAGE_UNAVAILABLE"]);
 export function createBrowserStatus({action,notifications,area,store,sessions,iconUrl="src/ui/icon48.png"}){
- let tail=Promise.resolve(),lastBadge="",fault=null;
+ let tail=Promise.resolve(),lastBadge="",fault=null,loaded=false;
  const serial=fn=>{const r=tail.then(fn);tail=r.catch(()=>{});return r};
  async function badge(rows,lang){
   const s=badgeState(rows,lang,!!fault),fingerprint=JSON.stringify(s);
@@ -35,8 +35,9 @@ export function createBrowserStatus({action,notifications,area,store,sessions,ic
   const message=kind==="COMPLETE"?tr(lang,"Yerel oturumun doğrulanmış hedefi tamamlandı.","The verified local session target is complete."):kind==="USAGE_LIMIT"?tr(lang,"Doğrulanmış kullanım sınırı. Oturum durdu.","Verified usage limit. Session stopped."):kind==="ERROR"?tr(lang,"Yerel işlem doğrulanamadı. Kontrol merkezini açın.","A local operation could not be verified. Open the dashboard."):tr(lang,"Yerel oturum müdahale gerektiriyor. Kontrol merkezini açın.","A local session requires attention. Open the dashboard.");
   try{if(await notifications.getPermissionLevel()!=="granted")return;await notifications.create({type:"basic",iconUrl,title:"OrkesTron Lite",message,silent:!sound})}catch{}
  }
+ async function loadFault(){if(!loaded){try{const prior=await readLedger();fault=allowedFaults.has(prior.fault)?prior.fault:null;loaded=true}catch{}}}
  async function sync(){
-  let prefs,rows=[];
+  await loadFault();let prefs,rows=[];
   try{prefs=(await store.read()).data.preferences;rows=await sessions.list()}catch{fault="STORAGE_UNAVAILABLE";await badge(rows,"tr");return}
   const lang=prefs.language;await badge(rows,lang);
   try{
@@ -54,5 +55,5 @@ export function createBrowserStatus({action,notifications,area,store,sessions,ic
    if(prefs.visualNotifications)for(const e of events)await notify(e.kind,lang,e.sound);
   }catch{/* Badge and durable local session state remain usable if notifications fail. */}
  }
- return {sync:()=>serial(sync),report:code=>serial(async()=>{if(allowedFaults.has(code)){fault=code;await sync()}}),clearFault:()=>serial(async()=>{if(fault){fault=null;await sync()}})};
+ return {sync:()=>serial(sync),report:code=>serial(async()=>{await loadFault();if(allowedFaults.has(code)){fault=code;loaded=true;await sync()}}),clearFault:()=>serial(async()=>{await loadFault();if(fault){fault=null;loaded=true;await sync()}})};
 }

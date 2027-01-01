@@ -97,7 +97,7 @@ async function refresh(){
  view=data;library=await api("ui.commands.list",{language});
  rows=groupRows(view);
  if(!rows.some(r=>r.key===primary&&r.chatKey)){primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
- renderList();renderLibrary();await updatePreview();renderTarget();if(changed)await resetBuilder();say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
+ renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
 }
 async function run(fn,{reload=true}={}){
  if(busy)return;
@@ -130,7 +130,8 @@ async function clipboard(text,field){
  catch{$(field).value=text;$(field).focus();$(field).select();throw Error("CLIPBOARD_UNAVAILABLE")}
 }
 function bind(id,event,fn){$(id).addEventListener(event,fn)}
-for(const id of ["language","theme","font-scale","compact","visual-notifications"])bind(id,"change",()=>run(()=>api("ui.settings.appearance",{appearance:{language:$("language").value,theme:$("theme").value,fontScale:Number($("font-scale").value),compact:$("compact").checked,visualNotifications:$("visual-notifications").checked}})));
+const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
+for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
 bind("open-panel","click",()=>{void openNativePanel(chrome,windowId).catch(problem)});
 bind("open-page","click",()=>{void openStandalone(chrome).catch(problem)});
 if(chrome.windows?.getCurrent)chrome.windows.getCurrent().then(w=>{windowId=w.id}).catch(()=>{});
@@ -153,7 +154,7 @@ bind("batch-review","click",()=>run(async()=>{
  if(skipped.length)reportBatch(skipped);
  if(e!==epoch)return;if(!prepared.length)throw Error("INVALID_TRANSITION");
  batch=prepared;$("batch-description").textContent=prepared.length+t(" sohbet için tam komut; diğer seçili sohbetler başlatılmayacak.");
- $("batch-items").replaceChildren(...prepared.map(x=>{const d=document.createElement("div"),t=document.createElement("textarea");t.readOnly=true;t.value=x.config.expectedText;t.setAttribute("aria-label",x.title+t(" komutu"));d.append(textNode("p",x.title+" · "+x.config.expectedSettings.turnLimit+t(" tur")),t);return d}));
+ $("batch-items").replaceChildren(...prepared.map(x=>{const d=document.createElement("div"),field=document.createElement("textarea");field.readOnly=true;field.value=x.config.expectedText;field.setAttribute("aria-label",x.title+t(" komutu"));d.append(textNode("p",x.title+" · "+x.config.expectedSettings.turnLimit+t(" tur")),field);return d}));
  $("batch-panel").hidden=false;
 },{reload:false}));
 bind("batch-cancel","click",()=>{closeBatch();controls()});
@@ -177,14 +178,15 @@ async function builderUpdate(){
  try{const p=await api("ui.builder.preview",{config:builderConfig()});if(ticket!==builderTicket)return;builderPreview=p;$("builder-output").value=p.text;$("builder-warnings").textContent=p.warnings.map(w=>w.code==="READ_ONLY_PRINCIPLE_OMITTED"?t(labels[w.principle])+t(" salt okunur kapsamda atlandı."):t("Ek talimatın salt okunur kapsamını kontrol edin.")).join(" ")}
  catch(e){if(ticket===builderTicket){$("builder-output").value="";problem(e)}}
 }
-async function resetBuilder(){
- const d=await api("ui.builder.defaults",{language});builderOptions=d.options;
+async function resetBuilder(preserve=false){
+ const draft=preserve?builderConfig():null;
+ const d=await api("ui.builder.defaults",{language});builderOptions=d.options;if(draft)d.config=draft;
  for(const [id,values,value] of [["builder-task",d.options.tasks,d.config.task],["builder-depth",d.options.depths,d.config.depth],["builder-report",d.options.reports,d.config.report]])options(id,values.map(x=>[x,t(labels[x]??x)]),value);
  $("builder-principles").replaceChildren(...d.options.principles.map(p=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.value=p;i.checked=d.config.principles.includes(p);i.addEventListener("change",builderUpdate);l.append(i," "+t(labels[p]));return l}));
  $("builder-extra").value=d.config.extra;await builderUpdate();
 }
 for(const id of ["builder-task","builder-depth","builder-report","builder-extra"])bind(id,"change",builderUpdate);
-bind("builder-reset","click",()=>run(resetBuilder,{reload:false}));
+bind("builder-reset","click",()=>run(()=>resetBuilder(false),{reload:false}));
 bind("builder-copy","click",()=>run(async()=>{if(!builderPreview)throw Error("PREVIEW_MISMATCH");const p=await api("ui.builder.prepare",{config:builderConfig(),text:builderPreview.text,confirmed:true});await clipboard(p.text,"builder-output")},{reload:false}));
 bind("builder-save","click",()=>run(async()=>{if(!builderPreview)throw Error("PREVIEW_MISMATCH");await api("ui.builder.save",{config:builderConfig(),text:builderPreview.text,name:$("builder-name").value,confirmed:true})}));
 function invalidateBackup(){backupToken=null;$("backup-summary").textContent="";controls()}

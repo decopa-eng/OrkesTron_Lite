@@ -25,7 +25,7 @@ const handle=createHandler({
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
-  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status")void browserStatus.clearFault();else if(!result.ok)void browserStatus.report(result.error)},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE")});
+  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok)void browserStatus.report(result.error)},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE")});
   return true;
 });
 
