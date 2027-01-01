@@ -3,8 +3,8 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R07 · R06 güvenilirlik ve kullanıcı onaylı Smart Conversation Rollover  
-Durum: **UYGULAMA BAŞLADI** · Kesin paket kabulü 6/12 · RELEASE_READY=false  
-Güncel başlangıç: T07-08/09/10 deneysel onaylı gönderim ve tamamlanma bağlantısı yerel CI'da hazır; gerçek Edge/ChatGPT kanıtı, otomatik mod/devir, canlı uygunluk ve T11 eksik geliştirme RC kararı ayrı. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
+Durum: **UYGULAMA BAŞLADI** · Kesin paket kabulü 7/12 · RELEASE_READY=false  
+Güncel başlangıç: T11 kullanıcı onaylı eksik geliştirme RC 0.0.1-dev-rc.1 teslim edildi; T12 bağımsız saha, deneysel onaylı gönderimin uygunluk/gerçek kanıtı ve kapalı otomatik devam/devir ayrı. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -175,7 +175,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 7 | IN_PROGRESS | 0/7 |
 | T09 | Yan panel, rozet, bildirim | T08 | 5 | IN_PROGRESS | 0/5 |
 | T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | IN_PROGRESS | 3/5 |
-| T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | OPEN | 0/3 |
+| T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | PASS | 3/3 |
 | T12 | Saha kabulü ve nihai yayın | T11; canlı alt kabul için T07:uygunluk | 6 | OPEN | 0/6 |
 
 ### Yürütme sırası ve kapılar
@@ -310,9 +310,9 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T11-01 | RC kaynak sürümü ve regresyon | AC-T11-01 | Tek kaynak commit'i sabitlenir; gerekli tam offline/sentetik regresyon çalıştırılır, komut/ortam/sonuç kayıtlı; engelli saha kriteri ayrı; kritik/yüksek yerel yayın engeli yok; test kapsamı ve kaynak commit'i birlikte kaydedilir; yeniden kullanılabilir geçerli kanıt gereksiz tekrarlanmaz | S,U,I | OPEN |
-| T11-02 | Paketleme ve içerik denetimi | AC-T11-02 | Deterministik ZIP, manifest kökte, tüm gerekli yollar mevcut, özel veri/test fixture/iş planı/gereksiz dosya yok; aynı kaynak ve yöntem aynı hash; gerçek ZIP SHA-256 doğrulanır; ZIP içeriği kaynak ağacı/izinli dağıtım listesi ile karşılaştırılır; hash gerçek dosyadan alınır | S,P | OPEN |
-| T11-03 | Kurulum, geri dönüş ve teslim | AC-T11-03 | Edge yükleme, güncelleme, yedekleme ve kaldırma/geri dönüş açıklaması; site istisnasını kullanıcı ekler/kaldırır, sekme/güç koruma release ve desteklenmeyen API rehberi; RC ve nihai sürüm ayrımı; paket linki gerçek ve erişilebilir; artefakt yoksa BLOCKED; otomatik/onaylı engeli varsa yalnız açıkça eksik RC geliştirme paketi, nihai ürün olarak sunulmaz; R07 şema yükseltme/geri dönüş, devir kapatma ve belirsiz aday kurtarma, eksik canlı uygunluk görünür | S,P | OPEN |
+| T11-01 | RC kaynak sürümü ve regresyon | AC-T11-01 | Tek kaynak commit'i sabitlenir; gerekli tam offline/sentetik regresyon çalıştırılır, komut/ortam/sonuç kayıtlı; engelli saha kriteri ayrı; kritik/yüksek yerel yayın engeli yok; test kapsamı ve kaynak commit'i birlikte kaydedilir; yeniden kullanılabilir geçerli kanıt gereksiz tekrarlanmaz | S,U,I | PASS |
+| T11-02 | Paketleme ve içerik denetimi | AC-T11-02 | Deterministik ZIP, manifest kökte, tüm gerekli yollar mevcut, özel veri/test fixture/iş planı/gereksiz dosya yok; aynı kaynak ve yöntem aynı hash; gerçek ZIP SHA-256 doğrulanır; ZIP içeriği kaynak ağacı/izinli dağıtım listesi ile karşılaştırılır; hash gerçek dosyadan alınır | S,P | PASS |
+| T11-03 | Kurulum, geri dönüş ve teslim | AC-T11-03 | Edge yükleme, güncelleme, yedekleme ve kaldırma/geri dönüş açıklaması; site istisnasını kullanıcı ekler/kaldırır, sekme/güç koruma release ve desteklenmeyen API rehberi; RC ve nihai sürüm ayrımı; paket linki gerçek ve erişilebilir; artefakt yoksa BLOCKED; otomatik/onaylı engeli varsa yalnız açıkça eksik RC geliştirme paketi, nihai ürün olarak sunulmaz; R07 şema yükseltme/geri dönüş, devir kapatma ve belirsiz aday kurtarma, eksik canlı uygunluk görünür | S,P | PASS |
 
 ### T12 — Saha kabulü ve nihai yayın
 
@@ -421,7 +421,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T07-04/11 otomatik devam yerel zincir teslimatı: kaynak a139cb9c8bb914001f5d684843e90d747c1bb574, Foundation CI #55 (run 53216364726, job 164796622247), 146/146 Node PASS, fail 0, skip 0; Chromium DOM, performans ve deterministik ZIP PASS. #54 144/144 ve #55 146/146. Mevcut live-send, durable reserve/proof/count, WAITING ve tek alarm için explicit in-memory arm, exact document/last proven turn, bounded iki slot round-robin queue, no catch-up/late wake, worker reconstruction no authority ve exact cancel/retiring fence; 3 hedef/2 slot failure isolation fixture. Üretim background auto coordinator/optional recheck bağlamaz, liveAutomatic/automaticEnabled false, capability BLOCKED; UI otomatik mod kapalı. Gerçek Edge/ChatGPT uygunluğu ve saha kanıtı yok. T07-04 BLOCKED, T07-11 IN_PROGRESS; 32/73 kesin AC, 6/12 paket, RELEASE_READY=false.
 - Saha geçiş ön hazırlığı: 3977eeb720556690f236471f5427053d336e7ab6 ana dalında manifest/src (38 normal dosya, 266809 kaynak bayt) ve tests/package/workflow blob kimlikleri #55 test edilen a139cb9c8bb914001f5d684843e90d747c1bb574 ile aynı. #55 run 53216364726 tüm adımlar success; mevcut geçerli CI tekrar çalıştırılmadı. Tek saha senaryosu, ölçüm ve kullanıcı kanıt formu docs/acceptance/FIELD-READINESS-R07.md içinde hazır. Bu kayıt T11 başlangıcı/RC artefaktı, nihai güvenlik veya saha kabulü değildir. 32/73 kesin AC, 6/12 paket; RELEASE_READY=false.
 - Kullanıcı kararı (2027-01-02): Eksik canlı özellikler açıkça belirtilmek şartıyla kurulabilir OrkesTron Lite geliştirme sürümü ve T11 çalışmaları açıkça onaylandı. Nihai yayın veya engelli özelliklerin PASS olması onaylanmadı. T11 için sabit kaynak a139cb9c8bb914001f5d684843e90d747c1bb574; #55 geçerli tam yerel regresyon, 38 dağıtım dosyası ve test/workflow eşitliği önceki kayıtta doğrulandı. Yeni paketleme işi yalnız pinned kaynak; ücretsiz standard public runner; gerçek ZIP, checksum ve readback bekliyor. Otomatik mod/devir kapalı, onaylı mod deneysel, gerçek uygunluk/saha açık. RELEASE_READY=false.
-- Sonraki: T11 gerçek paket artefaktı ve erişim doğrulaması, kabul kaydı.
+- T11 teslimatı (2027-01-02 TR): kullanıcı açık onaylı eksik geliştirme RC 0.0.1-dev-rc.1. Sabit kaynak a139cb9c8bb914001f5d684843e90d747c1bb574, Foundation CI #55 run 53216364726 job 164796622247 (146/146, tüm adımlar PASS; güncel üretim/test blob eşitliği), paketleme run 53217515944 job 164800237240 success, artifact 18432038479, erişim/indirme PASS. 38 dosya, 266809 kaynak bayt, gerçek iç ZIP 91083 bayt, SHA-256 30169427e2d341ef9bc355b25ff2c2425bc9e435e83bc836bb028dc69978b956; dış artifact 92012 bayt, SHA-256 c0e70f3edb1968f849e3a79cf9cfb1eb85cac79a5c8b9c7a4ff3acbb9c58cd1a. Pinned source byte/allowlist/CRC/determinism, indirilen iki ZIP hash ve iç manifest kontrolü PASS; dar kaynak sınırı yeniden incelendi, incelenen yerel kapsamda kritik/yüksek yayın engeli tespit edilmedi, bağımsız tarama yok. Kurulum/geri dönüş docs/INSTALL-DEV-RC.md, kanıt docs/acceptance/T11-dev-rc.md. T11-01/02/03 PASS yalnız onaylanan eksik geliştirme RC kapsamı, T11 3/3. 35/73 kesin AC PASS, 7/12 paket PASS. T07-03/04 BLOCKED, gerçek Edge ve uygunluk açık; otomatik devam/devir kapalı; RELEASE_READY=false.
+- Sonraki: kullanıcı cihazına aynı hash ile kurulum, F01–F06 bağımsız saha kanıtı; F07 yalnız izinli yol teyidi sonrası, F08 kapalı. Yeni somut kusur yoksa kaynak/CI tekrarı yok; nihai ürün ve yayın yetkisi ayrı.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
