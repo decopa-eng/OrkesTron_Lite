@@ -1,3 +1,4 @@
+import {livePageAction} from "/src/adapters/chatgpt/live-send.js";
 import {readLiveControls,createLiveProbe} from "/src/adapters/chatgpt/live-probe.js";
 import {createProtection} from "/src/services/protection.js";
 import {createSettingsStore} from "/src/services/settings-store.js";
@@ -62,6 +63,28 @@ try{
  click("live-probe");await until(()=>$("live-probe-result").textContent.includes("Yanıt üretiliyor olabilir."),"user requested live hint");
  check($("live-probe-result").textContent.includes("İki kontrol örneği eşleşti."),"matching samples disclosure");
  check((await sessions.list()).length===0,"probe cannot start or count");
+ // Real Chromium DOM for the single-submit function; native transport and grants are simulated.
+ const frame=document.createElement("iframe");document.body.append(frame);await until(()=>frame.contentDocument?.readyState==="complete","send document ready");
+ const d=frame.contentDocument,l={origin:"https://chatgpt.com",pathname:"/c/"+A},exp={origin:l.origin,path:l.pathname};
+ const main=d.createElement("main");d.body.append(main);
+ const oldTurn=d.createElement("div");oldTurn.dataset.messageAuthorRole="assistant";oldTurn.dataset.messageId="old-assistant";oldTurn.append(d.createElement("span"));oldTurn.firstChild.textContent="old response";main.append(oldTurn);
+ const form=d.createElement("form"),editor=d.createElement("textarea"),submit=d.createElement("button");editor.id="prompt-textarea";submit.type="button";submit.dataset.testid="send-button";submit.textContent="send";submit.disabled=true;form.append(editor,submit);d.body.append(form);
+ editor.addEventListener("input",()=>{submit.disabled=!editor.value});
+ const originalSend=chrome.runtime.sendMessage;let clicks=0,grants=0;
+ chrome.runtime.sendMessage=async m=>{if(["live.authorize","live.commit"].includes(m.type)){grants++;return {ok:true}}return originalSend(m)};
+ submit.addEventListener("click",()=>{clicks++;editor.value="";submit.disabled=true});
+ try{
+  editor.value="my existing draft";
+  check((await livePageAction(exp,"submit","approved","old-assistant","operation",d,l)).status==="UNKNOWN"&&editor.value==="my existing draft"&&clicks===0,"existing draft untouched");
+  editor.value="";
+  check((await livePageAction(exp,"submit","approved","old-assistant","operation",d,l)).status==="ATTEMPTED"&&grants===2&&clicks===1,"single normal submit");
+  const user=d.createElement("div");user.dataset.messageAuthorRole="user";user.dataset.messageId="new-user";const own=d.createElement("div");own.className="whitespace-pre-wrap";own.textContent="approved";user.append(own);main.append(user);
+  const reply=d.createElement("div");reply.dataset.messageAuthorRole="assistant";reply.dataset.messageId="new-assistant";reply.textContent="new response";main.append(reply);
+  const finish=d.createElement("button");finish.dataset.testid="copy-turn-action-button";finish.textContent="copy";reply.append(finish);
+  const obs=await livePageAction(exp,"observe","approved","old-assistant","operation",d,l);
+  check(obs.match&&obs.turn==="new-assistant"&&obs.ready&&!Object.values(obs).includes("new response"),"completion metadata only");
+  await livePageAction(exp,"cleanup","","","operation",d,l);
+ }finally{chrome.runtime.sendMessage=originalSend;frame.remove()}
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");
  $("search").value="";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","hidden selection restored");

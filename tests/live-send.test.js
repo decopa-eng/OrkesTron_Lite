@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createLiveSend,livePageAction} from "../src/adapters/chatgpt/live-send.js";
+import {createSessions} from "../src/services/sessions.js";
+import {createSettingsStore} from "../src/services/settings-store.js";
+import {createCommandLibrary} from "../src/services/command-library.js";
+import {defaultSettings} from "../src/core/settings-schema.js";
+const A="00000000-0000-0000-0000-000000000001",key="chatgpt:"+A,origin="https://chatgpt.com",path="/c/"+A;
+const identity={provider:"chatgpt",conversationId:A,verified:true},sender={id:"fixture",frameId:0,documentId:"doc-1",origin,url:origin+path,tab:{id:1}};
+const sample=(role="assistant",turn="old-assistant",user="old-user",match=false,generating=false,ready=true,draft="empty")=>({status:"OK",role,turn,user,match,generating,ready,draft});
+async function fixture(options={}){
+ let ms=0,id=0,clicks=0,granted=true,doc="doc-1",queue=[],calls=[],controller;
+ const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+ const store=createSettingsStore(area),library=createCommandLibrary(store),clock={monotonic:()=>ms,wall:()=>10000+ms};
+ const sessions=createSessions(store,{liveConfirmed:true,clock,makeId:()=>String(++id)});
+ const settings={...defaultSettings(),mode:"confirm",turnLimit:options.limit??1};
+ await store.saveChat(identity,settings,false);const p=await library.preview(settings.commandId,"tr","continue");
+ const session=await sessions.start(identity,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"},"normal");
+ const row={identity,origin,scope:"normal",windowId:1,tabId:1,active:true};
+ controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
+  assert.equal(config.world,"ISOLATED");assert.equal(config.func,livePageAction);calls.push(config);
+  const [_,action,text,baseline,operationId]=config.args;
+  assert.deepEqual(config.target,action==="sample"&&calls.length===1?{tabId:1,frameIds:[0]}:{tabId:1,documentIds:["doc-1"]});
+  let result;
+  if(action==="sample")result=options.preflight??sample();
+  else if(action==="submit"){
+   assert.equal((await sessions.status(identity,session.id)).phase,"AWAITING_EVIDENCE");
+   assert.equal(text,session.text);assert.equal(baseline,"old-assistant");
+   assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},{...sender,documentId:"wrong"})).ok,false);
+   assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},sender)).ok,true);
+   assert.equal((await controller.authorize({version:1,type:"live.authorize",operationId},sender)).ok,false);
+   await options.beforeCommit?.(controller);
+   const grant=await controller.authorize({version:1,type:"live.commit",operationId},sender);
+   if(grant.ok){clicks++;result={status:"ATTEMPTED"}}else result={status:"UNKNOWN"};
+  }else if(action==="cleanup")result={status:"CLEANED"};
+  else result=queue.shift()??{status:"UNKNOWN"};
+  return [{frameId:0,documentId:doc,result}];
+ }});
+ return {controller,sessions,session,store,calls,send:()=>controller.send(1,key,session.id,session.text,true),setQueue:q=>queue=[...q],clicks:()=>clicks,deny:()=>granted=false,changeDoc:()=>doc="doc-2"};
+}
+const good=()=>[sample("user","new-user","new-user",true,false,false),sample("assistant","new-assistant","new-user",true,true,false),sample("assistant","new-assistant","new-user",true,false,true),sample("assistant","new-assistant","new-user",true,false,true),sample("assistant","new-assistant","new-user",true,false,true)];
+test("confirmed live controller reserves before one click, counts only exact new delivered and completed turn",async()=>{
+ const f=await fixture();f.setQueue(good());
+ assert.deepEqual(await f.send(),{status:"AWAITING_EVIDENCE",delivery:"ATTEMPTED"});
+ const result=await f.controller.settled(key);assert.equal(result.count,1);assert.equal(result.phase,"COMPLETE");assert.equal(f.clicks(),1);
+ await assert.rejects(f.send(),/INVALID_TRANSITION/);assert.equal(f.clicks(),1);
+});
+test("confirmed live controller rejects occupied draft, old user regeneration, missing completion and mismatched text",async()=>{
+ const occupied=await fixture({preflight:sample("assistant","old-assistant","old-user",false,false,false,"occupied")});await assert.rejects(occupied.send(),/INVALID_TRANSITION/);assert.equal(occupied.clicks(),0);
+ for(const q of [[sample("assistant","new-assistant","old-user",true,true,false)],[sample("user","new-user","new-user",false,false,false)],[sample("user","new-user","new-user",true,false,false),sample("assistant","new-assistant","new-user",true,false,true)]]){
+  const f=await fixture();f.setQueue(q);await f.send();await f.controller.settled(key);const state=await f.sessions.status(identity,f.session.id);assert.equal(state.count,0);assert.equal(state.phase,"INTERVENTION_REQUIRED");assert.equal(f.clicks(),1);
+ }
+});
+test("confirmed live controller revokes exact grant before click on stop, never retries",async()=>{
+ const f=await fixture({beforeCommit:c=>c.invalidate(1)});await assert.rejects(f.send(),/SESSION_HALTED/);assert.equal(f.clicks(),0);const state=await f.sessions.status(identity,f.session.id);assert.equal(state.count,0);assert.equal(state.phase,"INTERVENTION_REQUIRED");
+});
+test("confirmed mode retains existing wait and single counter, not synthetic authority",async()=>{
+ const f=await fixture({limit:2});f.setQueue(good());await f.send();const result=await f.controller.settled(key);assert.equal(result.count,1);assert.equal(result.phase,"WAITING");assert.equal(f.clicks(),1);await assert.rejects(f.sessions.reserveFixture(identity,f.session.id),/MODE_BLOCKED/);
+});

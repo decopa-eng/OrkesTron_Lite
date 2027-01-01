@@ -1,4 +1,5 @@
 const EN=Object.freeze({
+  "Onaylı — deneysel":"Confirmed — experimental",
   "Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manual preparation · Experimental confirmed send · Automatic continuation off.",
   "Bu komutu onayla ve gönder":"Approve and send this command",
   "Seçili açık sohbet, boş taslak ve tek girişim. Belirsiz sonuçta yeniden gönderilmez.":"Selected active chat, empty draft and one attempt. No retry on uncertainty.",

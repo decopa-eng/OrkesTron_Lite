@@ -8,7 +8,11 @@ const MAX_OPERATION_MS=600000;
 export async function livePageAction(expected,action,prompt,baseline,operationId,doc=globalThis.document,loc=globalThis.location){
  const unknown=()=>({status:"UNKNOWN"});
  try{
+  const marker=Symbol.for("ol.confirmed-operation");
   const route=()=>["https://chatgpt.com","https://chat.openai.com"].includes(expected.origin)&&loc.origin===expected.origin&&loc.pathname.replace(/\/$/,"")===expected.path&&doc.readyState==="complete"&&doc.defaultView.navigator.onLine!==false;
+  function cleanup(){const owned=doc.defaultView[marker];if(owned?.id===operationId){owned.controller.abort();doc.defaultView.clearTimeout(owned.timeout);delete doc.defaultView[marker]}}
+  if(action==="cleanup"){cleanup();return {status:"CLEANED"}}
+  if(action==="observe"&&(doc.defaultView[marker]?.id!==operationId||doc.defaultView[marker].interrupted))return unknown();
   const visible=e=>{const s=doc.defaultView.getComputedStyle(e);return !e.closest('[inert],[hidden],[aria-hidden="true"]')&&e.getClientRects().length>0&&s.visibility==="visible"&&s.display!=="none"&&s.opacity!=="0"};
   const shown=(q,root=doc)=>Array.from(root.querySelectorAll(q)).filter(visible);
   const blocked=()=>shown('[role="alert"],[role="alertdialog"],[aria-modal="true"],[data-testid="error-message"],[data-testid="rate-limit-message"],[data-testid="conversation-limit-message"]').length>0;
@@ -43,11 +47,12 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
     const bodies=user.e.querySelectorAll(".whitespace-pre-wrap");
     match=bodies.length===1&&bodies[0].textContent===prompt;
    }
+   const finished=last[0].role==="assistant"&&shown('button[data-testid="copy-turn-action-button"]',last[0].e.closest("[data-testid^=\"conversation-turn-\"]")??last[0].e).length===1;
    const empty=draft===""||editor.tagName!=="TEXTAREA"&&editor.textContent===""&&draft==="\n";
-   return {editor,form,draft,empty,send:sends[0],enabled:enabled(sends[0]),generating:stops.length===1,role:last[0].role,turn:last[0].id,user:user?.id??"",match};
+   return {editor,form,draft,empty,send:sends[0],enabled:enabled(sends[0]),generating:stops.length===1,role:last[0].role,turn:last[0].id,user:user?.id??"",match,finished};
   }
   const first=inspect();if(!first)return unknown();
-  if(action==="sample"||action==="observe")return {status:"OK",role:first.role,turn:first.turn,user:first.user,match:first.match,generating:first.generating,ready:!first.generating&&first.empty,draft:first.empty?"empty":"occupied"};
+  if(action==="sample"||action==="observe")return {status:"OK",role:first.role,turn:first.turn,user:first.user,match:first.match,generating:first.generating,ready:!first.generating&&first.empty&&(action!=="observe"||first.finished),draft:first.empty?"empty":"occupied"};
   if(action!=="submit"||!first.empty||first.generating||first.role!=="assistant"||first.turn!==baseline||typeof prompt!=="string"||!prompt||prompt.length>4000)return unknown();
   // Background grants a single exact document-bound attempt, after durable reservation.
   const grant=await chrome.runtime.sendMessage({version:1,type:"live.authorize",operationId});
@@ -69,6 +74,16 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   if(commit?.ok!==true)return unknown();
   const final=inspect();
   if(!final||final.editor!==fresh.editor||final.draft!==prompt||final.generating||final.turn!==baseline||!final.enabled)return unknown();
+  // Detect direct user intervention without collecting keystrokes or message content.
+  if(doc.defaultView[marker])return unknown();
+  const controller=new doc.defaultView.AbortController(),owned={id:operationId,controller,interrupted:false,timeout:null};
+  doc.defaultView[marker]=owned;
+  const interrupt=e=>{if(e.isTrusted)owned.interrupted=true};
+  doc.addEventListener("input",e=>{if(e.target===final.editor||final.editor.contains(e.target))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.addEventListener("click",e=>{if(e.target?.closest?.('button[data-testid="stop-button"],button[data-testid="send-button"],button[data-testid*="regenerate"],button[data-testid*="edit-message"]'))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.target===final.editor||final.editor.contains(e.target)))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.defaultView.addEventListener("pagehide",cleanup,{once:true,signal:controller.signal});
+  owned.timeout=doc.defaultView.setTimeout(cleanup,600000);
   final.send.click();
   return {status:"ATTEMPTED"};
  }catch{return unknown()}
@@ -95,7 +110,8 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  function observation(t,s,role=s.role,turn=s.turn){
   return {sequence:++t.sequence,mono:clock.monotonic(),wall:clock.wall(),generating:role==="assistant"&&s.generating,ready:s.ready,suspended:false,role,turn,draft:s.draft,connection:"online",limit:false,documentId:t.docId};
  }
- async function uncertain(t){if(t.op)try{await sessions.disrupt(t.row.identity,t.id,"UNKNOWN_STATE")}catch{/* storage latch or restart retains the uncertain reservation */}}
+ async function cleanup(t){if(!t.op||!t.docId)return;try{await execute({target:{tabId:t.tabId,documentIds:[t.docId]},world:"ISOLATED",func:livePageAction,args:[t.expected,"cleanup","","",t.op.operationId]})}catch{/* Document timeout/pagehide also cleans up. */}}
+ async function uncertain(t){if(t.op||t.reserving)try{const state=await sessions.status(t.row.identity,t.id);if(state.phase==="AWAITING_EVIDENCE")await sessions.disrupt(t.row.identity,t.id,"UNKNOWN_STATE")}catch{/* storage latch or restart retains the uncertain reservation */}}
  async function monitor(t,proof){
   try{
    while(true){
@@ -105,7 +121,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
     if(s.draft!=="empty")fail("UNCERTAIN_OUTCOME");
     const event=(kind,o)=>({kind,...t.op,deliveryId:t.op.operationId,observation:o});
     if(proof.stage==="RESERVED"&&s.turn!==t.baseline){
-     if(!s.match||!s.user||s.user===t.baseline)fail("UNCERTAIN_OUTCOME");
+     if(!s.match||!s.user||s.user===t.baseline||s.user===t.baselineUser)fail("UNCERTAIN_OUTCOME");
      proof=advanceEvidence(proof,event("DELIVERED",observation(t,s,"user",s.user)));
     }
     if(proof.stage!=="RESERVED"&&(!s.match||s.user!==proof.deliveredTurn))fail("UNCERTAIN_OUTCOME");
@@ -119,7 +135,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
     // No retries of a mutation; bounded observation only while a single attempt is pending.
     await delay(1000);
    }
-  }catch{await uncertain(t);return null}finally{if(active.get(t.key)===t)active.delete(t.key)}
+  }catch{await uncertain(t);return null}finally{await cleanup(t);if(active.get(t.key)===t)active.delete(t.key)}
  }
  async function send(tabId,key,id,expectedText,confirmed){
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
@@ -130,19 +146,19 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    // Explicit user-selected active tab; never focus or activate a target for sending.
    if(!t.row.active)fail("INVALID_TARGET");
    t.expected={origin:t.row.origin,path:t.row.scope==="normal"?"/c/"+t.row.identity.conversationId:"/g/"+t.row.scope+"/c/"+t.row.identity.conversationId};
-   const a=await read(t,"sample"),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;
+   const a=await read(t,"sample"),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;t.baselineUser=s.user;
    if(s.role!=="assistant"||s.generating||!s.ready||s.draft!=="empty")fail("INVALID_TRANSITION");
    const first=observation(t,s);
    await delay(1500);const b=snapshot((await read(t,"sample",t.docId)).result),second=observation(t,b);
-   if(b.turn!==s.turn||b.role!=="assistant"||b.generating||!b.ready||b.draft!=="empty"||second.mono-first.mono<1500||second.mono-first.mono>MAX_SAMPLE_GAP_MS||Math.abs((second.wall-first.wall)-(second.mono-first.mono))>2000)fail("INVALID_TRANSITION");
-   guard(t);const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope},()=>guard(t));
+   if(b.turn!==s.turn||b.user!==s.user||b.role!=="assistant"||b.generating||!b.ready||b.draft!=="empty"||second.mono-first.mono<1500||second.mono-first.mono>MAX_SAMPLE_GAP_MS||Math.abs((second.wall-first.wall)-(second.mono-first.mono))>2000)fail("INVALID_TRANSITION");
+   guard(t);t.reserving=true;const reserved=await sessions.reserveLive(t.row.identity,id,{expectedText,confirmed,scope:t.row.scope},()=>guard(t));
    t.op={chatKey:key,sessionId:id,operationId:reserved.operationId};t.text=reserved.text;
    const proof=beginEvidence(t.op,second);t.started=second.mono;
    const result=await read(t,"submit",t.docId);
    if(result.result?.status!=="ATTEMPTED"||Object.keys(result.result).length!==1||t.grant!==2)fail("UNCERTAIN_OUTCOME");
    t.job=monitor(t,proof);
    return {status:"AWAITING_EVIDENCE",delivery:"ATTEMPTED"};
-  }catch(e){await uncertain(t);if(active.get(key)===t)active.delete(key);throw e}
+  }catch(e){await uncertain(t);await cleanup(t);if(active.get(key)===t)active.delete(key);throw e}
  }
  async function authorize(message,sender){
   if(!message||Object.keys(message).length!==3||message.version!==1||!["live.authorize","live.commit"].includes(message.type)||!token(message.operationId)||sender?.id!==extensionId||sender.frameId!==0)return {ok:false};

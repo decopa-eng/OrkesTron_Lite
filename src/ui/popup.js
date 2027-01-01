@@ -58,7 +58,7 @@ function controls(){
  setDisabled("live-probe",busy||offline||!r?.chatKey);
  $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
  setDisabled("live-send",busy||offline||halted||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
- $("session-mode").querySelector('option[value="confirm"]').disabled=!liveAvailable();
+ const option=$("session-mode").querySelector('option[value="confirm"]');option.disabled=!liveAvailable();option.textContent=t(liveAvailable()?"Onaylı — deneysel":"Onaylı — kullanılamıyor");
  $("mode").textContent=t(liveAvailable()?"Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.");
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
@@ -80,7 +80,7 @@ function controls(){
  setDisabled("handoff-cancel",busy||!handoff());
  setDisabled("stop",busy||!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)&&!r?.session?.rolloverPending);
  setDisabled("dismiss",busy||phase!=="INTERVENTION_REQUIRED"||!r?.session?.id);
- setDisabled("copy",busy||offline||halted||phase!=="READY"||!r?.session?.id);
+ setDisabled("copy",busy||r?.session?.settings?.mode!=="manual"||offline||halted||phase!=="READY"||!r?.session?.id);
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
  setDisabled("batch-copy",busy||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");

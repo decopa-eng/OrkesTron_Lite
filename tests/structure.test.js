@@ -43,6 +43,9 @@ test("confirmed send has one explicit normal UI click and no assistant content e
  assert.equal([...s.matchAll(/\.click\(\)/g)].length,1);
  assert.match(s,/world:"ISOLATED",func:livePageAction/);
  assert.match(s,/documentIds:\[docId\]/);
+ assert.match(s,/user\.id!==baseline/);
+ assert.match(s,/copy-turn-action-button/);
+ assert.match(s,/e\.isTrusted/);
  assert.match(s,/live\.commit/);
  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|cookie|localStorage|sessionStorage|innerHTML|outerHTML)\b/);
 });
