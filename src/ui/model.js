@@ -1,0 +1,29 @@
+const RANK={INTERVENTION_REQUIRED:0,READY:1,WAITING:1,AWAITING_EVIDENCE:1,PAUSED:2,STOPPED:4,COMPLETE:5,UNKNOWN_STATE:6};
+export function groupRows(view){
+ const sessions=new Map(view.sessions.map(s=>[s.chatKey,s]));
+ const groups=new Map();
+ for(const row of view.rows){
+  const key=row.chatKey??"tab:"+row.tabId;
+  const previous=groups.get(key);
+  if(previous){previous.views++;if(row.active&&!previous.active)Object.assign(previous,{...row,key,views:previous.views,session:sessions.get(row.chatKey)});continue}
+  groups.set(key,{...row,key,views:1,session:sessions.get(row.chatKey)});
+ }
+ const rank=r=>!r.chatKey?6:r.session&&["INTERVENTION_REQUIRED","READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(r.session.phase)?RANK[r.session.phase]:r.favorite?3:RANK[r.session?.phase]??4;
+ return [...groups.values()].sort((a,b)=>rank(a)-rank(b)||a.tabId-b.tabId);
+}
+export function filterRows(rows,query){
+ const q=query.trim().toLocaleLowerCase("tr");
+ return rows.filter(r=>!q||(r.title??"").toLocaleLowerCase("tr").includes(q));
+}
+export function pruneSelection(selected,visible){
+ const keys=new Set(visible.filter(r=>r.chatKey).map(r=>r.key));
+ return new Set([...selected].filter(k=>keys.has(k)));
+}
+export function positiveInteger(text,min=1,max=Number.MAX_SAFE_INTEGER){
+ if(typeof text!=="string"||!/^[0-9]+$/.test(text))throw Error("INVALID_NUMBER");
+ const n=Number(text);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error("INVALID_NUMBER");return n;
+}
+export function sessionPhase(row){return row?.session?.phase??(row?.chatKey?"IDLE":"UNKNOWN_STATE")}
+export function canStart(row){return !!row?.chatKey&&row.settings?.mode==="manual"&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}
+export function targetOf(row){return {tabId:row.tabId,chatKey:row.chatKey}}
+export function configOf(p,language,variant){return {expectedText:p.text,revision:p.revision,confirmed:true,language,variant}}

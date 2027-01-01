@@ -4,7 +4,7 @@ export function parseRequest(message,sender,extensionId,allowedUrls){
   if(!sender||sender.id!==extensionId||!allowedUrls.includes(sender.url)||sender.tab!==undefined)return {ok:false,error:"UNAUTHORIZED"};
   if(!message||typeof message!=="object"||Array.isArray(message)||message.version!==1||typeof message.type!=="string")return {ok:false,error:"INVALID_REQUEST"};
   const keys=Object.keys(message);
-  const allowed={"ui.status":[],"ui.settings.read":[],"ui.settings.save":["preferences"],"ui.backup.export":[],"ui.backup.preview":["text"],"ui.backup.apply":["token","confirmed"],"ui.commands.list":["language"],"ui.commands.preview":["id","language","variant"],"ui.commands.create":["name","text"],"ui.commands.edit":["id","name","text","revision"],"ui.commands.undo":["id"],"ui.commands.remove":["id","revision"],"ui.commands.favorite":["id","value"],"ui.commands.default":["id"],"ui.commands.prepare":["id","language","variant","text","revision"],"ui.builder.defaults":["language"],"ui.builder.preview":["config"],"ui.builder.prepare":["config","text","confirmed"],"ui.builder.save":["config","text","name","confirmed"],"ui.sessions.list":[],"ui.sessions.emergencyStop":[],"ui.targets.list":[],"ui.targets.preview":["tabId","chatKey","language","variant"],"ui.targets.start":["tabId","chatKey","config"],"ui.targets.prepare":["tabId","chatKey","id","confirmed"],"ui.targets.change":["tabId","chatKey","id","action","confirmed"],"ui.targets.focus":["tabId","chatKey"],"ui.targets.save":["tabId","chatKey","settings","favorite"],"ui.targets.reset":["tabId","chatKey"],"ui.targets.copySettings":["source","targets"],"ui.targets.stopSelected":["keys"]};
+  const allowed={"ui.status":[],"ui.settings.read":[],"ui.settings.save":["preferences"],"ui.backup.export":[],"ui.backup.preview":["text"],"ui.backup.apply":["token","confirmed"],"ui.commands.list":["language"],"ui.commands.preview":["id","language","variant"],"ui.commands.create":["name","text"],"ui.commands.edit":["id","name","text","revision"],"ui.commands.undo":["id"],"ui.commands.remove":["id","revision"],"ui.commands.favorite":["id","value"],"ui.commands.default":["id"],"ui.commands.prepare":["id","language","variant","text","revision"],"ui.builder.defaults":["language"],"ui.builder.preview":["config"],"ui.builder.prepare":["config","text","confirmed"],"ui.builder.save":["config","text","name","confirmed"],"ui.sessions.list":[],"ui.sessions.emergencyStop":[],"ui.targets.list":[],"ui.targets.preview":["tabId","chatKey","language","variant"],"ui.targets.start":["tabId","chatKey","config"],"ui.targets.prepare":["tabId","chatKey","id","confirmed"],"ui.targets.change":["tabId","chatKey","id","action","confirmed"],"ui.targets.focus":["tabId","chatKey"],"ui.targets.save":["tabId","chatKey","settings","favorite"],"ui.targets.reset":["tabId","chatKey"],"ui.targets.copySettings":["source","targets"],"ui.targets.stopSelected":["keys"],"ui.targets.batchStart":["items"]};
   const extra=Object.hasOwn(allowed,message.type)?allowed[message.type]:null;
   if(!extra||keys.length!==2+extra.length||!["version","type",...extra].every(k=>Object.hasOwn(message,k)))return {ok:false,error:"INVALID_REQUEST"};
   return {ok:true};
@@ -31,12 +31,13 @@ export function createHandler({storage,provider,extensionId,allowedUrls,settings
           case "ui.targets.reset": data=await chatTargets.reset(tabId,chatKey);break;
           case "ui.targets.copySettings": data=await chatTargets.copySettings(source,targets);break;
           case "ui.targets.stopSelected": data=await chatTargets.stopSelected(keys);break;
+          case "ui.targets.batchStart": data=await chatTargets.batchStart(message.items);break;
         }
         return {ok:true,data};
       }
       if(message.type==="ui.sessions.list"||message.type==="ui.sessions.emergencyStop"){
         if(!sessions)return {ok:false,error:"SETTINGS_UNAVAILABLE"};
-        const data=message.type==="ui.sessions.list"?await sessions.list():await sessions.emergencyStop();
+        const data=message.type==="ui.sessions.list"?await sessions.list():await (chatTargets?chatTargets.emergencyStop():sessions.emergencyStop());
         return {ok:true,data};
       }
       if(message.type.startsWith("ui.builder.")){

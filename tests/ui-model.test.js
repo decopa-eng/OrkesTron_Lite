@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
+const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
+test("T08 grouping, priority, duplicate views and unknown targets",()=>{
+ const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
+ assert.deepEqual(rows.map(x=>x.key),["b","a","c","d","tab:4"]);assert.equal(rows[1].views,2);assert.equal(rows[1].tabId,3);
+ assert.equal(canStart(rows[4]),false);assert.equal(canStart(rows[0]),false);assert.equal(canStart(rows[2]),true);
+});
+test("T08 filtered selection, stale target and large valid limits",()=>{
+ const rows=groupRows({rows:[row(1,"a","Alpha"),row(2,"b","Beta"),row(3,null,"Alpha")],sessions:[]});
+ assert.deepEqual([...pruneSelection(new Set(["a","b","tab:3","gone"]),filterRows(rows,"alpha"))],["a"]);
+ for(const n of [1,49,50,51,1000,Number.MAX_SAFE_INTEGER])assert.equal(positiveInteger(String(n)),n);
+ for(const x of ["","0","-1","1.5","1e3","9007199254740992"])assert.throws(()=>positiveInteger(x),/INVALID_NUMBER/);
+ assert.equal(sessionPhase(rows[0]),"IDLE");
+});

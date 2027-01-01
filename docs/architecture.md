@@ -56,3 +56,8 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Tarayıcı olayları yalnız metadata uzlaştırması, sürekli polling yok. İşlem öncesi hedef yeniden çözülür; sağlayıcı kimliği/kanıtı UI tarafından verilemez. Yerel stop/pause/dismiss yalnız mevcut kaydı etkiler. Farklı sekmeye gezinme aralığındaki yarış yalnız yerel hazırlama/odak etkisine sahip, hiçbir gönderim yapılmaz. Gerçek saha bekleyen T07-01/02; hata sözleşmesi yerel fixture T07-05.
 
 - Doğrudan hedef çözümleme de sekmeyi olay takibine kaydeder; liste açılmadan yapılan seçimde kapanış/pending navigation güvenli duruşa dönüşür. Başlatma sonrası hedef yeniden kontrol edilir. Bilinmeyen metadata, kapanış ve farklı tanınmış kimlik ayrı nedenlerdir.
+
+## T08 — Ana kontrol merkezi
+
+- popup.html/js/css ve saf model.js: tek yerel uzantı sayfası; sohbet kimliğiyle grupla, filtreye bağlı seçimi temizle, kayıtlı ayar, yerel oturum görünümü, açık komut panosu, kişisel kütüphane, isteğe bağlı oluşturucu ve JSON yedek. ChatGPT sayfasına hiçbir öğe eklenmez.
+- Batch başlatma açık tam metin/ayar önizlemesi ve her hedef için güncel doğrulama gerektirir; sonuç sohbet bazında. Global durdurma hedef hizmeti kuyruğuyla sıralanır ve bekleyen batch başlatmaları iptal eder. Kopya/gönderim ayrı; üretimde sayaç artışı yok. T09 yerel yan panel, dil/tema ve bildirimler; T12 gerçek Edge saha.

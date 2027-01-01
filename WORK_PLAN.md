@@ -122,7 +122,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T05 | Dinamik oluşturucu | T04 | 3 | PASS | 3/3 |
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | PASS | 5/5 |
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 1/5 |
-| T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | OPEN | 0/6 |
+| T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | IN_PROGRESS | 0/6 |
 | T09 | Yan panel, rozet, bildirim | T08 | 5 | OPEN | 0/5 |
 | T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | OPEN | 0/5 |
 | T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | OPEN | 0/3 |
@@ -208,12 +208,12 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T08-01 | Sade tek ekran ve ilk kullanım | AC-T08-01 | Varsayılan sohbet, komut, devam sayısı ve kontrol görünür; boş liste açıklamalı; gelişmiş seçenek açılır; sihirbaz yok; UX işlem hedefleri izlenir; kapanış komutuna mevcut komut seçimi üzerinden erişilir; yeni iş akışı ekranı yok | I,F | OPEN |
-| T08-02 | Sohbet keşfi, arama ve sıralama | AC-T08-02 | Kapalı sekme görünmez, değişen başlık güncel; müdahale/aktif/duraklatılmış/favori/hazır/tamamlanmış önceliğinde tek satır/sohbet; kararlı eşitlik sırası; uzun başlık tam okunabilir; kimliği bilinmeyen sekme ayrı ve pasif gösterilir; aynı başlık eşit sohbet kimliği sayılmaz | I,F | OPEN |
-| T08-03 | Seçim ve toplu ayar | AC-T08-03 | Filtre ve seçimde gizli hedef riski yok; kopyalama alanı/hedefi görünür; toplu sonuç sohbet bazında başarılı/başarısız; seçili/toplu kontrol ve global durdurma erişilebilir; seçim filtresi değişince görünmeyen hedefler açıkça çıkarılır veya gösterilir; hata diğer sohbetin sonucunu ezmez | I,F | OPEN |
-| T08-04 | Hızlı erişim ve komut ayarları | AC-T08-04 | Tek işlemle hedef sekmeye geçiş; son kullanılan/favori komutlar, komut önizleme, oluşturucu ve sıfırlama; 50 üzeri geçerli sayı kabul; geçersiz değer açıklanır | I,F | OPEN |
-| T08-05 | Durum ve hata deneyimi | AC-T08-05 | Doğrulanmış sayaç, kalan süre, müdahale nedeni ve çözüm metni; bilinmeyen ayrı; hata okunabilir kalır; desteklenmeyen mod hazır gösterilmez; teknik detay isteğe bağlı; geçersiz giriş alanı ve hata çözümü ilişkili, normal başarı için popup yok | I,F | OPEN |
-| T08-06 | Kurtarma ve görünüm sürekliliği | AC-T08-06 | Kayıtlı ayarla açık kullanıcı işlemiyle sürdürme/yeniden başlatma; önceki ilerleme doğru gösterilir; liste güncellenirken kaydırma ve odak gereksiz sıfırlanmaz | I,F | OPEN |
+| T08-01 | Sade tek ekran ve ilk kullanım | AC-T08-01 | Varsayılan sohbet, komut, devam sayısı ve kontrol görünür; boş liste açıklamalı; gelişmiş seçenek açılır; sihirbaz yok; UX işlem hedefleri izlenir; kapanış komutuna mevcut komut seçimi üzerinden erişilir; yeni iş akışı ekranı yok | I,F | IN_PROGRESS |
+| T08-02 | Sohbet keşfi, arama ve sıralama | AC-T08-02 | Kapalı sekme görünmez, değişen başlık güncel; müdahale/aktif/duraklatılmış/favori/hazır/tamamlanmış önceliğinde tek satır/sohbet; kararlı eşitlik sırası; uzun başlık tam okunabilir; kimliği bilinmeyen sekme ayrı ve pasif gösterilir; aynı başlık eşit sohbet kimliği sayılmaz | I,F | IN_PROGRESS |
+| T08-03 | Seçim ve toplu ayar | AC-T08-03 | Filtre ve seçimde gizli hedef riski yok; kopyalama alanı/hedefi görünür; toplu sonuç sohbet bazında başarılı/başarısız; seçili/toplu kontrol ve global durdurma erişilebilir; seçim filtresi değişince görünmeyen hedefler açıkça çıkarılır veya gösterilir; hata diğer sohbetin sonucunu ezmez | I,F | IN_PROGRESS |
+| T08-04 | Hızlı erişim ve komut ayarları | AC-T08-04 | Tek işlemle hedef sekmeye geçiş; son kullanılan/favori komutlar, komut önizleme, oluşturucu ve sıfırlama; 50 üzeri geçerli sayı kabul; geçersiz değer açıklanır | I,F | IN_PROGRESS |
+| T08-05 | Durum ve hata deneyimi | AC-T08-05 | Doğrulanmış sayaç, kalan süre, müdahale nedeni ve çözüm metni; bilinmeyen ayrı; hata okunabilir kalır; desteklenmeyen mod hazır gösterilmez; teknik detay isteğe bağlı; geçersiz giriş alanı ve hata çözümü ilişkili, normal başarı için popup yok | I,F | IN_PROGRESS |
+| T08-06 | Kurtarma ve görünüm sürekliliği | AC-T08-06 | Kayıtlı ayarla açık kullanıcı işlemiyle sürdürme/yeniden başlatma; önceki ilerleme doğru gösterilir; liste güncellenirken kaydırma ve odak gereksiz sıfırlanmaz | I,F | IN_PROGRESS |
 
 ### T09 — Yan panel, rozet, bildirim
 
@@ -302,7 +302,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T06 kabulü: kaynak 7d750e03a7c1ba1b04d3fc805d773ba42b6417bf, Foundation CI #8 (run 53181525272, job 164686121988), 29/29 Node test PASS, fail 0, skip 0; T06 9 yeni test grubu. Yerel durum makinesi, değişmez komut görüntüsü, sentetik rezervasyon/kanıt sayacı, çift işlem koruması, zaman sapması, kurtarma, acil durdurma. İnceleme düzeltmesi: başarısız durdurma kilidi başka başlangıçla kaldırılamaz; belirsiz oturum yalnız açık onayla terk edilir. T06 5/5 PASS (yerel çekirdek/fixture kapsamı), 27/55 AC, 6/12 paket PASS. T07-03/04 BLOCKED; üretimde canlı rezervasyon/kanıt kapalı. Gerçek UI T08, saha T12. RELEASE_READY=false.
 - T07 yerel adaptör ve hedef hizmeti eklendi; T07-01/02/05 CI bekliyor; onaylı ve otomatik mod BLOCKED. RELEASE_READY=false.
 - T07 yerel kabulü: kaynak e29c643551d13c9c4435a365d8144029b6bb8157, Foundation CI #10 (run 53182342022, job 164688713400), 36/36 Node test PASS, fail 0, skip 0; T07 7 yeni test grubu. Dar host izinli metadata, normal/proje sohbet kimliği fixture, hedef önizleme/yerel hazırlama/odaklama, ayar kopyalama ve hata sözleşmesi. Doğrudan hedef seçiminde kapanış/pending navigation takibi düzeltildi. T07-05 U/I PASS; T07-01 U/I PASS, F NOT_TESTED; T07-02 hazırlama/odak U/I fixture PASS, açık clipboard arayüzü T08 ve F T12 bekliyor. T07-03/04 BLOCKED. 28/55 AC PASS, 6/12 paket PASS. T07 yerel sözleşmesi T08 için hazır; nihai T07 kapısı açık. RELEASE_READY=false.
-- Sonraki: T08 — sade ana kontrol merkezi, gerçek kullanıcı arayüzü ve açık kopyalama; T07 saha kabulü T12.
+- T08 ana kontrol merkezi ve batch önizleme/başlatma bağlantısı eklendi. Yerel test ve saha kabulü bekliyor. RELEASE_READY=false.
+- Sonraki: T08 arayüz testleri ve düzeltmeler.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

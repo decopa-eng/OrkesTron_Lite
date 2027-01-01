@@ -8,7 +8,7 @@ function identityForKey(key){
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
 export function createChatTargets({adapter,store,sessions,library}){
- let known=new Map(),tail=Promise.resolve();
+ let known=new Map(),tail=Promise.resolve(),stopEpoch=0;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
   const open=new Set(rows.filter(x=>x.identity).map(x=>x.chatKey));
@@ -43,7 +43,7 @@ export function createChatTargets({adapter,store,sessions,library}){
  async function preview(tabId,key,language,variant){
   const row=await target(tabId,key),r=await store.read();
   const selected=r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults;
-  return {...previewCommand(r.data,selected.commandId,language,variant),revision:r.revision,chatKey:row.chatKey,tabId:row.tabId};
+  return {...previewCommand(r.data,selected.commandId,language,variant),revision:r.revision,chatKey:row.chatKey,tabId:row.tabId,settings:selected};
  }
  async function start(tabId,key,config){
   const row=await target(tabId,key);
@@ -51,6 +51,22 @@ export function createChatTargets({adapter,store,sessions,library}){
   // Navigation/closure during the durable write must not leave a falsely ready target.
   await target(tabId,key);
   return result;
+ }
+ async function batchStart(items,epoch){
+  if(!Array.isArray(items)||!items.length||items.length>500||new Set(items.map(x=>x?.chatKey)).size!==items.length)fail("INVALID_TARGETS");
+  const out=[];
+  for(const item of items){
+   const {tabId,chatKey,config}=item??{};
+   try{
+    if(epoch!==stopEpoch)fail("SESSION_HALTED");
+    if(config?.confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
+    const p=await preview(tabId,chatKey,config.language,config.variant);
+    if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||Object.keys(p.settings).some(k=>p.settings[k]!==config.expectedSettings[k]))fail("PREVIEW_MISMATCH");
+    if(epoch!==stopEpoch)fail("SESSION_HALTED");
+    out.push({chatKey,ok:true,data:await start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant})});
+   }catch(e){out.push({chatKey,ok:false,error:typeof e?.message==="string"&&/^[A-Z_]{1,64}$/.test(e.message)?e.message:"SETTINGS_UNAVAILABLE"})}
+  }
+  return out;
  }
  async function prepare(tabId,key,id,confirmed){
   const row=await target(tabId,key);
@@ -78,7 +94,9 @@ export function createChatTargets({adapter,store,sessions,library}){
  return {
   list:()=>serial(list),
   preview:(tabId,key,language,variant)=>serial(()=>preview(tabId,key,language,variant)),
-  start:(tabId,key,config)=>serial(()=>start(tabId,key,config)),
+  start:(tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");return start(tabId,key,config)})},
+  batchStart:items=>{const epoch=stopEpoch;return serial(()=>batchStart(items,epoch))},
+  emergencyStop:()=>{stopEpoch++;return serial(()=>sessions.emergencyStop())},
   prepare:(tabId,key,id,confirmed)=>serial(()=>prepare(tabId,key,id,confirmed)),
   change:(tabId,key,id,action,confirmed)=>serial(()=>change(tabId,key,id,action,confirmed)),
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
