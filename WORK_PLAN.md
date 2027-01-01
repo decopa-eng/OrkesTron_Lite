@@ -305,7 +305,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T08 ana kontrol merkezi ve batch önizleme/başlatma bağlantısı eklendi. Yerel test ve saha kabulü bekliyor. RELEASE_READY=false.
 - T08 yerel teslimat: kaynak b5a612d8f174cbe6a16e1aff1534a932678f4b36, Foundation CI #14 (run 53184008477, job 164693960106): Node 42/42 PASS, fail 0, skip 0; Chromium gerçek DOM + yerel servis fixture PASS. Ana kontrol merkezi, filtreli seçim, tam önizleme, revizyonlu kayıt, toplu kontrol, komut kütüphanesi/oluşturucu, yerel JSON yedek ve olay güdümlü yenileme geliştirildi. T08-01–06 IN_PROGRESS (yerel kanıt mevcut, F ve tam UX ölçümü bekliyor); T07-02 clipboard UI yerel fixture PASS, F bekliyor. T08 yerel teslimatı T09 için hazır. Tam kabul 28/55, paket 6/12; T07-03/04 BLOCKED. RELEASE_READY=false.
 - T09 native panel, rozet/bildirim, yerel görünüm tercihleri ve dil altyapısı eklendi; CI bekleniyor. RELEASE_READY=false.
-- Sonraki: T09 CI ve arayüz doğrulaması.
+- T09 yerel teslimatı: kaynak afd7995d2a9252dbf5da25c37c295d1829fb2ada, Foundation CI #16 (run 53185214930, job 164697784585), Node 46/46 PASS, fail 0, skip 0; Chromium T08/T09 DOM integration PASS. Native side panel ve ayrı uzantı sayfası, olay güdümlü durum rozeti, kalıcı tekrar önleme ile yerel bildirim, TR/EN, tema, kompakt görünüm, yazı ölçeği ve 320/640 CSS px layout fixture. T09-01–05 IN_PROGRESS: yerel teslimat hazır, gerçek Edge/OS ve ayrıntılı erişilebilirlik/UX saha kabulü açık; 100/150/200 OS ölçeği ve çoklu monitör kanıtlanmadı. Görsel bildirim kapalıysa ses de kapalı; OS sessiz/sesli tercih parametresi doğrulandı, gerçek ses T12. T07-03/04 BLOCKED. Tam kabul 28/55, paket 6/12; RELEASE_READY=false.
+- Sonraki: T10 — kapsam, mimari, güvenlik/gizlilik, bütünleşik regresyon, UX ve ölçülebilir performans; T09 saha kabulü T12.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
