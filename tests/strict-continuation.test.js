@@ -124,7 +124,7 @@ test("R07 typed length/quota/unknown observations are distinct, length never gra
   const f=fixture(),a=await f.ready();const result=await f.s.observeContinuationFixture(A,a.id,f.sample(4,4502,{limit:true,limitKind:kind}));assert.equal(result.reason,reason);
   await assert.rejects(f.reserve(a),/INVALID_TRANSITION/);assert.equal((await f.s.status(A,a.id)).count,0);
  }
- const g=fixture(),a=await g.ready();await assert.rejects(g.s.observeContinuationFixture(A,a.id,g.sample(4,4502,{limit:false,limitKind:"length"})),/INVALID_OBSERVATION/);
+ const g=fixture(),a=await g.ready();for(const invalid of [{limit:false,limitKind:"length"},{limit:true,limitKind:null},{limit:false,limitKind:undefined}])await assert.rejects(g.s.observeContinuationFixture(A,a.id,g.sample(4,4502,invalid)),/INVALID_OBSERVATION/);
 });
 test("R07 verified elapsed time blocks fixture reservation at threshold; gap and pause never count",async()=>{
  const f=fixture(),policy={...defaultSettings().rollover,enabled:true,time:true,seconds:6};
@@ -147,4 +147,21 @@ test("R07 known length requires explicit handoff and resets active duration, not
  const b=await f.s.reserveRollover(A,a.id,conf);
  const moved=await f.s.transferRollover(A,a.id,B,{scope:"normal",operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:(await f.store.read()).revision});
  assert.equal(moved.segmentActiveMs,0);assert.equal(moved.count,0);assert.equal(moved.phase,"PAUSED");
+});
+
+test("R06 completion gap requires fresh stable samples before counting",async()=>{
+ const f=fixture(),a=await f.ready(A,"auto",1),op=await f.reserve(a,A,{confirmed:false});
+ await f.s.deliveryContinuationFixture(A,f.delivered(op));await f.s.deliveryContinuationFixture(A,f.started(op));
+ await f.s.deliveryContinuationFixture(A,f.completed(op));
+ const delayed=await f.s.deliveryContinuationFixture(A,f.completed(op,8,65000));
+ assert.equal(delayed.stage,"STABILIZING");assert.equal((await f.s.status(A,a.id)).count,0);
+ const done=await f.s.deliveryContinuationFixture(A,f.completed(op,9,66500));assert.equal(done.count,1);assert.equal(done.phase,"COMPLETE");
+});
+test("R07 verified delivery samples count duration but not extra work turns",async()=>{
+ const f=fixture(),policy={...defaultSettings().rollover,enabled:true,time:true,seconds:20};
+ const a=await f.s.start(A,await f.config(A,"auto",2,policy));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(1,0));await f.s.observeContinuationFixture(A,a.id,f.sample(2,1500));await f.s.observeContinuationFixture(A,a.id,f.sample(3,4500));
+ const op=await f.reserve(a,A,{confirmed:false});
+ await f.s.deliveryContinuationFixture(A,f.delivered(op));await f.s.deliveryContinuationFixture(A,f.started(op));await f.s.deliveryContinuationFixture(A,f.completed(op));
+ const done=await f.s.deliveryContinuationFixture(A,f.completed(op,8,6500));assert.equal(done.count,1);assert.equal(done.segmentActiveMs,6301); // unready user delivery excludes adjacent intervals
 });

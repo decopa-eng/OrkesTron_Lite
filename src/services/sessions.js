@@ -291,11 +291,17 @@ export function createSessions(store,{
  // Cancel is a reduction of authority, independent of host permission or target availability.
  async function cancelRollover(identity,id,operationId){
   const key=verifiedChat(identity);
-  const next=await update(d=>{
+  let next;
+  try{next=await update(d=>{
    const cp=checked(d,key,id);
    assert(validToken(operationId)&&cp.transfer?.pending?.id===operationId,"ROLLOVER_STALE");
    return replace(d,key,stopRecord(cp));
-  });
+  })}catch(error){
+   // A failed authority-reducing write must not leave a pending handoff executable.
+   // A shared storage failure uses the same existing stop latch as emergency stop.
+   if(!["SESSION_NOT_FOUND","SESSION_STALE","ROLLOVER_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()}
+   throw error;
+  }
   clearLocal(key);return summary(next.data.checkpoints[key]);
  }
  async function suspend(identity,id){

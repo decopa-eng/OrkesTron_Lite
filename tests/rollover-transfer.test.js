@@ -152,3 +152,14 @@ test("R07 initial native scope is bound at start, before first handoff; queued e
  assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
  assert.equal((await f.s.list()).length,1);
 });
+
+test("R07 failed exact cancellation latches shared storage safety; retry cannot move pending handoff",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a);
+ f.fail("before");await assert.rejects(f.s.cancelRollover(identity(1),a.id,b.rolloverPending.id));
+ await assert.rejects(f.commit(a,b),/SESSION_HALTED/);
+ assert.equal((await f.s.status(identity(1),a.id)).count,0);
+ await f.s.cancelRollover(identity(1),a.id,b.rolloverPending.id);
+ await assert.rejects(f.start(2),/SESSION_HALTED/);
+ await f.s.emergencyStop();
+ const fresh=await f.start(2);assert.equal(fresh.phase,"READY");
+});

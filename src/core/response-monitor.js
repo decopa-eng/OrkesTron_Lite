@@ -2,7 +2,7 @@
 import {initialLifecycle,observeLifecycle,reserveLifecycle} from "./continuation-lifecycle.js";
 import {validToken} from "./session-record.js";
 const FIELDS=["sequence","mono","wall","generating","ready","suspended","role","turn","draft","connection","limit","documentId"];
-export const limitKind=o=>o.limitKind??(o.limit?"quota":"none");
+export const limitKind=o=>Object.hasOwn(o,"limitKind")?o.limitKind:o.limit?"quota":"none";
 const fail=code=>{throw Error(code)};
 export function responseObservation(v){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==FIELDS.length+(Object.hasOwn(v,"limitKind")?1:0)||!FIELDS.every(k=>Object.hasOwn(v,k)))fail("INVALID_OBSERVATION");

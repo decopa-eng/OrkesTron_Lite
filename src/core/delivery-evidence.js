@@ -1,7 +1,7 @@
 // Local proof chain. A trusted adapter must establish these facts; no live adapter exists.
 import {validToken} from "./session-record.js";
 import {responseObservation} from "./response-monitor.js";
-import {STABLE_MS,MAX_SLOW_GAP_MS,RESPONSE_START_TIMEOUT_MS} from "./continuation-lifecycle.js";
+import {STABLE_MS,MAX_SAMPLE_GAP_MS,MAX_SLOW_GAP_MS,RESPONSE_START_TIMEOUT_MS} from "./continuation-lifecycle.js";
 const fail=code=>{throw Error(code)};
 const validKind=new Set(["DELIVERED","STARTED","COMPLETED"]);
 export function evidenceExpired(state,now){
@@ -33,6 +33,7 @@ export function advanceEvidence(state,event){
  if(!["STARTED","STABILIZING"].includes(state.stage))fail("INVALID_EVIDENCE");
  if(o.role!=="assistant"||o.turn!==state.responseId)fail("UNCERTAIN_OUTCOME");
  if(o.generating||!o.ready)return {...state,last:o,stage:"STARTED",stableSince:null};
- const since=state.stableSince??o.mono;
+ // A delayed completion observation is fresh evidence, not proof of continuous stability.
+ const since=o.mono-prev.mono>MAX_SAMPLE_GAP_MS?o.mono:state.stableSince??o.mono;
  return {...state,last:o,stableSince:since,stage:o.mono-since>=STABLE_MS?"COMPLETE":"STABILIZING"};
 }
