@@ -76,7 +76,7 @@ test("R07 101 transfers preserve total, reject prior segment and require no seco
 });
 
 test("R07 selected stop during committed handoff stops destination without affecting other master",async()=>{
- const f=fixture(),a=await f.start(),other=await f.start(3);const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ const f=fixture(),a=await f.start();f.rows.set(3,f.tab(3));const other=await f.start(3);const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
  f.rows.set(2,f.tab(2));
  let release,entered;const gate=new Promise(r=>release=r),ready=new Promise(r=>entered=r),original=f.s.transferRollover;
  f.s.transferRollover=async(...args)=>{const result=await original(...args);entered();await gate;return result};
