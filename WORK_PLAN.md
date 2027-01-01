@@ -303,7 +303,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T07 yerel adaptör ve hedef hizmeti eklendi; T07-01/02/05 CI bekliyor; onaylı ve otomatik mod BLOCKED. RELEASE_READY=false.
 - T07 yerel kabulü: kaynak e29c643551d13c9c4435a365d8144029b6bb8157, Foundation CI #10 (run 53182342022, job 164688713400), 36/36 Node test PASS, fail 0, skip 0; T07 7 yeni test grubu. Dar host izinli metadata, normal/proje sohbet kimliği fixture, hedef önizleme/yerel hazırlama/odaklama, ayar kopyalama ve hata sözleşmesi. Doğrudan hedef seçiminde kapanış/pending navigation takibi düzeltildi. T07-05 U/I PASS; T07-01 U/I PASS, F NOT_TESTED; T07-02 hazırlama/odak U/I fixture PASS, açık clipboard arayüzü T08 ve F T12 bekliyor. T07-03/04 BLOCKED. 28/55 AC PASS, 6/12 paket PASS. T07 yerel sözleşmesi T08 için hazır; nihai T07 kapısı açık. RELEASE_READY=false.
 - T08 ana kontrol merkezi ve batch önizleme/başlatma bağlantısı eklendi. Yerel test ve saha kabulü bekliyor. RELEASE_READY=false.
-- Sonraki: T08 arayüz testleri ve düzeltmeler.
+- T08 yerel teslimat: kaynak b5a612d8f174cbe6a16e1aff1534a932678f4b36, Foundation CI #14 (run 53184008477, job 164693960106): Node 42/42 PASS, fail 0, skip 0; Chromium gerçek DOM + yerel servis fixture PASS. Ana kontrol merkezi, filtreli seçim, tam önizleme, revizyonlu kayıt, toplu kontrol, komut kütüphanesi/oluşturucu, yerel JSON yedek ve olay güdümlü yenileme geliştirildi. T08-01–06 IN_PROGRESS (yerel kanıt mevcut, F ve tam UX ölçümü bekliyor); T07-02 clipboard UI yerel fixture PASS, F bekliyor. T08 yerel teslimatı T09 için hazır. Tam kabul 28/55, paket 6/12; T07-03/04 BLOCKED. RELEASE_READY=false.
+- Sonraki: T09 — yerel Edge yan paneli, rozet, bildirim, TR/EN ve tema/ölçek; T08/T07 saha ve UX ölçümü T10/T12.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
