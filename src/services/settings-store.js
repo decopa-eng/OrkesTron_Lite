@@ -77,12 +77,13 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
       if(expectedRevision!==undefined&&expectedRevision!==revision)fail("COMMAND_STALE");
       const k=verifiedChat(identity);return {...d,chats:{...d.chats,[k]:{settings:settings(v),favorite}}};
     })),
-    copySettings:(source,targets)=>serial(()=>mutate(d=>{
+    copySettings:(source,targets,expectedSettings)=>serial(()=>mutate(d=>{
       const k=verifiedChat(source);
       if(!Array.isArray(targets)||!targets.length||targets.length>500)fail("INVALID_TARGETS");
       const keys=targets.map(verifiedChat);
       if(new Set(keys).size!==keys.length)fail("DUPLICATE_TARGET");
       const value=d.chats[k]?.settings??d.preferences.defaults, chats={...d.chats};
+      if(expectedSettings!==undefined&&!equal(value,settings(expectedSettings)))fail("PREVIEW_MISMATCH");
       for(const target of keys)chats[target]={settings:settings(value),favorite:chats[target]?.favorite??false};
       return {...d,chats};
     })),

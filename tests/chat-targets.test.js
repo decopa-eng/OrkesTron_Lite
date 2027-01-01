@@ -112,3 +112,13 @@ test("T08 emergency cancels queued batch starts before any new session",async()=
  assert.ok(r.every(x=>!x.ok&&x.error==="SESSION_HALTED"));
  assert.equal((await f.sessions.list()).length,0);
 });
+
+test("T08 reviewed settings copy rejects changed source and preserves destination",async()=>{
+ const f=fixture(),p=await f.targets.preview(1,ak,"tr","continue");
+ await f.targets.save(1,ak,{...defaultSettings(),turnLimit:85},false);
+ await assert.rejects(f.targets.copySettings({tabId:1,chatKey:ak},[{tabId:2,chatKey:bk}],p.settings),/PREVIEW_MISMATCH/);
+ assert.equal((await f.targets.list()).rows.find(r=>r.chatKey===bk).settings.turnLimit,20);
+ const fresh=await f.targets.preview(1,ak,"tr","continue");
+ await f.targets.copySettings({tabId:1,chatKey:ak},[{tabId:2,chatKey:bk}],fresh.settings);
+ assert.equal((await f.targets.list()).rows.find(r=>r.chatKey===bk).settings.turnLimit,85);
+});

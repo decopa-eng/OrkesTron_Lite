@@ -85,11 +85,11 @@ export function createChatTargets({adapter,store,sessions,library}){
   if(action!=="resume")fail("INVALID_TRANSITION");
   const row=await target(tabId,key);return sessions.resume(row.identity,id,confirmed);
  }
- async function copySettings(source,targets){
+ async function copySettings(source,targets,expectedSettings){
   if(!Array.isArray(targets)||!targets.length||targets.length>500)fail("INVALID_TARGETS");
   const a=await target(source?.tabId,source?.chatKey),resolved=[];
   for(const t of targets)resolved.push((await target(t?.tabId,t?.chatKey)).identity);
-  return {revision:(await store.copySettings(a.identity,resolved)).revision};
+  return {revision:(await store.copySettings(a.identity,resolved,expectedSettings)).revision};
  }
  return {
   list:()=>serial(list),
@@ -102,7 +102,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
-  copySettings:(source,targets)=>serial(()=>copySettings(source,targets)),
+  copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change))return;await scan()}),
   onPermissionRemoved:()=>serial(scan)

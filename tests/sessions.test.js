@@ -150,3 +150,11 @@ test("T06 uncertain state requires explicit abandonment, preserving count and re
  const next=await s.start(A,await f.setup(A,10));
  assert.notEqual(next.id,a.id);await assert.rejects(s.completeFixture(A,evidence(op)),/SESSION_STALE/);
 });
+
+test("T08 inapplicable pause and stale stop do not latch unrelated sessions",async()=>{
+ const f=fixture(),s=f.sessions,a=await f.start(A,10),b=await f.start(B,10);
+ await s.stop(A,a.id);
+ await assert.rejects(s.pause(A,a.id),/INVALID_TRANSITION/);
+ await assert.rejects(s.stop(A,"stale-id"),/SESSION_STALE/);
+ assert.equal((await s.prepare(B,b.id,true)).phase,"READY");
+});

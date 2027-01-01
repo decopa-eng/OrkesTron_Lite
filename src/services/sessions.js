@@ -94,7 +94,7 @@ export function createSessions(store,{
    else sessionError("INVALID_TRANSITION");
    return replace(d,key,next);
   });}catch(error){
-   if(action==="stop"||action==="pause"){halted=true;stopFailed=true;waits.clear()}
+   if((action==="stop"||action==="pause")&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear()}
    throw error;
   }
   waits.delete(key);if(action==="resume")halted=false;
