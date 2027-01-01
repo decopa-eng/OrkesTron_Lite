@@ -198,11 +198,11 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T07-01 | Sekme keşfi ve hedef kimliği | AC-T07-01 | Yalnız izinli ChatGPT sekme metadata'sı; normal/proje sohbetleri, başlık değişimi ve kapanış ayrılır; belirsiz kimlikte eylem yok; sohbet metni toplanmaz; izinli metadata yetersizse kimlik belirsiz olarak işaretlenir; geçici sekme kimliği ile yanlış birleştirme yapılmaz | U,I,F | OPEN |
-| T07-02 | Kullanıcı kontrollü manuel hazırlama | AC-T07-02 | Seçili sohbet ve tam komut önizlemesi; açık kopyala/hedefe geç işlemi; gönderim kullanıcı tarafından; kopyalama başarıyla gönderilmiş gibi sayılmaz | U,I,F | OPEN |
+| T07-01 | Sekme keşfi ve hedef kimliği | AC-T07-01 | Yalnız izinli ChatGPT sekme metadata'sı; normal/proje sohbetleri, başlık değişimi ve kapanış ayrılır; belirsiz kimlikte eylem yok; sohbet metni toplanmaz; izinli metadata yetersizse kimlik belirsiz olarak işaretlenir; geçici sekme kimliği ile yanlış birleştirme yapılmaz | U,I,F | IN_PROGRESS |
+| T07-02 | Kullanıcı kontrollü manuel hazırlama | AC-T07-02 | Seçili sohbet ve tam komut önizlemesi; açık kopyala/hedefe geç işlemi; gönderim kullanıcı tarafından; kopyalama başarıyla gönderilmiş gibi sayılmaz | U,I,F | IN_PROGRESS |
 | T07-03 | Onaylı devam uyumluluğu | AC-T07-03 | Desteklenen, izinli yol ve açık kullanıcı onayı kanıtlıysa ayrı mod kabulü; destek yoksa BLOCKED ve UI doğru durumu gösterir; manuel hazırlama PASS tek başına bu modu kapatmaz | S,I,F | BLOCKED |
 | T07-04 | Otomatik devam uygunluğu | AC-T07-04 | Yalnız resmi/izinli yol varsa ayrı canlı kabul; yoksa BLOCKED; 5.3.0 kullanıcı bildirimi veya sentetik test tek başına PASS değildir; erişim/kullanım sınırı atlatılmaz | S,I,F | BLOCKED |
-| T07-05 | Adaptör arıza sözleşmesi | AC-T07-05 | Bilinmeyen durum, bağlantı kaybı, izin reddi, limit ve yanlış hedef güvenli durum kodlarına dönüşür; erişilemeyen olay uydurulmaz; UI/çekirdek sözleşmesi sabit | U,I | OPEN |
+| T07-05 | Adaptör arıza sözleşmesi | AC-T07-05 | Bilinmeyen durum, bağlantı kaybı, izin reddi, limit ve yanlış hedef güvenli durum kodlarına dönüşür; erişilemeyen olay uydurulmaz; UI/çekirdek sözleşmesi sabit | U,I | IN_PROGRESS |
 
 ### T08 — Ana kontrol merkezi
 
@@ -300,7 +300,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T05 kabulü: kaynak 8c4f92ac6f9fe94124e71bbac63917afeb49f0ff, Foundation CI #6 (run 53180715034, job 164683594022), 20/20 Node test PASS, fail 0, skip 0; 4 yeni test grubu, 126 görev/derinlik/rapor/dil kombinasyonu. Deterministik oluşturucu, salt okunur ilke filtreleme, tam önizleme ve açık onayla yerel hazırlama/kayıt. T05 3/3 PASS; 22/55 AC, 5/12 paket PASS. Gerçek oluşturucu arayüzü T08, aktif oturum T06, saha T12; T07-03/04 blokajı değişmedi. RELEASE_READY=false.
 - T06: yerel oturum çekirdeği, sentetik zaman/kanıt, değişmez komut görüntüsü, güvenli durdurma/kurtarma ve testler eklendi. CI kabulü bekliyor. RELEASE_READY=false.
 - T06 kabulü: kaynak 7d750e03a7c1ba1b04d3fc805d773ba42b6417bf, Foundation CI #8 (run 53181525272, job 164686121988), 29/29 Node test PASS, fail 0, skip 0; T06 9 yeni test grubu. Yerel durum makinesi, değişmez komut görüntüsü, sentetik rezervasyon/kanıt sayacı, çift işlem koruması, zaman sapması, kurtarma, acil durdurma. İnceleme düzeltmesi: başarısız durdurma kilidi başka başlangıçla kaldırılamaz; belirsiz oturum yalnız açık onayla terk edilir. T06 5/5 PASS (yerel çekirdek/fixture kapsamı), 27/55 AC, 6/12 paket PASS. T07-03/04 BLOCKED; üretimde canlı rezervasyon/kanıt kapalı. Gerçek UI T08, saha T12. RELEASE_READY=false.
-- Sonraki: T07-01, T07-02, T07-05 — izinli sekme metadata ve kullanıcı kontrollü manuel hazırlama/adaptör hata sözleşmesi; T07-03/04 yalnız desteklenen yol kanıtı varsa yeniden değerlendirilir.
+- T07 yerel adaptör ve hedef hizmeti eklendi; T07-01/02/05 CI bekliyor; onaylı ve otomatik mod BLOCKED. RELEASE_READY=false.
+- Sonraki: T07 yerel CI kabulü, gerekli düzeltmeler.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

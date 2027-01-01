@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseConversation,tabMetadata,createTabAdapter,HOSTS} from "../src/adapters/chatgpt/tabs.js";
+import {createChatTargets} from "../src/services/chat-targets.js";
+import {createSettingsStore} from "../src/services/settings-store.js";
+import {createSessions} from "../src/services/sessions.js";
+import {createCommandLibrary} from "../src/services/command-library.js";
+import {createHandler} from "../src/services/messaging.js";
+import {defaultSettings} from "../src/core/settings-schema.js";
+const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000000002";
+const ak="chatgpt:"+A,bk="chatgpt:"+B;
+const normal=id=>"https://chatgpt.com/c/"+id,project=id=>"https://chatgpt.com/g/g-p-example/c/"+id;
+const tab=(id,url,title="Same title")=>({id,windowId:1,url,title,active:false});
+function fixture(){
+ const rows=new Map([[1,tab(1,normal(A))],[2,tab(2,project(B))],[3,tab(3,normal(A))],[4,tab(4,"https://chatgpt.com/")],[5,tab(5,"https://example.com/")]]);
+ let allowed=true,broken=false,focuses=0,id=0,query=0;
+ const tabs={async query(q){assert.deepEqual(q.url,[...HOSTS]);query++;if(broken)throw Error("browser unavailable");return [...rows.values()]},async get(i){if(!rows.has(i))throw Error("closed");return rows.get(i)},async update(i,v){assert.deepEqual(v,{active:true});rows.get(i).active=true;return rows.get(i)}};
+ const windows={async update(i,v){assert.deepEqual(v,{focused:true});focuses++}};
+ const adapter=createTabAdapter({tabs,windows,permissions:{async contains(x){assert.deepEqual(x.origins,[...HOSTS]);return allowed}}});
+ const data={},area={async get(k){return Object.hasOwn(data,k)?{[k]:structuredClone(data[k])}:{}},async set(v){Object.assign(data,structuredClone(v))}};
+ const store=createSettingsStore(area),sessions=createSessions(store,{makeId:()=>String(++id)}),library=createCommandLibrary(store);
+ const targets=createChatTargets({adapter,store,sessions,library});
+ async function start(tabId=1,key=ak){const p=await targets.preview(tabId,key,"tr","continue");return targets.start(tabId,key,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr",variant:"continue"})}
+ return {rows,adapter,targets,store,sessions,library,start,deny:()=>{allowed=false},breakQuery:()=>{broken=true},focuses:()=>focuses,query:()=>query};
+}
+test("T07-01 strict normal/project URL identity; unknown, shared, foreign and pending are excluded",()=>{
+ assert.equal(parseConversation(normal(A)).conversationId,A);
+ assert.equal(parseConversation(project(B)).conversationId,B);
+ assert.equal(parseConversation("https://chat.openai.com/c/"+A+"?x=private").conversationId,A);
+ for(const raw of ["http://chatgpt.com/c/"+A,"https://chatgpt.com.evil/c/"+A,"https://chatgpt.com:444/c/"+A,"https://user@chatgpt.com/c/"+A,"https://chatgpt.com/share/"+A,"https://chatgpt.com/c/not-a-uuid","https://chatgpt.com/g/g-other/c/"+A,"https://chatgpt.com/c/"+A+"/extra"])assert.equal(parseConversation(raw),null);
+ assert.equal(tabMetadata({...tab(1,normal(A)),incognito:true}),null);
+ assert.equal(tabMetadata({...tab(1,normal(A)),pendingUrl:normal(B)}).status,"UNKNOWN_STATE");
+ assert.equal(tabMetadata({...tab(1,normal(A)),discarded:true}).identity,null);
+});
+test("T07 discovery retains independent views and titles, rejects wrong or closed target",async()=>{
+ const f=fixture();let view=await f.targets.list();
+ assert.deepEqual(view.rows.map(x=>x.tabId),[1,2,3,4]);assert.equal(view.rows[0].chatKey,ak);assert.equal(view.rows[1].chatKey,bk);assert.equal(view.rows[2].chatKey,ak);assert.equal(view.rows[3].chatKey,null);
+ assert.ok(view.rows.every(x=>!Object.hasOwn(x,"identity")&&!Object.hasOwn(x,"url")));
+ f.rows.get(1).title="Renamed";view=await f.targets.list();assert.equal(view.rows[0].title,"Renamed");
+ await assert.rejects(f.targets.preview(1,bk,"tr","continue"),/IDENTITY_CHANGED/);
+ await assert.rejects(f.targets.focus(4,ak),/UNKNOWN_STATE/);
+ f.rows.delete(1);await assert.rejects(f.targets.focus(1,ak),/TAB_CLOSED/);
+ assert.equal(f.focuses(),0);
+});
+test("T07-02 explicit local preparation and focus; no delivery or count",async()=>{
+ const f=fixture(),p=await f.targets.preview(1,ak,"tr","continue");
+ await assert.rejects(f.targets.start(1,ak,{expectedText:p.text+" ",revision:p.revision,confirmed:true,language:"tr"}),/PREVIEW_MISMATCH/);
+ const a=await f.start();assert.equal(a.text,p.text);
+ await assert.rejects(f.targets.prepare(1,ak,a.id,false),/SESSION_CONFIRMATION_REQUIRED/);
+ const prepared=await f.targets.prepare(1,ak,a.id,true);assert.equal(prepared.text,p.text);assert.equal(prepared.delivery,"NOT_SENT");assert.equal(prepared.count,0);
+ assert.equal((await f.targets.focus(1,ak)).status,"TAB_ACTIVATED");assert.equal(f.focuses(),1);
+ assert.equal((await f.sessions.list())[0].count,0);
+ await f.targets.change(1,ak,a.id,"pause",false);await f.targets.change(3,ak,a.id,"resume",true);
+ await f.targets.change(1,ak,a.id,"stop",false);
+ assert.equal((await f.sessions.list())[0].phase,"STOPPED");
+});
+test("T07 metadata reconciliation: duplicate survives close, changed identity fails closed",async()=>{
+ const f=fixture();await f.targets.list();const a=await f.start(),b=await f.start(2,bk);
+ f.rows.delete(1);await f.targets.onTabChanged(1);
+ assert.equal((await f.sessions.status({provider:"chatgpt",conversationId:A,verified:true},a.id)).phase,"READY");
+ f.rows.set(3,tab(3,normal(B)));await f.targets.onTabChanged(3,{url:normal(B)});
+ const state=await f.sessions.list();assert.equal(state.find(x=>x.id===a.id).reason,"IDENTITY_CHANGED");assert.equal(state.find(x=>x.id===b.id).phase,"READY");
+ await assert.rejects(f.targets.prepare(3,ak,a.id,true),/IDENTITY_CHANGED/);
+});
+test("T07-05 permissions, connection, unknown provider state and supported-mode blocking",async()=>{
+ const f=fixture();const a=await f.start();f.deny();
+ await assert.rejects(f.targets.list(),/PERMISSION_DENIED/);
+ assert.equal((await f.sessions.list()).find(x=>x.id===a.id).reason,"CONNECTION_LOST");
+ const g=fixture();await g.start();g.breakQuery();await assert.rejects(g.targets.list(),/CONNECTION_LOST/);
+ const h=fixture();await h.targets.save(1,ak,{...defaultSettings(),mode:"auto"},false);
+ await assert.rejects(h.start(),/MODE_BLOCKED/);
+ const view=await h.targets.list();assert.equal(view.capabilities.providerState,"UNKNOWN");assert.equal(view.capabilities.automatic,"BLOCKED");assert.equal(view.capabilities.confirmed,"BLOCKED");
+});
+test("T07 integration: scoped message routes, selected copy/reset and no forged completion",async()=>{
+ const f=fixture(),url="chrome-extension://test/src/ui/popup.html",sender={id:"test",url};
+ const h=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"test",allowedUrls:[url],settingsStore:f.store,commandLibrary:f.library,sessions:f.sessions,chatTargets:f.targets});
+ const send=(type,extra={},who=sender)=>h({version:1,type,...extra},who);
+ assert.equal((await send("ui.targets.list")).ok,true);
+ assert.equal((await send("ui.targets.save",{tabId:1,chatKey:ak,settings:{...defaultSettings(),turnLimit:80},favorite:true})).ok,true);
+ assert.equal((await send("ui.targets.copySettings",{source:{tabId:1,chatKey:ak},targets:[{tabId:2,chatKey:bk}]})).ok,true);
+ assert.equal((await send("ui.targets.list")).data.rows.find(x=>x.tabId===2).settings.turnLimit,80);
+ assert.equal((await send("ui.targets.reset",{tabId:2,chatKey:bk})).ok,true);
+ assert.equal((await send("ui.targets.list")).data.rows.find(x=>x.tabId===2).settings.turnLimit,20);
+ assert.equal((await send("ui.targets.focus",{tabId:1,chatKey:ak},{...sender,id:"foreign"})).error,"UNAUTHORIZED");
+ assert.equal((await send("provider.complete",{verified:true})).error,"INVALID_REQUEST");
+ assert.equal((await send("ui.targets.prepare",{tabId:1,chatKey:ak,id:"x",confirmed:true,send:true})).error,"INVALID_REQUEST");
+});

@@ -1,0 +1,55 @@
+// Browser metadata only. No page content, provider API, script injection or submission.
+export const HOSTS=Object.freeze(["https://chatgpt.com/*","https://chat.openai.com/*"]);
+const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const NORMAL=new RegExp("^/c/("+UUID+")/?$");
+const PROJECT=new RegExp("^/g/(g-p-[0-9a-zA-Z_-]+)/c/("+UUID+")/?$");
+const HOST=new Set(["chatgpt.com","chat.openai.com"]);
+const fail=code=>{throw Error(code)};
+const tabNumber=x=>Number.isSafeInteger(x)&&x>=0;
+export function parseConversation(raw){
+ if(typeof raw!=="string")return null;
+ let url;try{url=new URL(raw)}catch{return null}
+ if(url.protocol!=="https:"||!HOST.has(url.hostname)||url.port||url.username||url.password)return null;
+ const normal=NORMAL.exec(url.pathname),project=PROJECT.exec(url.pathname);
+ const id=normal?.[1]??project?.[2];
+ if(!id)return null;
+ return {provider:"chatgpt",conversationId:id,verified:true};
+}
+function allowedUrl(raw){
+ try{const u=new URL(raw);return u.protocol==="https:"&&HOST.has(u.hostname)&&!u.port&&!u.username&&!u.password}catch{return false}
+}
+export function tabMetadata(tab){
+ if(!tab||!tabNumber(tab.id)||!tabNumber(tab.windowId)||tab.incognito===true||!allowedUrl(tab.url))return null;
+ const identity=tab.discarded||tab.pendingUrl&&tab.pendingUrl!==tab.url?null:parseConversation(tab.url);
+ return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,status:identity?"AVAILABLE":"UNKNOWN_STATE"};
+}
+export function createTabAdapter({tabs,windows,permissions}){
+ async function requirePermission(){
+  try{if(!await permissions.contains({origins:[...HOSTS]}))fail("PERMISSION_DENIED")}catch(e){if(e?.message==="PERMISSION_DENIED")throw e;fail("CONNECTION_LOST")}
+ }
+ async function discover(){
+  await requirePermission();
+  let raw;try{raw=await tabs.query({url:[...HOSTS]})}catch{fail("CONNECTION_LOST")}
+  if(!Array.isArray(raw))fail("UNKNOWN_STATE");
+  const rows=raw.map(tabMetadata).filter(Boolean).sort((a,b)=>a.tabId-b.tabId);
+  return rows;
+ }
+ async function resolve(tabId,chatKey){
+  if(!tabNumber(tabId)||typeof chatKey!=="string")fail("INVALID_TARGET");
+  await requirePermission();
+  let raw;try{raw=await tabs.get(tabId)}catch{fail("TAB_CLOSED")}
+  const row=tabMetadata(raw);
+  if(!row||row.tabId!==tabId)fail("IDENTITY_CHANGED");
+  if(!row.identity)fail("UNKNOWN_STATE");
+  if(row.chatKey!==chatKey)fail("IDENTITY_CHANGED");
+  return row;
+ }
+ async function focus(tabId,chatKey){
+  const row=await resolve(tabId,chatKey);
+  try{await tabs.update(row.tabId,{active:true});await windows.update(row.windowId,{focused:true})}catch{fail("CONNECTION_LOST")}
+  const current=await resolve(tabId,chatKey);
+  if(!current.active||current.windowId!==row.windowId)fail("UNKNOWN_STATE");
+  return {status:"TAB_ACTIVATED",tabId:current.tabId,chatKey:current.chatKey};
+ }
+ return {discover,resolve,focus};
+}

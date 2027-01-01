@@ -4,18 +4,36 @@ export function parseRequest(message,sender,extensionId,allowedUrls){
   if(!sender||sender.id!==extensionId||!allowedUrls.includes(sender.url)||sender.tab!==undefined)return {ok:false,error:"UNAUTHORIZED"};
   if(!message||typeof message!=="object"||Array.isArray(message)||message.version!==1||typeof message.type!=="string")return {ok:false,error:"INVALID_REQUEST"};
   const keys=Object.keys(message);
-  const allowed={"ui.status":[],"ui.settings.read":[],"ui.settings.save":["preferences"],"ui.backup.export":[],"ui.backup.preview":["text"],"ui.backup.apply":["token","confirmed"],"ui.commands.list":["language"],"ui.commands.preview":["id","language","variant"],"ui.commands.create":["name","text"],"ui.commands.edit":["id","name","text","revision"],"ui.commands.undo":["id"],"ui.commands.remove":["id","revision"],"ui.commands.favorite":["id","value"],"ui.commands.default":["id"],"ui.commands.prepare":["id","language","variant","text","revision"],"ui.builder.defaults":["language"],"ui.builder.preview":["config"],"ui.builder.prepare":["config","text","confirmed"],"ui.builder.save":["config","text","name","confirmed"],"ui.sessions.list":[],"ui.sessions.emergencyStop":[]};
+  const allowed={"ui.status":[],"ui.settings.read":[],"ui.settings.save":["preferences"],"ui.backup.export":[],"ui.backup.preview":["text"],"ui.backup.apply":["token","confirmed"],"ui.commands.list":["language"],"ui.commands.preview":["id","language","variant"],"ui.commands.create":["name","text"],"ui.commands.edit":["id","name","text","revision"],"ui.commands.undo":["id"],"ui.commands.remove":["id","revision"],"ui.commands.favorite":["id","value"],"ui.commands.default":["id"],"ui.commands.prepare":["id","language","variant","text","revision"],"ui.builder.defaults":["language"],"ui.builder.preview":["config"],"ui.builder.prepare":["config","text","confirmed"],"ui.builder.save":["config","text","name","confirmed"],"ui.sessions.list":[],"ui.sessions.emergencyStop":[],"ui.targets.list":[],"ui.targets.preview":["tabId","chatKey","language","variant"],"ui.targets.start":["tabId","chatKey","config"],"ui.targets.prepare":["tabId","chatKey","id","confirmed"],"ui.targets.change":["tabId","chatKey","id","action","confirmed"],"ui.targets.focus":["tabId","chatKey"],"ui.targets.save":["tabId","chatKey","settings","favorite"],"ui.targets.reset":["tabId","chatKey"],"ui.targets.copySettings":["source","targets"],"ui.targets.stopSelected":["keys"]};
   const extra=Object.hasOwn(allowed,message.type)?allowed[message.type]:null;
   if(!extra||keys.length!==2+extra.length||!["version","type",...extra].every(k=>Object.hasOwn(message,k)))return {ok:false,error:"INVALID_REQUEST"};
   return {ok:true};
 }
-export function createHandler({storage,provider,extensionId,allowedUrls,settingsStore,commandLibrary,sessions}){
+export function createHandler({storage,provider,extensionId,allowedUrls,settingsStore,commandLibrary,sessions,chatTargets}){
   return async (message,sender)=>{
     const parsed=parseRequest(message,sender,extensionId,allowedUrls);
     if(!parsed.ok)return parsed;
     try{
       if(message.type==="ui.status")return {ok:true,data:{state:createState(await storage.read()),capabilities:provider()}};
       if(!settingsStore)return {ok:false,error:"SETTINGS_UNAVAILABLE"};
+      if(message.type.startsWith("ui.targets.")){
+        if(!chatTargets)return {ok:false,error:"SETTINGS_UNAVAILABLE"};
+        const {tabId,chatKey,language,variant,config,id,confirmed,action,settings,favorite,source,targets,keys}=message;
+        let data;
+        switch(message.type){
+          case "ui.targets.list": data=await chatTargets.list();break;
+          case "ui.targets.preview": data=await chatTargets.preview(tabId,chatKey,language,variant);break;
+          case "ui.targets.start": data=await chatTargets.start(tabId,chatKey,config);break;
+          case "ui.targets.prepare": data=await chatTargets.prepare(tabId,chatKey,id,confirmed);break;
+          case "ui.targets.change": data=await chatTargets.change(tabId,chatKey,id,action,confirmed);break;
+          case "ui.targets.focus": data=await chatTargets.focus(tabId,chatKey);break;
+          case "ui.targets.save": data=await chatTargets.save(tabId,chatKey,settings,favorite);break;
+          case "ui.targets.reset": data=await chatTargets.reset(tabId,chatKey);break;
+          case "ui.targets.copySettings": data=await chatTargets.copySettings(source,targets);break;
+          case "ui.targets.stopSelected": data=await chatTargets.stopSelected(keys);break;
+        }
+        return {ok:true,data};
+      }
       if(message.type==="ui.sessions.list"||message.type==="ui.sessions.emergencyStop"){
         if(!sessions)return {ok:false,error:"SETTINGS_UNAVAILABLE"};
         const data=message.type==="ui.sessions.list"?await sessions.list():await sessions.emergencyStop();
@@ -59,7 +77,7 @@ export function createHandler({storage,provider,extensionId,allowedUrls,settings
         case "ui.backup.apply": return {ok:true,data:{revision:(await settingsStore.applyImport(message.token,message.confirmed)).revision}};
       }
     }catch(error){
-      const safe=new Set(["INVALID_RECORD","INVALID_BOOLEAN","INVALID_CHOICE","INVALID_NUMBER","INVALID_TEXT","INVALID_COMMAND","INVALID_CHAT_ID","INVALID_COLLECTION","DUPLICATE_COMMAND","UNSUPPORTED_SCHEMA","BACKUP_TOO_LARGE","INVALID_BACKUP","UNSUPPORTED_BACKUP","SETTINGS_TOO_LARGE","IMPORT_CONFIRMATION_REQUIRED","IMPORT_STALE","WRITE_UNVERIFIED","WRITE_CONFLICT","MIGRATION_BACKUP_CONFLICT","EMPTY_PROMPT","PROMPT_TOO_LONG","COMMAND_LIMIT","COMMAND_STALE","BUILTIN_IMMUTABLE","MISSING_COMMAND","UNDO_UNAVAILABLE","PREVIEW_MISMATCH","INVALID_BUILDER","BUILDER_CONFIRMATION_REQUIRED","SESSION_NOT_FOUND","SESSION_STALE","SESSION_EXISTS","SESSION_REVIEW_REQUIRED","SESSION_IDENTITY_CONFLICT","SESSION_CONFIRMATION_REQUIRED","SESSION_HALTED","INVALID_SESSION","INVALID_TRANSITION","MODE_BLOCKED","CLOCK_CHANGED","EVIDENCE_STALE","INVALID_EVIDENCE"]);
+      const safe=new Set(["INVALID_RECORD","INVALID_BOOLEAN","INVALID_CHOICE","INVALID_NUMBER","INVALID_TEXT","INVALID_COMMAND","INVALID_CHAT_ID","INVALID_COLLECTION","DUPLICATE_COMMAND","UNSUPPORTED_SCHEMA","BACKUP_TOO_LARGE","INVALID_BACKUP","UNSUPPORTED_BACKUP","SETTINGS_TOO_LARGE","IMPORT_CONFIRMATION_REQUIRED","IMPORT_STALE","WRITE_UNVERIFIED","WRITE_CONFLICT","MIGRATION_BACKUP_CONFLICT","EMPTY_PROMPT","PROMPT_TOO_LONG","COMMAND_LIMIT","COMMAND_STALE","BUILTIN_IMMUTABLE","MISSING_COMMAND","UNDO_UNAVAILABLE","PREVIEW_MISMATCH","INVALID_BUILDER","BUILDER_CONFIRMATION_REQUIRED","SESSION_NOT_FOUND","SESSION_STALE","SESSION_EXISTS","SESSION_REVIEW_REQUIRED","SESSION_IDENTITY_CONFLICT","SESSION_CONFIRMATION_REQUIRED","SESSION_HALTED","INVALID_SESSION","INVALID_TRANSITION","MODE_BLOCKED","CLOCK_CHANGED","EVIDENCE_STALE","INVALID_EVIDENCE","INVALID_TARGET","INVALID_TARGETS","DUPLICATE_TARGET","TAB_CLOSED","IDENTITY_CHANGED","PERMISSION_DENIED","CONNECTION_LOST","UNKNOWN_STATE"]);
       return {ok:false,error:message.type==="ui.status"?"STATE_UNAVAILABLE":safe.has(error?.message)?error.message:"SETTINGS_UNAVAILABLE"};
     }
   };

@@ -13,5 +13,9 @@
   "action": {
     "default_title": "OrkesTron Lite",
     "default_popup": "src/ui/popup.html"
-  }
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*"
+  ]
 }
