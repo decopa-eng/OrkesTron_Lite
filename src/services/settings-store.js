@@ -33,12 +33,16 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     if(previous===undefined)await writeChecked(MIGRATION_KEY,raw);
     try {
       await writeChecked(SETTINGS_KEY,next);
-      return envelope(await readKey(SETTINGS_KEY));
+      return next;
     } catch(error) {
       // If storage cannot be read, preserve the verified backup and report uncertainty.
       const actual=await readKey(SETTINGS_KEY);
       if(equal(actual,next))return envelope(actual);
-      if(!equal(actual,raw))await writeChecked(SETTINGS_KEY,raw);
+      if(equal(actual,raw))throw error;
+      let valid=false;
+      try{migrate(actual);valid=true}catch{}
+      if(valid||(actual&&typeof actual.schemaVersion==="number"&&actual.schemaVersion>SCHEMA_VERSION))fail("WRITE_CONFLICT");
+      await writeChecked(SETTINGS_KEY,raw);
       throw error;
     }
   }

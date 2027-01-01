@@ -105,3 +105,15 @@ test("T03 storage: property order, ambiguous completion and damaged write recove
   mode="future";await assert.rejects(n.saveChat(A,withLimit(83),true),/WRITE_CONFLICT/);
   assert.equal(f.map[SETTINGS_KEY].schemaVersion,99);
 });
+
+test("T03 migration does not overwrite a newer schema on ambiguous write",async()=>{
+  const data=defaultData();delete data.preferences.compact;
+  const old={schemaVersion:1,revision:7,data},f=fixture({[SETTINGS_KEY]:old});
+  const newer={schemaVersion:99,revision:8,data:{}};
+  const area={get:k=>f.area.get(k),async set(values){
+    if(Object.hasOwn(values,SETTINGS_KEY)){await f.area.set({[SETTINGS_KEY]:newer});return}
+    await f.area.set(values)
+  }};
+  await assert.rejects(createSettingsStore(area).read(),/WRITE_CONFLICT/);
+  assert.deepEqual(f.map[SETTINGS_KEY],newer);assert.deepEqual(f.map[MIGRATION_KEY],old);
+});
