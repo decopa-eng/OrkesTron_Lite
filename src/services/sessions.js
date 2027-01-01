@@ -3,6 +3,7 @@ import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecor
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
 import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
+import {RESPONSE_START_TIMEOUT_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
 const DISRUPTIONS=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","USAGE_LIMIT","UNKNOWN_STATE"]);
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
@@ -226,7 +227,28 @@ export function createSessions(store,{
   });
   waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
+ async function nextLocalDeadline(){
+  // Existing maps are the sole deadline source; no polling of stopped or manual-ready sessions.
+  if(!waits.size&&!proofs.size)return null;
+  const current=await store.read();let nearest=null;
+  for(const [key,w] of waits){
+   const cp=current.data.checkpoints[key];
+   if(!cp?.session||cp.session.id!==w.id||cp.session.phase!=="WAITING"){waits.delete(key);continue}
+   const r=await refresh(key,w.id);
+   if(r.cp.session.phase==="WAITING")nearest=nearest===null?r.remainingMs:Math.min(nearest,r.remainingMs);
+  }
+  for(const [key,p] of proofs){
+   const cp=current.data.checkpoints[key];
+   if(!cp?.session||cp.session.id!==p.sessionId||cp.session.phase!=="AWAITING_EVIDENCE"){proofs.delete(key);continue}
+   let now;try{now=clockSample(clock)}catch{now=null}
+   if(!now||evidenceExpired(p,now)){await disrupt({provider:"chatgpt",conversationId:key.slice(8),verified:true},p.sessionId,"UNKNOWN_STATE");continue}
+   const limit=["RESERVED","DELIVERED"].includes(p.stage)?RESPONSE_START_TIMEOUT_MS:MAX_SLOW_GAP_MS;
+   const remaining=Math.max(1,limit-(now.mono-p.last.mono)+1);nearest=nearest===null?remaining:Math.min(nearest,remaining);
+  }
+  return nearest;
+ }
  return {
+  nextLocalDeadline:()=>serial(()=>command(nextLocalDeadline)),
   start:(identity,config)=>serial(()=>command(()=>start(identity,config))),
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),
   resume:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"resume",confirmed))),

@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createLocalScheduler,ALARM_NAME} from "../src/services/local-scheduler.js";
+import {createDiagnostics,MAX_EVENTS,MAX_BYTES,MAX_AGE_MS} from "../src/services/diagnostics.js";
+test("T07-11 single alarm, no idle polling, stale and unrelated alarm harmless",async()=>{
+ let remaining=null,now=100000,reads=0;const calls=[];
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){reads++;return remaining}},alarms:{async create(n,x){calls.push(["create",n,x.when])},async clear(n){calls.push(["clear",n])}},clock:()=>now});
+ await s.sync();await s.sync();assert.deepEqual(calls,[["clear",ALARM_NAME]]);
+ remaining=5000;await s.sync();await s.sync();assert.deepEqual(calls.at(-1),["create",ALARM_NAME,105000]);
+ const before=reads;await s.onAlarm("foreign");assert.equal(reads,before);
+ remaining=null;now+=259200000;await s.onAlarm(ALARM_NAME);assert.equal(calls.filter(x=>x[0]==="create").length,1);
+});
+test("T07-11 unsupported or failing alarm does not create authority or retry loop",async()=>{
+ const faults=[];const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return 100}},alarms:{async create(){throw Error("unavailable")},async clear(){}},report:x=>faults.push(x)});
+ assert.equal((await s.sync()).status,"UNAVAILABLE");assert.deepEqual(faults,["SCHEDULER_UNAVAILABLE"]);
+ assert.equal((await createLocalScheduler({sessions:{async nextLocalDeadline(){return null}}}).sync()).status,"UNAVAILABLE");
+});
+test("T07-13 bounded private diagnostics, opt-in detail, expiry and clear",async()=>{
+ let now=1000000;const db={};const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+ const d=createDiagnostics({area,version:"0.0.1",clock:()=>now});
+ await d.record("READY",{detail:true});await d.record("https://private.example");assert.equal((await d.status()).count,0);
+ await d.record("CONNECTION_LOST");await d.record("CONNECTION_LOST");assert.equal((await d.status()).count,1);
+ await d.setEnabled(true);
+ for(let i=0;i<125;i++){now+=1000;await d.record(i%2?"READY":"PAUSED",{detail:true})}
+ const v=await d.export();assert.equal(v.events.length,MAX_EVENTS);assert.ok(new TextEncoder().encode(JSON.stringify(v)).length<MAX_BYTES);
+ assert.ok(v.events.every(x=>Object.keys(x).sort().join(",")==="at,code"));
+ now+=MAX_AGE_MS;assert.equal((await d.status()).count,0);
+ await d.record("STATE_UNAVAILABLE");await d.clear();assert.equal((await d.status()).count,0);
+ const bad=createDiagnostics({area:{async get(){throw Error("quota")}},version:"x"});assert.equal((await bad.status()).unavailable,true);
+});

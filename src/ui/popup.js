@@ -4,6 +4,7 @@ import {groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStar
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
 const t=text=>translate(language,text);
+function renderDiagnostics(p){$("diagnostic-enabled").checked=p.enabled===true;$("diagnostic-status").textContent=p.unavailable?t("Tanılama kullanılamıyor"):t("Yerel olay: ")+p.count;}
 function renderProtection(p){$("system-awake").checked=p.enabled;const labels={OFF:"Kapalı",REQUESTED:"Sistem uyanıklığı istendi",UNAVAILABLE:"Destek/izin yok",RELEASE_UNVERIFIED:"Güç bırakma doğrulanamadı"};$("protection-status").textContent=t("Korunan sekme: ")+p.protectedTabs+" · "+t(labels[p.powerStatus]??"Bilinmiyor")+(p.fault?" · "+t("Koruma doğrulanamadı; Edge sekme/enerji ayarını kontrol edin."):"");}
 let windowId=null;
 const names={IDLE:"Hazır",READY:"Yerel oturum hazır",WAITING:"Bekleme",AWAITING_EVIDENCE:"Kanıt bekleniyor",PAUSED:"Duraklatıldı",STOPPED:"Durduruldu",COMPLETE:"Tamamlandı",INTERVENTION_REQUIRED:"Müdahale gerekiyor",UNKNOWN_STATE:"Kimlik/durum bilinmiyor"};
@@ -57,7 +58,7 @@ function controls(){
  setDisabled("batch-start",busy||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
  for(const id of ["command-new","command-edit","command-undo","command-delete","command-favorite","command-default","builder-copy","builder-save","backup-preview","backup-export","backup-file","builder-reset"])setDisabled(id,busy);
  setDisabled("backup-apply",busy||!backupToken);
- $("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
+ for(const id of ["diagnostic-enabled","diagnostic-clear","diagnostic-export"])setDisabled(id,busy);$("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
 }
 function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}
@@ -93,6 +94,7 @@ async function refresh(){
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
  try{renderProtection(await api("ui.protection.status"))}catch(e){problem(e)}
+ if($("diagnostic-panel").open)try{renderDiagnostics(await api("ui.diagnostics.status"))}catch{}
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
@@ -199,6 +201,10 @@ bind("builder-save","click",()=>run(async()=>{if(!builderPreview)throw Error("PR
 function invalidateBackup(){backupToken=null;$("backup-summary").textContent="";controls()}
 bind("backup-text","input",invalidateBackup);
 bind("backup-file","change",()=>run(async()=>{const file=$("backup-file").files[0];if(!file)return;if(file.size>512*1024)throw Error("BACKUP_TOO_LARGE");$("backup-text").value=await file.text();invalidateBackup()},{reload:false}));
+bind("diagnostic-panel","toggle",()=>{if($("diagnostic-panel").open)void api("ui.diagnostics.status").then(renderDiagnostics).catch(problem)});
+bind("diagnostic-enabled","change",()=>run(async()=>renderDiagnostics(await api("ui.diagnostics.set",{enabled:$("diagnostic-enabled").checked})),{reload:false}));
+bind("diagnostic-clear","click",()=>run(async()=>renderDiagnostics(await api("ui.diagnostics.clear")),{reload:false}));
+bind("diagnostic-export","click",()=>run(async()=>{const data=await api("ui.diagnostics.export");if(data.unavailable)throw Error("DIAGNOSTICS_UNAVAILABLE");const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="orkestron-lite-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},{reload:false}));
 bind("backup-export","click",()=>run(async()=>{const text=await api("ui.backup.export");$("backup-text").value=text;invalidateBackup();const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="orkestron-lite-settings.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},{reload:false}));
 bind("backup-preview","click",()=>run(async()=>{invalidateBackup();const p=await api("ui.backup.preview",{text:$("backup-text").value});backupToken=p.token;const s=p.summary;$("backup-summary").textContent=t("Ayarlar değiştirilecek. Sohbet: ")+s.currentChats+" → "+s.incomingChats+t("; komut: ")+s.currentCommands+" → "+s.incomingCommands+t("; çakışan sohbet/komut: ")+s.overlappingChats+"/"+s.overlappingCommands+t(". Mevcut oturum kayıtları korunur.")},{reload:false}));
 bind("backup-apply","click",()=>run(async()=>{const token=backupToken;invalidateBackup();await api("ui.backup.apply",{token,confirmed:true})}));

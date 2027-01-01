@@ -61,12 +61,14 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   for(const item of items){
    const {tabId,chatKey,config}=item??{};
    try{
+    const result=await serial(async()=>{
     if(epoch!==stopEpoch)fail("SESSION_HALTED");
     if(config?.confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
     const p=await preview(tabId,chatKey,config.language,config.variant);
     if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||Object.keys(p.settings).some(k=>p.settings[k]!==config.expectedSettings[k]))fail("PREVIEW_MISMATCH");
     if(epoch!==stopEpoch)fail("SESSION_HALTED");
-    out.push({chatKey,ok:true,data:await start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant})});
+    return start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant});
+    });out.push({chatKey,ok:true,data:result});
    }catch(e){out.push({chatKey,ok:false,error:typeof e?.message==="string"&&/^[A-Z_]{1,64}$/.test(e.message)?e.message:"SETTINGS_UNAVAILABLE"})}
   }
   return out;
@@ -98,7 +100,7 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   list:()=>serial(list),
   preview:(tabId,key,language,variant)=>serial(()=>preview(tabId,key,language,variant)),
   start:(tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");return start(tabId,key,config)})},
-  batchStart:items=>{const epoch=stopEpoch;return serial(()=>batchStart(items,epoch))},
+  batchStart:items=>{const epoch=stopEpoch;return batchStart(items,epoch)},
   emergencyStop:()=>{stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
   prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
   change:(tabId,key,id,action,confirmed)=>{const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
@@ -108,7 +110,7 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey)).finally(()=>protection?.sync())}),
-  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
+  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
   onPermissionRemoved:()=>serial(scan)
  };
 }

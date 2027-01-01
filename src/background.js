@@ -8,6 +8,8 @@ import { createTabAdapter } from "./adapters/chatgpt/tabs.js";
 import { createChatTargets } from "./services/chat-targets.js";
 import {createBrowserStatus} from "./services/browser-status.js";
 import {createProtection} from "./services/protection.js";
+import {createLocalScheduler} from "./services/local-scheduler.js";
+import {createDiagnostics} from "./services/diagnostics.js";
 
 const settingsStore=createSettingsStore(chrome.storage.local);
 const commandLibrary=createCommandLibrary(settingsStore);
@@ -16,6 +18,8 @@ const adapter=createTabAdapter({tabs:chrome.tabs,windows:chrome.windows,permissi
 const protection=createProtection({tabs:chrome.tabs,permissions:chrome.permissions,getPower:()=>chrome.power,local:chrome.storage.local,session:chrome.storage.session,sessions});
 const chatTargets=createChatTargets({adapter,store:settingsStore,sessions,library:commandLibrary,protection});
 const browserStatus=createBrowserStatus({action:chrome.action,notifications:chrome.notifications,area:chrome.storage.local,store:settingsStore,sessions,iconUrl:chrome.runtime.getURL("src/ui/icon48.png")});
+const diagnostics=createDiagnostics({area:chrome.storage.local,version:chrome.runtime.getManifest().version});
+const scheduler=createLocalScheduler({sessions,alarms:chrome.alarms,report:code=>diagnostics.record(code)});
 const handle=createHandler({
   storage:localStore(chrome.storage.local),
   settingsStore,
@@ -23,12 +27,13 @@ const handle=createHandler({
   sessions,
   chatTargets,
   protection,
+  diagnostics,
   provider:capabilities,
   extensionId:chrome.runtime.id,
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
-  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok)void browserStatus.report(result.error)},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE")});
+  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok){void browserStatus.report(result.error);void diagnostics.record(result.error)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
   return true;
 });
 
@@ -39,8 +44,10 @@ chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(re
 chrome.permissions.onRemoved.addListener(()=>{void protection.sync();chatTargets.onPermissionRemoved().catch(()=>{}).then(()=>protection.sync())});
 chrome.permissions.onAdded.addListener(()=>{void protection.sync()});
 
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync()}});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync();void scheduler.sync()}});
 chrome.runtime.onStartup.addListener(()=>{void browserStatus.sync()});
 chrome.runtime.onInstalled.addListener(()=>{void browserStatus.sync()});
 void browserStatus.sync();
 void protection.sync();
+chrome.alarms?.onAlarm?.addListener(a=>{void scheduler.onAlarm(a.name)});
+void scheduler.sync();

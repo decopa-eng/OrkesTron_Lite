@@ -5,7 +5,7 @@ import { join,dirname,normalize } from "node:path";
 const read=p=>readFileSync(p,"utf8");
 test("manifest and runtime boundaries",()=>{
  const m=JSON.parse(read("manifest.json")),p=JSON.parse(read("package.json"));
- assert.equal(m.manifest_version,3);assert.deepEqual(m.permissions,["storage","sidePanel","notifications"]);assert.equal(m.side_panel.default_path,m.action.default_popup);assert.ok(existsSync(m.icons["48"]));
+ assert.equal(m.manifest_version,3);assert.deepEqual(m.permissions,["storage","sidePanel","notifications","alarms"]);assert.equal(m.side_panel.default_path,m.action.default_popup);assert.ok(existsSync(m.icons["48"]));
  assert.deepEqual(m.host_permissions,["https://chatgpt.com/*","https://chat.openai.com/*"]);assert.equal(m.content_scripts,undefined);assert.deepEqual(m.optional_permissions,["power"]);assert.ok(!m.permissions.includes("tabs")&&!m.permissions.includes("scripting"));
  assert.ok(existsSync(m.background.service_worker));assert.ok(existsSync(m.action.default_popup));
  assert.equal(p.dependencies,undefined);

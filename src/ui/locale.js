@@ -1,4 +1,11 @@
 const EN=Object.freeze({
+  "Teknik tanılama":"Technical diagnostics",
+  "Ayrıntılı yerel durum kaydı (isteğe bağlı)":"Detailed local status recording (optional)",
+  "Yalnız teknik kod ve zaman; sohbet metni veya kimliği yok. En çok 100 olay, 64 KiB, 24 saat.":"Technical code and time only; no chat text or identity. At most 100 events, 64 KiB, 24 hours.",
+  "Tanılama dışa aktar":"Export diagnostics",
+  "Tanılamayı temizle":"Clear diagnostics",
+  "Tanılama kullanılamıyor":"Diagnostics unavailable",
+  "Yerel olay: ":"Local events: ",
   "Etkin oturumlarda bilgisayar uykusunu önle (isteğe bağlı)":"Prevent system sleep during active sessions (optional)",
   "Ekran kapanabilir. Pil tüketimi artabilir. Zorunlu uyku engellenemez.":"The display can turn off. Battery use may increase. Forced sleep cannot be prevented.",
   "Sekme koruması dondurmayı garanti etmez. Edge performans ayarlarında ChatGPT’yi uyku istisnasına ekleyebilirsiniz.":"Tab protection cannot guarantee prevention of freezing. You can add ChatGPT to Edge sleeping-tab exceptions.",

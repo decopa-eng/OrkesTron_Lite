@@ -6,7 +6,8 @@
   "permissions": [
     "storage",
     "sidePanel",
-    "notifications"
+    "notifications",
+    "alarms"
   ],
   "background": {
     "service_worker": "src/background.js",
