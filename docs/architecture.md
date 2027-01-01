@@ -65,3 +65,5 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - T08 yazım revizyonu kontrolü; eski görünüm geçerli yeni ayarı ezmez. Pano metni DOM textarea normalizasyonundan bağımsız özgün metindir. Sekme izni reddedilse de yerel kütüphane/oluşturucu erişilebilir. Tarayıcı DOM testi yerel HTTP fixture, gerçek UI modülleri ve gerçek yerel servisler, sentetik Chrome/clipboard; Edge saha kabulü değildir.
 
 - Toplu kopya, gösterilen kaynak ayarı değişmişse o hedefte reddedilir; önceki başarılı hedef sonuçları korunur. Kişisel komut editörü yüklenen taslak revizyonunu tutar; liste yenileme eski taslağı yetkilendirmez. Beklenmeyen durdurma depolama hatası güvenlik kilidi oluşturur, fakat geçersiz/eski kullanıcı kontrolü diğer oturumları kilitlemez.
+
+- Açık kontrol merkezi, ilgili tarayıcı metadata/izin ve yerel kayıt olaylarını birleştirerek yenilenir; sürekli sorgulama yok. Girdi düzenlenirken yenileme ertelenir ve odak çıkışında uygulanır. Toplu kopya kaynağı ve kopyalanacak alanlar görünür.

@@ -22,6 +22,9 @@ const adapter=createTabAdapter({tabs:{async query(){return [...tabs.values()]},a
 const targets=createChatTargets({adapter,store,sessions,library}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
 const handler=createHandler({storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets});
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender)};
+const event=()=>{const listeners=[];return {addListener:f=>listeners.push(f),emit:(...args)=>listeners.forEach(f=>f(...args))}};
+globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event()};
+globalThis.chrome.permissions={onRemoved:event(),onAdded:event()};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;
 try{
@@ -45,8 +48,9 @@ try{
  $("builder-panel").open=true;await until(()=>$("builder-output").value.length>0,"builder preview");
  change("builder-task","audit");await until(()=>$("builder-warnings").textContent.includes("atlandı"),"builder read only");
  $("builder-name").value="Builder test";click("builder-save");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Builder test")&&!$("start").disabled,"builder save");
- tabs.delete(2);click("refresh");await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"closed tab");
- allowed=false;click("refresh");await until(()=>$("target-panel").hidden&&!$("builder-save").disabled,"permission loss");check(!$("error").hidden,"permission error");
+ tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
+ tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
+ allowed=false;chrome.permissions.onRemoved.emit({origins:["https://chatgpt.com/*"]});await until(()=>$("target-panel").hidden&&!$("builder-save").disabled,"permission loss");check(!$("error").hidden,"permission error");
  check($("library-command").options.length>=10,"library independent of tabs");
  result.textContent="PASS";
 }catch(e){result.textContent="FAIL: "+e.message}

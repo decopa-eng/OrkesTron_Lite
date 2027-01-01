@@ -46,6 +46,7 @@ function controls(){
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
  setDisabled("batch-copy",busy||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?"Ayarı kopyala ("+[...selected].filter(k=>k!==primary).length+" hedef)":"Ayarı seçililere kopyala";$("batch-copy").title=r?"Kaynak: "+(r.title||"Seçili sohbet")+"; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod ve ses":"Önce kaynak sohbet seçin";
+ $("batch-copy-note").textContent=r&&[...selected].some(k=>k!==primary)?"Kaynak: "+(r.title||"Seçili sohbet")+" · İşaretli diğer sohbetlere komut, tur, gecikme, mod ve ses kopyalanır.":"";
  setDisabled("batch-start",busy||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
  for(const id of ["command-new","command-edit","command-undo","command-delete","command-favorite","command-default","builder-copy","builder-save","backup-preview","backup-export","backup-file","builder-reset"])setDisabled(id,busy);
  setDisabled("backup-apply",busy||!backupToken);
@@ -93,9 +94,9 @@ async function run(fn,{reload=true}={}){
  if(busy)return;
  const active=document.activeElement,focusKey=active?.dataset?.focusKey,focusId=active?.id;
  busy=true;controls();renderList();
- try{await fn();if(reload)await refresh()}
+ try{await fn();if(reload){refreshQueued=false;await refresh()}}
  catch(e){problem(e)}
- finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued){refreshQueued=false;void run(async()=>{}, {reload:true})}}
+ finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
 function chooseTarget(key){if(busy)return;primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
 function saveTarget(){
@@ -179,5 +180,27 @@ bind("backup-file","change",()=>run(async()=>{const file=$("backup-file").files[
 bind("backup-export","click",()=>run(async()=>{const text=await api("ui.backup.export");$("backup-text").value=text;invalidateBackup();const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="orkestron-lite-settings.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},{reload:false}));
 bind("backup-preview","click",()=>run(async()=>{invalidateBackup();const p=await api("ui.backup.preview",{text:$("backup-text").value});backupToken=p.token;const s=p.summary;$("backup-summary").textContent="Ayarlar değiştirilecek. Sohbet: "+s.currentChats+" → "+s.incomingChats+"; komut: "+s.currentCommands+" → "+s.incomingCommands+"; çakışan sohbet/komut: "+s.overlappingChats+"/"+s.overlappingCommands+". Mevcut oturum kayıtları korunur."},{reload:false}));
 bind("backup-apply","click",()=>run(async()=>{const token=backupToken;invalidateBackup();await api("ui.backup.apply",{token,confirmed:true})}));
-if(chrome.storage?.onChanged)chrome.storage.onChanged.addListener((changes,area)=>{if(area!=="local"||!changes["ol.settings"])return;if(busy){refreshQueued=true;return}if(document.activeElement?.matches("input:not([type=checkbox]),textarea,select"))return;void run(async()=>{})});
+// Event-driven refresh. Never overwrite an in-progress field edit or poll the page.
+let refreshTimer=null;
+function editing(){return !!document.activeElement?.matches("input:not([type=checkbox]),textarea:not([readonly]),select")}
+function requestRefresh(){
+ refreshQueued=true;
+ if(busy||editing()||refreshTimer!==null)return;
+ refreshTimer=setTimeout(()=>{
+  refreshTimer=null;
+  if(busy||editing())return;
+  refreshQueued=false;void run(async()=>{});
+ },80);
+}
+document.addEventListener("focusout",()=>{if(refreshQueued)setTimeout(requestRefresh,0)});
+const knownTab=id=>view?.rows?.some(r=>r.tabId===id);
+const chatUrl=url=>typeof url==="string"&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url);
+chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"])requestRefresh()});
+chrome.tabs?.onUpdated?.addListener((id,change,tab)=>{
+ if((knownTab(id)||chatUrl(change?.url)||chatUrl(tab?.url))&&["url","pendingUrl","title","status","discarded"].some(k=>Object.hasOwn(change??{},k)))requestRefresh();
+});
+chrome.tabs?.onRemoved?.addListener(id=>{if(knownTab(id))requestRefresh()});
+chrome.tabs?.onReplaced?.addListener((added,removed)=>{if(knownTab(removed))requestRefresh()});
+chrome.permissions?.onRemoved?.addListener(requestRefresh);
+chrome.permissions?.onAdded?.addListener(requestRefresh);
 await run(async()=>{await refresh();loadLibraryForm();await resetBuilder()},{reload:false});
