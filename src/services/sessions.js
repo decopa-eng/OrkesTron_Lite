@@ -22,6 +22,8 @@ export function createSessions(store,{
  const update=fn=>store.updateSessionState(fn);
  const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
  const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key)};
+ const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()};
+ async function safetyWrite(fn){try{return await fn()}catch(error){if(!["SESSION_NOT_FOUND","SESSION_STALE","INVALID_TRANSITION"].includes(error?.message))latchStorageFailure();throw error}}
  function checked(d,key,id){
   const cp=d.checkpoints[key];
   assert(cp&&cp.chatKey===key&&cp.session,"SESSION_NOT_FOUND");
@@ -289,13 +291,13 @@ export function createSessions(store,{
   clearLocal(key);clearLocal(dest);return summary(next.data.checkpoints[dest]);
  }
  // Cancel is a reduction of authority, independent of host permission or target availability.
- async function invalidateHandoffs(force=false){
+ async function invalidateHandoffs(force=false){return safetyWrite(async()=>{
   const current=await store.read();
   if(!Object.values(current.data.checkpoints).some(cp=>cp.transfer?.pending&&(force||cp.session.reason!=="ROLLOVER_UNCERTAIN")))return;
   // Explicit interruption invalidates any prior UI revision, even on a previously uncertain handoff.
   // Never abandon the reserved master or authorize a new target during interruption.
   await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([key,cp])=>[key,cp.transfer?.pending?transition(cp,"INTERVENTION_REQUIRED","ROLLOVER_UNCERTAIN"):cp]))}));
- }
+ })}
  async function cancelRollover(identity,id,operationId){
   const key=verifiedChat(identity);
   let next;
@@ -313,21 +315,21 @@ export function createSessions(store,{
  }
  async function suspend(identity,id){
   const key=verifiedChat(identity);
-  const next=await update(d=>{
+  const next=await safetyWrite(()=>update(d=>{
    const cp=checked(d,key,id);
    if(!ACTIVE.has(cp.session.phase))return d;
    return replace(d,key,cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED","TAB_SUSPENDED"));
-  });
+  }));
   waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
  async function disrupt(identity,id,reason){
   assert(DISRUPTIONS.has(reason),"INVALID_TRANSITION");
   const key=verifiedChat(identity);
-  const next=await update(d=>{
+  const next=await safetyWrite(()=>update(d=>{
    const cp=checked(d,key,id);
    if(!ACTIVE.has(cp.session.phase))return d;
    return replace(d,key,transition(cp,"INTERVENTION_REQUIRED",cp.session.phase==="AWAITING_EVIDENCE"?"UNCERTAIN_OUTCOME":reason));
-  });
+  }));
   waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
  async function nextLocalDeadline(){

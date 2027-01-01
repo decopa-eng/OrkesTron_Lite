@@ -51,7 +51,11 @@ export function createBrowserStatus({action,notifications,area,store,sessions,ic
    if(fault&&old.fault!==fault)events.push({kind:"ERROR",sound:prefs.defaults.sound});
    const next={seen,fault};
    // At-most-once attempt: write dedup state before invoking native notification.
-   if(JSON.stringify(old)!==JSON.stringify(next))await area.set({[KEY]:next});
+   if(JSON.stringify(old)!==JSON.stringify(next)){
+    try{await area.set({[KEY]:next})}catch{/* A lost acknowledgement is resolved only by readback. */}
+    const actual=await readLedger();
+    if(actual.fault!==next.fault||Object.keys(actual.seen).length!==Object.keys(next.seen).length||!Object.keys(next.seen).every(k=>Object.hasOwn(actual.seen,k)&&actual.seen[k]===next.seen[k]))return;
+   }
    if(prefs.visualNotifications)for(const e of events)await notify(e.kind,lang,e.sound);
   }catch{/* Badge and durable local session state remain usable if notifications fail. */}
  }

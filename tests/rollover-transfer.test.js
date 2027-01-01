@@ -189,3 +189,12 @@ test("T10 reserved rollover is review-only in recovery, not a resumable checkpoi
  const f=fixture(false),a=await f.start();await f.begin(a);
  assert.deepEqual(await f.store.recover(identity(1)),{status:"INTERVENTION_REQUIRED"});
 });
+
+test("T07 failed interruption write latches authority after reconnection",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a);f.rows.set(2,f.tab(2));
+ const cfg={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ f.fail("before");await assert.rejects(f.targets.onConnectionLost());f.targets.onConnectionRestored();
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),cfg),/SESSION_HALTED/);
+ assert.equal((await f.s.status(identity(1),a.id)).count,0);
+ await f.s.emergencyStop();assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
+});

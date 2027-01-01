@@ -183,3 +183,24 @@ test("T07-12 offline stops active sessions without rearming; title events do not
  await f.targets.list();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/CONNECTION_LOST/);
  f.targets.onConnectionRestored();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/INVALID_TRANSITION/);
 });
+
+test("T07 selected stop fences an in-flight local preparation without stopping other master",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.start(2,bk);
+ let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r),original=f.sessions.prepare;
+ f.sessions.prepare=async(...args)=>{const result=await original(...args);enter();await gate;return result};
+ const pending=f.targets.prepare(1,ak,a.id,true);await entered;
+ const stop=f.targets.stopSelected([ak]);release();
+ await assert.rejects(pending,/SESSION_HALTED/);await stop;
+ const list=await f.sessions.list();assert.equal(list.find(s=>s.id===a.id).phase,"STOPPED");assert.equal(list.find(s=>s.id===b.id).phase,"READY");
+});
+test("T07 pause fences queued resume and offline during a start never returns ready",async()=>{
+ const f=fixture(),a=await f.start();await f.targets.change(1,ak,a.id,"pause",false);
+ const resume=f.targets.change(1,ak,a.id,"resume",true),pause=f.targets.change(1,ak,a.id,"pause",false);
+ await assert.rejects(resume,/SESSION_HALTED/);await assert.rejects(pause,/INVALID_TRANSITION/);
+ let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r),original=f.sessions.start;
+ f.sessions.start=async(...args)=>{const result=await original(...args);enter();await gate;return result};
+ const pending=f.start(2,bk);await entered;const loss=f.targets.onConnectionLost();release();
+ await assert.rejects(pending,/CONNECTION_LOST/);await loss;
+ const view=await f.targets.list();assert.equal(view.offline,true);assert.equal(view.sessions.find(s=>s.chatKey===bk).phase,"INTERVENTION_REQUIRED");
+ f.targets.onConnectionRestored();assert.equal((await f.targets.list()).offline,false);
+});

@@ -10,10 +10,11 @@ function identityForKey(key){
 }
 export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false}){
  let known=new Map(),tail=Promise.resolve(),stopEpoch=0,offline=globalThis.navigator?.onLine===false;
- const requireConnected=()=>{if(offline)fail("CONNECTION_LOST")};const batches=new Set(),handoffs=new Set();
- const cancelHandoffs=keys=>{for(const h of handoffs)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
- const queueHandoff=(source,dest,fn,ids={})=>{const h={source,dest,...ids,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
+ const requireConnected=()=>{if(offline)fail("CONNECTION_LOST")};const batches=new Set(),pendingActions=new Set();
+ const cancelActions=keys=>{for(const h of pendingActions)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
+ const queueAction=(source,dest,fn,ids={})=>{const h={source,dest,...ids,canceled:false,epoch:stopEpoch};pendingActions.add(h);return serial(()=>fn(h)).finally(()=>pendingActions.delete(h))};
  const canceled=h=>h.canceled||h.epoch!==stopEpoch;
+ const guard=h=>{requireConnected();if(canceled(h))fail("SESSION_HALTED")};
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
   const open=new Set(rows.filter(x=>x.identity).map(x=>x.chatKey));
@@ -51,21 +52,23 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
   const handoffs=manualRollover?Object.entries(r.data.checkpoints).filter(([key,cp])=>cp.chatKey===key&&cp.transfer?.pending).map(([,cp])=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>!offline&&row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
-  return {revision:r.revision,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
+  return {revision:r.revision,offline,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
   const row=await target(tabId,key),r=await store.read();
   const selected=r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults;
   return {...previewCommand(r.data,selected.commandId,language,variant),revision:r.revision,chatKey:row.chatKey,tabId:row.tabId,settings:selected};
  }
- async function start(tabId,key,config){
-  requireConnected();const row=await target(tabId,key);requireConnected();
+ async function start(tabId,key,config,h){
+  guard(h);const row=await target(tabId,key);guard(h);
   const result=await sessions.start(row.identity,config,row.scope);
+  guard(h);
   // Navigation/closure during the durable write must not leave a falsely ready target.
   const fresh=await target(tabId,key);
+  guard(h);
   if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,result.id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
-  return result;
+  guard(h);return result;
  }
  async function batchStart(items,epoch){
   if(!Array.isArray(items)||!items.length||items.length>500||new Set(items.map(x=>x?.chatKey)).size!==items.length)fail("INVALID_TARGETS");
@@ -79,31 +82,31 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
     const p=await preview(tabId,chatKey,config.language,config.variant);
     if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||JSON.stringify(settings(p.settings))!==JSON.stringify(settings(config.expectedSettings)))fail("PREVIEW_MISMATCH");
     if(epoch!==stopEpoch||canceled.has(chatKey))fail("SESSION_HALTED");
-    return start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant});
+    return start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant},{epoch,get canceled(){return canceled.has(chatKey)}});
     });out.push({chatKey,ok:true,data:result});
    }catch(e){out.push({chatKey,ok:false,error:typeof e?.message==="string"&&/^[A-Z_]{1,64}$/.test(e.message)?e.message:"SETTINGS_UNAVAILABLE"})}
   }
   return out;}finally{batches.delete(canceled)}
  }
- async function prepare(tabId,key,id,confirmed){
-  requireConnected();const row=await target(tabId,key);requireConnected();
+ async function prepare(tabId,key,id,confirmed,h){
+  guard(h);const row=await target(tabId,key);guard(h);
   const prepared=await sessions.prepare(row.identity,id,confirmed,row.scope);
-  const fresh=await target(tabId,key);
+  guard(h);const fresh=await target(tabId,key);guard(h);
   if(prepared.rolloverScope&&fresh.scope!==prepared.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   return {...prepared,tabId:row.tabId,delivery:"NOT_SENT",providerState:"UNKNOWN"};
  }
- async function change(tabId,key,id,action,confirmed){
+ async function change(tabId,key,id,action,confirmed,h){
   if(action==="stop"||action==="pause"||action==="dismiss"){
    // These can only reduce/clear existing local state, even when its tab is closed.
    const identity=identityForKey(key);
    try{if(action==="stop")return await sessions.stop(identity,id);if(action==="pause")return await sessions.pause(identity,id);return await sessions.dismissIntervention(identity,id,confirmed)}finally{if(protection)await protection.sync()}
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
-  requireConnected();const row=await target(tabId,key);requireConnected();const result=await sessions.resume(row.identity,id,confirmed,row.scope);
-  const fresh=await target(tabId,key);
+  guard(h);const row=await target(tabId,key);guard(h);const result=await sessions.resume(row.identity,id,confirmed,row.scope);
+  guard(h);const fresh=await target(tabId,key);guard(h);
   if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
-  return result;
+  guard(h);return result;
  }
  // User-controlled local handoff; never creates, navigates, reads, or sends a chat.
  async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},h){
@@ -135,20 +138,20 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  return {
   list:()=>serial(list),
   preview:(tabId,key,language,variant)=>serial(()=>preview(tabId,key,language,variant)),
-  start:(tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");return start(tabId,key,config)})},
+  start:(tabId,key,config)=>queueAction(key,key,h=>start(tabId,key,config,h)),
   batchStart:items=>{const epoch=stopEpoch;return batchStart(items,epoch)},
   emergencyStop:()=>{stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
-  prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
-  change:(tabId,key,id,action,confirmed)=>{if(action==="stop")for(const h of handoffs)if((h.source===key||h.dest===key)&&h.masterId===id)h.canceled=true;const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
+  prepare:(tabId,key,id,confirmed)=>queueAction(key,key,h=>prepare(tabId,key,id,confirmed,h),{masterId:id}),
+  change:(tabId,key,id,action,confirmed)=>{if(action==="resume")return queueAction(key,key,h=>change(tabId,key,id,action,confirmed,h),{masterId:id});if(action==="stop"||action==="pause")for(const h of pendingActions)if((h.source===key||h.dest===key)&&h.masterId===id)h.canceled=true;return serial(()=>change(tabId,key,id,action,confirmed))},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
-  reserveRollover:(tabId,key,id,config)=>queueHandoff(key,key,h=>reserveRollover(tabId,key,id,config,h),{masterId:id}),
-  transferRollover:(sourceKey,id,tabId,key,config)=>queueHandoff(sourceKey,key,h=>transferRollover(sourceKey,id,tabId,key,config,h),{masterId:id,operationId:config.operationId}),
-  cancelRollover:(sourceKey,id,operationId)=>{for(const h of handoffs)if(h.source===sourceKey&&h.masterId===id&&h.operationId===operationId)h.canceled=true;return serial(()=>sessions.cancelRollover(identityForKey(sourceKey),id,operationId).finally(()=>protection?.sync()))},
+  reserveRollover:(tabId,key,id,config)=>queueAction(key,key,h=>reserveRollover(tabId,key,id,config,h),{masterId:id}),
+  transferRollover:(sourceKey,id,tabId,key,config)=>queueAction(sourceKey,key,h=>transferRollover(sourceKey,id,tabId,key,config,h),{masterId:id,operationId:config.operationId}),
+  cancelRollover:(sourceKey,id,operationId)=>{for(const h of pendingActions)if(h.source===sourceKey&&h.masterId===id&&h.operationId===operationId)h.canceled=true;return serial(()=>sessions.cancelRollover(identityForKey(sourceKey),id,operationId).finally(()=>protection?.sync()))},
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
-  stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelHandoffs(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
+  stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelActions(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
   onConnectionLost:()=>{offline=true;stopEpoch++;return serial(async()=>{try{await sessions.invalidateHandoffs(true);await reconcile([],"CONNECTION_LOST")}finally{if(protection)await protection.failSafe()}})},
   onConnectionRestored:()=>{offline=false}, // A connectivity hint never resumes a session.

@@ -1,4 +1,6 @@
 const EN=Object.freeze({
+  "Çevrimdışı — ":"Offline — ",
+  "Güvenlik durdurması — ":"Safety stop — ",
   "Sohbet uzunluk sınırı; oturumu inceleyin.":"Conversation length limit; review the session.",
   "Limit türü bilinmiyor; oturum durdu.":"Unknown limit type; session stopped.",
   " sohbet, ":" chats, ",

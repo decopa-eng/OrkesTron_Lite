@@ -52,13 +52,13 @@ function renderList(){
  if(focused)for(const el of list.querySelectorAll("[data-focus-key]"))if(el.dataset.focusKey===focused){el.focus({preventScroll:true});break}
 }
 function controls(){
- const r=row(),phase=sessionPhase(r);
+ const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true;
  $("target-panel").hidden=!r;
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
- setDisabled("start",busy||invalidSettings||!canStart(r,manualAvailable())||!preview||preview.status!=="READY");
+ setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable())||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
- setDisabled("resume",busy||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsManual(r?.session?.settings,manualAvailable()));
+ setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsManual(r?.session?.settings,manualAvailable()));
  const p=r?.settings?.rollover,active=r?.session?.settings?.rollover;
  $("rollover-unavailable").hidden=!(p?.enabled&&!supportsManual(r.settings,manualAvailable())||active?.enabled&&!supportsManual(r.session.settings,manualAvailable()));
  for(const id of rolloverFields)setDisabled(id,busy||!r?.chatKey||id!=="rollover-enabled"&&!$("rollover-enabled").checked);
@@ -66,20 +66,20 @@ function controls(){
  $("rollover-seconds-box").hidden=!$("rollover-enabled").checked||!$("rollover-time").checked;
  $("rollover-actions").hidden=!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm";
  $("rollover-begin").textContent=t(stopForLimit()?"Limit nedeniyle durdur":"Devir için duraklat");
- setDisabled("rollover-begin",busy||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!stopForLimit()&&(invalidSettings||!$("rollover-safe").checked));
+ setDisabled("rollover-begin",busy||offline||halted||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!stopForLimit()&&(invalidSettings||!$("rollover-safe").checked));
  setDisabled("rollover-safe",busy||phase!=="READY"||active?.enabled!==true||stopForLimit());
  setDisabled("rollover-limit-kind",busy||phase!=="READY"||active?.enabled!==true);
  for(const id of ["handoff-source","handoff-candidate","handoff-new","handoff-context","handoff-safe"])setDisabled(id,busy);
- setDisabled("handoff-commit",busy||!handoff()||!candidate()||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked));
+ setDisabled("handoff-commit",busy||offline||!handoff()||!candidate()||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked));
  setDisabled("handoff-cancel",busy||!handoff());
  setDisabled("stop",busy||!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)&&!r?.session?.rolloverPending);
  setDisabled("dismiss",busy||phase!=="INTERVENTION_REQUIRED"||!r?.session?.id);
- setDisabled("copy",busy||phase!=="READY"||!r?.session?.id);
+ setDisabled("copy",busy||offline||halted||phase!=="READY"||!r?.session?.id);
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
  setDisabled("batch-copy",busy||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");
  $("batch-copy-note").textContent=r&&[...selected].some(k=>k!==primary)?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t(" · İşaretli diğer sohbetlere komut, tur, gecikme, mod, ses ve devir tercihi kopyalanır."):"";
- setDisabled("batch-start",busy||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
+ setDisabled("batch-start",busy||offline||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
  for(const id of ["command-new","command-edit","command-undo","command-delete","command-favorite","command-default","builder-copy","builder-save","backup-preview","backup-export","backup-file","builder-reset"])setDisabled(id,busy);
  setDisabled("backup-apply",busy||!backupToken);
  for(const id of ["diagnostic-enabled","diagnostic-clear","diagnostic-export"])setDisabled(id,busy);$("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
@@ -88,7 +88,7 @@ function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}
  const s=r.session,settings=r.settings;
  $("target-heading").textContent=r.title||t("Seçili sohbet");
- $("target-status").textContent=(t(names[sessionPhase(r)]??"Bilinmiyor"))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"");
+ $("target-status").textContent=(view?.offline?t("Çevrimdışı — "):"")+(s?.halted?t("Güvenlik durdurması — "):"")+(t(names[sessionPhase(r)]??"Bilinmiyor"))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"");
  const items=library.items.map(c=>[c.id,(library.favorites.includes(c.id)?"★ ":"")+(library.recent.includes(c.id)?"↶ ":"")+(c.code?c.code+" — ":"")+c.name]);
  if(!items.some(([k])=>k===settings.commandId))items.unshift([settings.commandId,t("Eksik komut — yeniden seçin")]);
  options("command",items,settings.commandId);

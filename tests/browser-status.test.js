@@ -59,3 +59,12 @@ test("T10 sender context rejects foreign origin, nested frames and mismatched ta
  assert.equal(parseRequest(m,{...s,origin:"https://chatgpt.com"},"test",[url]).error,"UNAUTHORIZED");
  assert.equal(parseRequest(m,{...s,tab:{url:"https://chatgpt.com/"}},"test",[url]).error,"UNAUTHORIZED");
 });
+
+test("T09 notification attempts require verified dedup write, including lost acknowledgement",async()=>{
+ const data=defaultData(),db={},shown=[];let mode="drop";
+ const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(mode==="drop")return;Object.assign(db,structuredClone(v));if(mode==="ack")throw Error("lost ack")}};
+ const args={area,store:{async read(){return {data}}},sessions:{async list(){return [{chatKey:"a",id:"one",phase:"COMPLETE",settings:{sound:true}}]}},action:{async setBadgeBackgroundColor(){},async setBadgeText(){},async setTitle(){}},notifications:{async getPermissionLevel(){return "granted"},async create(x){shown.push(x)}}};
+ await createBrowserStatus(args).sync();assert.equal(shown.length,0);
+ mode="ack";await createBrowserStatus(args).sync();assert.equal(shown.length,1);
+ mode="ok";await createBrowserStatus(args).sync();assert.equal(shown.length,1);
+});
