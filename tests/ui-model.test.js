@@ -14,3 +14,9 @@ test("T08 filtered selection, stale target and large valid limits",()=>{
  for(const x of ["","0","-1","1.5","1e3","9007199254740992"])assert.throws(()=>positiveInteger(x),/INVALID_NUMBER/);
  assert.equal(sessionPhase(rows[0]),"IDLE");
 });
+
+test("R07 incomplete imported rollover cannot look ready to start",()=>{
+ const r=row(1,"a","Alpha",{settings:{mode:"manual",rollover:{enabled:true}}});
+ assert.equal(canStart(r),false);
+ assert.equal(canStart({...r,settings:{...r.settings,rollover:{enabled:false}}}),true);
+});

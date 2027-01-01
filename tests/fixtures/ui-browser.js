@@ -101,6 +101,9 @@ try{
  click("open-page");await until(()=>standalone==="chrome-extension://fixture/src/ui/popup.html","standalone API fixture");
  change("language","tr");await until(()=>document.documentElement.lang==="tr"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"Turkish restored");
  check($("emergency").textContent==="Tümünü durdur","Turkish static restored");
+ const oldPolicy=(await store.read()).data.chats[key].settings;await store.saveChat(identity,{...oldPolicy,rollover:{...oldPolicy.rollover,enabled:true}},false);
+ await until(()=>$("start").disabled&&!$("rollover-unavailable").hidden&&!$("rollover-disable").disabled,"R07 unavailable imported policy shown");
+ click("rollover-disable");await until(()=>$("rollover-unavailable").hidden&&!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled===false,"R07 explicit disable restores manual start");
  const saved=(await store.read()).data.preferences;check(saved.fontScale===1.5&&saved.theme==="dark"&&saved.compact===true,"durable appearance");
  // Isolated CSS viewport, no duplicate application execution.
  const iframe=document.createElement("iframe");iframe.style.cssText="width:320px;height:900px;border:0;position:absolute;left:-10000px";document.body.append(iframe);

@@ -1,12 +1,13 @@
 // Pure policy only. A due decision is never creation, send, or resume authority.
 const KEYS=["enabled","length","turns","turnInterval","time","seconds","method"];
 const fail=code=>{throw Error(code)};
+const plain=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nonnegative=n=>Number.isSafeInteger(n)&&n>=0;
 export const MAX_ACTIVE_SECONDS=Math.floor(Number.MAX_SAFE_INTEGER/1000);
 export function defaultRollover(){return {enabled:false,length:true,turns:false,turnInterval:10,time:false,seconds:21600,method:"confirm"}}
 export function rolloverPolicy(v){
- if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==KEYS.length||!KEYS.every(k=>Object.hasOwn(v,k)))fail("INVALID_RECORD");
+ if(!plain(v)||Object.keys(v).length!==KEYS.length||!KEYS.every(k=>Object.hasOwn(v,k)))fail("INVALID_RECORD");
  if(!["enabled","length","turns","time"].every(k=>typeof v[k]==="boolean"))fail("INVALID_BOOLEAN");
  if(!positive(v.turnInterval)||!positive(v.seconds)||v.seconds>MAX_ACTIVE_SECONDS)fail("INVALID_NUMBER");
  if(!["confirm","auto"].includes(v.method))fail("INVALID_CHOICE");
@@ -15,19 +16,19 @@ export function rolloverPolicy(v){
 export function firstSegment(){return {index:1,startCount:0,activeMs:0}}
 export function segmentRecord(v,count){
  const keys=["index","startCount","activeMs"];
- if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==keys.length||!keys.every(k=>Object.hasOwn(v,k))||!positive(v.index)||!nonnegative(v.startCount)||!nonnegative(v.activeMs)||!nonnegative(count)||v.startCount>count||v.index===1&&v.startCount!==0)fail("INVALID_SESSION");
+ if(!plain(v)||Object.keys(v).length!==keys.length||!keys.every(k=>Object.hasOwn(v,k))||!positive(v.index)||!nonnegative(v.startCount)||!nonnegative(v.activeMs)||!nonnegative(count)||v.startCount>count||v.index===1&&v.startCount!==0)fail("INVALID_SESSION");
  return {index:v.index,startCount:v.startCount,activeMs:v.activeMs};
 }
 export function rolloverEstimate(goal,interval){
  if(!positive(goal)||!positive(interval))fail("INVALID_NUMBER");
- const chats=Math.floor((goal-1)/interval)+1;
- return {chats,rollovers:chats-1,lastTurns:goal-(chats-1)*interval};
+ const n=BigInt(goal),step=BigInt(interval),chats=(n-1n)/step+1n;
+ return {chats:Number(chats),rollovers:Number(chats-1n),lastTurns:Number(n-(chats-1n)*step)};
 }
 // Count only consecutive, verified active samples. No catch-up through sleep,
 // pauses, clock jumps or long observation gaps. Persist only via the session writer.
 export function activeElapsed(segment,previous,current,{maxGapMs=5000}={}){
  const s=segmentRecord(segment,Number.MAX_SAFE_INTEGER);
- if(!positive(maxGapMs))fail("INVALID_NUMBER");
+ if(!positive(maxGapMs)||maxGapMs>5000)fail("INVALID_NUMBER");
  const valid=o=>o&&Number.isFinite(o.mono)&&o.mono>=0&&Number.isFinite(o.wall)&&o.active===true&&o.verified===true&&typeof o.binding==="string"&&o.binding.length>0;
  if(!valid(previous)||!valid(current)||previous.binding!==current.binding)return s;
  const mono=current.mono-previous.mono,wall=current.wall-previous.wall;

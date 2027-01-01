@@ -49,3 +49,12 @@ test("R07 current session holds immutable policy and one total; production canno
  await assert.rejects(s.reserveFixture(identity,a.id),/ROLLOVER_REQUIRED/);
  assert.equal((await s.status(identity,a.id)).settings.rollover.turnInterval,1);
 });
+
+test("R07 exact large estimates and forged policy or unbounded clock sample rejected",()=>{
+ for(const interval of [2,3,7,10,51,1000,Number.MAX_SAFE_INTEGER-1]) {
+  const goal=Number.MAX_SAFE_INTEGER,n=BigInt(goal),step=BigInt(interval),c=(n-1n)/step+1n;
+  assert.deepEqual(rolloverEstimate(goal,interval),{chats:Number(c),rollovers:Number(c-1n),lastTurns:Number(n-(c-1n)*step)});
+ }
+ assert.throws(()=>rolloverPolicy(Object.assign(Object.create({inherited:true}),policy)),/INVALID_RECORD/);
+ assert.throws(()=>activeElapsed(firstSegment(),null,null,{maxGapMs:86400000}),/INVALID_NUMBER/);
+});

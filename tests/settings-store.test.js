@@ -142,3 +142,17 @@ test("R07 backups only copy policy, legacy v1 import defaults safely and current
  await s.applyImport(p.token,true);assert.equal((await s.read()).data.preferences.defaults.rollover.enabled,false);assert.equal((await s.recover(A)).count,3);
  delete b.data.preferences.defaults.rollover;await assert.rejects(s.prepareImport(JSON.stringify(b)),/INVALID_RECORD/);
 });
+
+test("R07 policy copy/reset/import preserves active master snapshot, cannot overwrite it with legacy checkpoint",async()=>{
+ const f=fixture(),s=f.open(),snap=withLimit(50);
+ await s.saveChat(A,{...snap,rollover:{...snap.rollover,enabled:true,turns:true,turnInterval:5}},true);
+ await s.updateSessionState(d=>({...d,checkpoints:{...d.checkpoints,[bk]:{chatKey:bk,count:11,settings:snap,session:{id:"master-b",text:"Original",phase:"PAUSED",reason:"NONE",pending:null},segment:{index:2,startCount:10,activeMs:1000}}}}));
+ const before=structuredClone((await s.read()).data.checkpoints[bk]);
+ await s.copySettings(A,[B]);assert.equal((await s.read()).data.chats[bk].settings.rollover.enabled,true);
+ await s.resetChat(B);assert.deepEqual((await s.read()).data.checkpoints[bk],before);
+ const b=await s.exportBackup();assert.ok(!b.includes("master-b")&&!b.includes("startCount"));
+ const pr=await s.prepareImport(b);await s.applyImport(pr.token,true);assert.deepEqual((await s.read()).data.checkpoints[bk],before);
+ await assert.rejects(s.saveCheckpoint(B,0,snap),/SESSION_EXISTS/);
+ await assert.rejects(s.updateSessionState(d=>({...d,checkpoints:{...d.checkpoints,[ak]:{...before,chatKey:ak}}})),/SESSION_IDENTITY_CONFLICT/);
+ assert.deepEqual((await s.read()).data.checkpoints[bk],before);
+});
