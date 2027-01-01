@@ -2,7 +2,7 @@
 
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
-Revizyon: OLP-001-R04 · önceki plan ve kullanıcı onaylı kapsam korunur  
+Revizyon: OLP-001-R05 · önceki plan ve kullanıcı onaylı kapsam korunur  
 Durum: **PLAN HAZIR — UYGULAMA BEKLİYOR** · Uygulama turları 0/12 · RELEASE_READY=false  
 Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
@@ -14,7 +14,14 @@ Başlangıç: T01. Bu dosya güncel çalışma durumu ve kabul kayıtları için
 - Profesyonel komut kütüphanesi (OP-01 ULTIMATE, OP-02 DEVELOPMENT, OP-03 AUDIT, OP-04 DEBUG, OP-05 PERFORMANCE, OP-06 RELEASE, OP-07 EXECUTION, OP-08 FINAL CHECK, OP-09 TURBO, OP-10 RESEARCH); kişisel komutlar, favori, varsayılan, sohbet bazlı seçim, düzenleme, ek talimat, dinamik oluşturucu, arka planda katmanlı deterministik birleştirme, tamlık/uzunluk kontrolü, yerel kaydetme, JSON yedekleme. Denetim ve araştırma gibi profiller kullanıcı yetkisini genişletmez; komutlar performans garantisi değildir. TR ana dil, EN hazır komut karşılıkları.
 - Tek ana kontrol merkezi, Edge'in yerel yan paneli (sayfayı örtmeden), akıllı araç çubuğu simgesi/rozet, gerektiğinde popup veya ayrı kontrol sayfası. Yan panel desteği yoksa örtmeyen alternatif; web sayfasına örtücü panel eklenmez. Varsayılan sade görünüm, isteğe bağlı dinamik oluşturucu. Komut hazırlama ve gönderme izni birbirinden ayrı.
 - Modülerlik: sorumluluklar, veri sözleşmeleri ve test sınırları ayrı; değişiklik etkisi mümkün olan en dar kapsamda tutulur. Aşırı parçalama ve gereksiz soyutlama yok. Vanilla JS/CSS/HTML; üretimde harici bağımlılık yok. Test araçları yalnız geliştirme zamanında olabilir.
-- Depo şu an herkese açık. Özel ana depo kaynaklarının veya varlıklarının açık depoya aktarım yetkisi/lisansı T01'de teyit edilir; doğrulanmazsa özel kaynak yayımlanmaz ve kullanıcı kontrollü bağımsız bileşenlere öncelik verilir. Kişisel sohbet metni, kimlik, token, anahtar veya gerçek yedek depoya konmaz. Ana OrkesTron deposuna yazılmaz.
+- Depo herkese açık, ana OrkesTron deposu özeldir. Kullanıcı 2027-01-01 tarihinde kendi OrkesTron kaynaklarının Lite geliştirmesinde yeniden kullanılmasına izin verdi. Kullanıcıya ait ve yeniden yayımlama yetkisi bulunan kod/varlık doğrudan kullanılabilir; üçüncü taraf bileşenlerin kaynak ve lisans koşulları ayrıca korunur. Yetkisi belirsiz üçüncü taraf içerik açık depoya kopyalanmaz; uygun lisanslı alternatif veya özgün uygulama tercih edilir. Kişisel sohbet metni, kimlik, token, anahtar veya gerçek yedek depoya konmaz. Ana OrkesTron deposuna yazılmaz.
+
+### Kaynak yeniden kullanım politikası (OLP-001-R05)
+
+- Kullanıcı kendi evinde kişisel kullanım için geliştirdiğini ve daha önce birlikte oluşturulan OrkesTron kodunun yeniden kullanılmasına izin verdiğini bildirdi. Bu izin kullanıcının yetkili olduğu özgün kod için kaydedilir; üçüncü taraf haklarını veya lisans yükümlülüklerini ortadan kaldırmaz. Açık GitHub deposu dağıtım niteliği taşır; kişisel kullanım amacı tek başına üçüncü taraf kodunu yayımlama izni değildir.
+- Referans erişimi doğrulandı: decopa-eng/Orkestron özel; decopa-eng/OrkesTron_Lite açık; her ikisinde okuma/yazma yetkisi mevcut. 5.3.0 referans commit 3367046f44fe533a1baa692f66c4a0f67d1e980b, manifest blob 074b6ce7b04a34d05a6904a2ec43c05834f85209, manifest sürümü 5.3.0, 55 dosya blob'u. Ağaçta LICENSE/COPYING/NOTICE/third-party adında dosya bulunmadı; bu üçüncü taraf kodu olmadığını veya hakların devredildiğini kanıtlamaz.
+- T01'de yalnız gerçekten yeniden kullanılacak parçalar için kısa kaynak/köken/izin kaydı; mevcut kullanıcıya ait bileşenler gereksiz yeniden yazılmaz. İnternetten uygun kod alınırsa lisans ve gerekli bildirimler korunur; lisansı belirsiz veya uyumsuz parçalar kopyalanmaz. Harici çalışma zamanı bağımlılığı yasağı, gizlilik, hizmet koşulları ve güvenlik kontrolleri değişmez.
+- Kullanıcı kaynak kullanımına izin vermiştir; bu izin yeni ürünün nihai yayın kabulü veya otomatik devam yönteminin uygunluk kanıtı değildir. Bu tur kaynak kodu aktarılmadı; T01-02 kısmen doğrulandı, seçilecek parçaların köken kontrolü sonraki uygulama adımında yapılır.
 
 ### Devam sayısı politikası (OLP-001 kapsam güncellemesi)
 
@@ -104,11 +111,11 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 ## 3. Uygulama paketleri ve eksiksiz kabul matrisi
 
-12 paket, 55 alt görev, 55 benzersiz kabul kimliği. Her görev başlangıçta OPEN. Bu liste gereksinim ve kabul için tek ana kaynaktır; T01'de yeniden sıfırdan plan yazılmaz. T01 yalnız referans, izin, mekanizma ve ortamı kanıtlar ve gerekirse belgeli kapsam değişikliğini kullanıcıya sunar.
+12 paket, 55 alt görev, 55 benzersiz kabul kimliği. Görev durumları aşağıdaki matris ve kanıt kayıtlarında izlenir. Bu liste gereksinim ve kabul için tek ana kaynaktır; T01'de yeniden sıfırdan plan yazılmaz. T01 yalnız referans, izin, mekanizma ve ortamı kanıtlar ve gerekirse belgeli kapsam değişikliğini kullanıcıya sunar.
 
 | Paket | Hedef | Bağımlılık / giriş | Alt görev | Durum | PASS |
 |---|---|---|---:|---|---|
-| T01 | Kaynak temeli ve gereksinim | — | 5 | OPEN | 0/5 |
+| T01 | Kaynak temeli ve gereksinim | — | 5 | IN_PROGRESS | 0/5 |
 | T02 | Modüler temel | T01 | 4 | OPEN | 0/4 |
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | OPEN | 0/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | OPEN | 0/4 |
@@ -135,7 +142,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
 | T01-01 | 5.3.0 referansını sabitle | AC-T01-01 | Kaynak commit/tree/manifest sürümü ve ilgili dosya envanteri okunabilir; kullanıcı saha bildirimi ayrı; kaynak kodu yayınlanmaz | S | OPEN |
-| T01-02 | Yayın ve yeniden kullanım yetkisi | AC-T01-02 | Lisans/izin durumu ve kamuya açık repo riski kaydedilir; izin doğrulanmadan özel kod/varlık aktarımı yok; bağımsız yazım yolu belirlenir; izin veya lisans belirsizse kayıtlı BLOCKED; bağımsız kullanıcı kontrollü çalışma ilerleyebilir; kaynak aktarım izni varsayılmaz | S | OPEN |
+| T01-02 | Yayın ve yeniden kullanım yetkisi | AC-T01-02 | Kullanıcının kendi koduna ilişkin izni ve açık depo riski kayıtlı; yeniden kullanılacak parçaların kökeni kontrol edilir; üçüncü taraf lisans/atıf koşulları korunur; belirsiz parça aktarılmaz, uygun alternatif veya özgün uygulama seçilir; kişisel veri ve gizli bilgi yayımlanmaz; kaynak aktarım yetkisi kapsamı aşılmaz | S | IN_PROGRESS |
 | T01-03 | Desteklenen entegrasyon kararı | AC-T01-03 | ChatGPT için güncel resmi belge/koşul, izinli mekanizma ve yetki sınırı kaydedilir; otomatik yol kanıtlanamıyorsa BLOCKED kararı; DOM sözleşmesi varsayılmaz; manuel alternatif ayrı | S | OPEN |
 | T01-04 | Gereksinim ve kabul envanteri | AC-T01-04 | Bu plandaki tüm görevler, NEG ve politikalar kimlikli; plan değişikliği yetkisi ve kapsam belirli; her kriterin kanıt yeri belli | S | OPEN |
 | T01-05 | Uygulama araçları ve test sınırı | AC-T01-05 | GitHub yazma, yerel araç/test/ZIP aktarım olanakları ve Edge saha erişimi ayrı kaydedilir; olmayan imkan için gerçekçi BLOCKED veya NOT_TESTED; repo public, yalnız izinli içerik; otomatik destek bulunamaması ayrı ürün blokajı | S | OPEN |
@@ -282,7 +289,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - Kapsam güncellemesi: kullanıcı onaylı sade UX politikası ve ölçülebilir kabul hedefleri eklendi; T01 matrisine aktarılacak, T03/T04/T06/T08/T09 uygulama ve T10/T12 doğrulama kapsamı genişletildi. Paket sayısı değişmedi. Uygulama henüz yapılmadı.
 - Kapsam güncellemesi: kullanıcı onaylı kapsam dışı özellikler NEG-01–NEG-12, Feature Gate ve mühendislik ilkeleri OLP-POL-001–003 olarak eklendi; T01/T10/T11 ve uygulama sözleşmesine bağlandı. Mevcut işlevler ve 12 paket korundu. Uygulama henüz yapılmadı.
 - OLP-001-R04: 55 alt görev / 55 kabul kimliği; son dayanıklılık/UX önerileri ve beş plan incelemesi eklendi. Uygulama durumu 0/55 AC PASS, 0/12 paket PASS; üretim kodu ve ürün testi yok.
-- Sonraki: T01-01 (uygulamaya geçiş komutuyla). RELEASE_READY=false.
+- OLP-001-R05: kullanıcıya ait kaynakların yeniden kullanım izni kaydedildi; repo erişimi, görünürlük ve 5.3.0 manifest sürümü doğrulandı. AC-T01-02 IN_PROGRESS (seçilecek parçaların köken incelemesi bekliyor). Uygulama 0/55 PASS, 0/12 PASS; üretim kodu yok.
+- Sonraki: T01-01 ve kalan gerekli T01 hazırlıkları; uygun yerel kapsamda T02 kodlaması. RELEASE_READY=false.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
@@ -296,10 +304,10 @@ Bu kayıt planın hazırlanması ve beş ardışık düzeltme geçişini belgele
 | 4 — Ölçülebilir kabul ve test ekonomisi | Her işe AC kimliği, kanıt türü, kaynak/artefakt kimliği, beklenen-gözlenen sonuç ve durum zorunlu kılındı; yerel ve saha kanıtları ayrıldı; işlem sayısı ve performans ölçümü netleştirildi; gereksiz tekrar testleri engellendi. |
 | 5 — Yürütülebilirlik ve yayın kapısı | T07 canlı kabulü ile T12 önkoşulu arasındaki potansiyel döngü kaldırıldı; yerel hazır/engelli ayrımı, RC ile nihai ZIP ve değişen kaynak sonrası hedefli kabul tanımlandı. Yapısal kontrol: 12 paket, 55 benzersiz görev ve kabul kimliği, 12 NEG grubu, 3 politika; tüm görevler OPEN. |
 
-Kalan gerçek önkoşullar: 5.3.0 özel kaynakların açık depoya aktarım izni/lisansı, desteklenen otomatik ve Onaylı mekanizmanın doğrulanması, mevcut geliştirme/artefakt araçlarının kontrolü, son kullanıcı Edge saha erişimi ve nihai yayın yetkisi. Bunlar başarı olarak işaretlenmemiştir. Plan gözden geçirme sonucu yeni ürün modülü veya geliştirme paketi eklenmedi.
+Kalan gerçek önkoşullar: 5.3.0 yeniden kullanılacak parçaların köken/üçüncü taraf lisans kontrolü (kullanıcının kendi koduna izni kayıtlı), desteklenen otomatik ve Onaylı mekanizmanın doğrulanması, mevcut geliştirme/artefakt araçlarının kontrolü, son kullanıcı Edge saha erişimi ve nihai yayın yetkisi. Bunlar başarı olarak işaretlenmemiştir. Plan gözden geçirme sonucu yeni ürün modülü veya geliştirme paketi eklenmedi.
 
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
 - OpenAI kullanım koşulları: https://platform.openai.com/terms-of-use
-- 5.3.0 kaynak kimliği ve yayın yetkisi T01'de kaynak depodan doğrulanacak; özel veri veya yetkisiz kaynak bu açık depoya kopyalanmayacak.
+- 5.3.0 kaynak commit ve manifest kimliği R05'te doğrulandı; T01 kaynak envanterini ve seçilecek parçaların kökenini tamamlar. Özel veri veya yetkisiz kaynak bu açık depoya kopyalanmayacak.
