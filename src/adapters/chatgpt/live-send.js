@@ -10,14 +10,14 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
  try{
   const marker=Symbol.for("ol.confirmed-operation");
   const route=()=>["https://chatgpt.com","https://chat.openai.com"].includes(expected.origin)&&loc.origin===expected.origin&&loc.pathname.replace(/\/$/,"")===expected.path&&doc.readyState==="complete"&&doc.defaultView.navigator.onLine!==false;
-  function cleanup(){const owned=doc.defaultView[marker];if(owned?.id===operationId){owned.controller.abort();doc.defaultView.clearTimeout(owned.timeout);delete doc.defaultView[marker]}}
+  function cleanup(){const owned=doc.defaultView[marker];if(owned?.id===operationId){owned.controller.abort();owned.observer?.disconnect();doc.defaultView.clearTimeout(owned.timeout);delete doc.defaultView[marker]}}
   if(action==="cleanup"){cleanup();return {status:"CLEANED"}}
   if(action==="observe"&&(doc.defaultView[marker]?.id!==operationId||doc.defaultView[marker].interrupted))return unknown();
   if((action==="sample"||action==="submit")&&doc.defaultView[marker])return unknown();
   const visible=e=>{const s=doc.defaultView.getComputedStyle(e);return !e.closest('[inert],[hidden],[aria-hidden="true"]')&&e.getClientRects().length>0&&s.visibility==="visible"&&s.display!=="none"&&s.opacity!=="0"};
   const shown=(q,root=doc)=>Array.from(root.querySelectorAll(q)).filter(visible);
   const blocked=()=>shown('[role="alert"],[role="alertdialog"],[aria-modal="true"],[data-testid="error-message"],[data-testid="rate-limit-message"],[data-testid="conversation-limit-message"]').length>0;
-  function inspect(){
+  function inspect(verifyOwn=false){
    if(!route()||blocked())return null;
    const editors=shown('#prompt-textarea,[data-testid="prompt-textarea"]');
    if(editors.length!==1)return null;
@@ -44,7 +44,7 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
    const user=last[0].role==="user"?last[0]:last[1]?.role==="user"?last[1]:null;
    // Equality only, for the newly submitted user message, never an assistant body.
    let match=false;
-   if(action==="observe"&&user&&user.id!==baseline){
+   if(verifyOwn&&user&&user.id!==baseline){
     const bodies=user.e.querySelectorAll(".whitespace-pre-wrap");
     match=bodies.length===1&&bodies[0].textContent===prompt;
    }
@@ -52,16 +52,38 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
    const empty=draft===""||editor.tagName!=="TEXTAREA"&&editor.textContent===""&&draft==="\n";
    return {editor,form,draft,empty,send:sends[0],enabled:enabled(sends[0]),generating:stops.length===1,role:last[0].role,turn:last[0].id,user:user?.id??"",match,finished};
   }
-  const first=inspect();if(!first)return unknown();
-  if(action==="sample"||action==="observe")return {status:"OK",role:first.role,turn:first.turn,user:first.user,match:first.match,generating:first.generating,ready:!first.generating&&first.empty&&(action!=="observe"||first.finished),draft:first.empty?"empty":"occupied"};
-  if(action!=="submit"||!first.empty||first.generating||first.role!=="assistant"||first.turn!==baseline||typeof prompt!=="string"||!prompt||prompt.length>4000)return unknown();
+  const first=inspect(action==="observe");if(!first)return unknown();
+  if(action==="sample"||action==="observe"){
+   const out={status:"OK",role:first.role,turn:first.turn,user:first.user,match:first.match,generating:first.generating,ready:!first.generating&&first.empty&&first.finished,draft:first.empty?"empty":"occupied"};
+   const seen=action==="observe"?doc.defaultView[marker]?.generation:null;
+   if(seen&&first.role==="assistant"&&first.turn===seen.turn&&first.user===seen.user&&first.match){
+    const age=doc.defaultView.performance.now()-seen.mono,wallAge=Date.now()-seen.wall;
+    if(age>=0&&age<=5000&&wallAge>=0&&Math.abs(age-wallAge)<=2000)out.started={turn:seen.turn,user:seen.user,age,wallAge};
+   }
+   return out;
+  }
+  if(action!=="submit"||!first.empty||first.generating||!first.finished||first.role!=="assistant"||first.turn!==baseline||typeof prompt!=="string"||!prompt||prompt.length>4000)return unknown();
+  // Install an intervention fence before the first asynchronous authorization.
+  // No keystrokes or message content retained, and no provider traffic.
+  const controller=new doc.defaultView.AbortController(),owned={id:operationId,controller,interrupted:false,timeout:null,observer:null,generation:null,clicked:false};
+  doc.defaultView[marker]=owned;
+  const interrupt=e=>{if(e.isTrusted)owned.interrupted=true};
+  const inEditor=e=>e.target===first.editor||first.editor.contains(e.target);
+  doc.addEventListener("input",e=>{if(inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.addEventListener("beforeinput",e=>{if(inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.addEventListener("click",e=>{if(e.target?.closest?.('button[data-testid="stop-button"],button[data-testid="send-button"],button[data-testid*="regenerate"],button[data-testid*="edit-message"]'))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.addEventListener("keydown",e=>{if(e.key==="Enter"&&inEditor(e))interrupt(e)},{capture:true,signal:controller.signal});
+  doc.defaultView.addEventListener("pagehide",cleanup,{once:true,signal:controller.signal});
+  owned.timeout=doc.defaultView.setTimeout(cleanup,600000);
+  const stillOwned=()=>doc.defaultView[marker]===owned&&!owned.interrupted;
   // Background grants a single exact document-bound attempt, after durable reservation.
   const grant=await chrome.runtime.sendMessage({version:1,type:"live.authorize",operationId});
-  if(grant?.ok!==true)return unknown();
-  const fresh=inspect();if(doc.defaultView[marker]||!fresh||fresh.editor!==first.editor||!fresh.empty||fresh.generating||fresh.role!=="assistant"||fresh.turn!==baseline)return unknown();
+  if(grant?.ok!==true||!stillOwned())return unknown();
+  const fresh=inspect();if(!fresh||fresh.editor!==first.editor||!fresh.empty||fresh.generating||!fresh.finished||fresh.role!=="assistant"||fresh.turn!==baseline||fresh.user!==first.user)return unknown();
   // Only the empty editor; never select, replace or clear a user's draft.
   fresh.editor.focus();
-  if(doc.activeElement!==fresh.editor)return unknown();
+  if(doc.activeElement!==fresh.editor||!stillOwned())return unknown();
+  const focused=inspect();if(!focused||focused.editor!==fresh.editor||!focused.empty||focused.generating||!focused.finished||focused.turn!==baseline||focused.user!==first.user)return unknown();
   if(fresh.editor.tagName==="TEXTAREA"){
    const setter=Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype,"value")?.set;
    if(!setter)return unknown();setter.call(fresh.editor,prompt);fresh.editor.dispatchEvent(new doc.defaultView.Event("input",{bubbles:true}));
@@ -69,28 +91,38 @@ export async function livePageAction(expected,action,prompt,baseline,operationId
   // Let the normal editor update its send control; no timeout-driven submission.
   await Promise.resolve();
   const filled=inspect();
-  if(!filled||filled.editor!==fresh.editor||filled.draft!==prompt||filled.generating||filled.turn!==baseline||!filled.enabled)return unknown();
+  if(!stillOwned()||!filled||filled.editor!==fresh.editor||filled.draft!==prompt||filled.generating||!filled.finished||filled.turn!==baseline||filled.user!==first.user||!filled.enabled)return unknown();
   // Recheck the single grant immediately before click, so a queued stop can revoke it.
   const commit=await chrome.runtime.sendMessage({version:1,type:"live.commit",operationId});
-  if(commit?.ok!==true)return unknown();
+  if(commit?.ok!==true||!stillOwned())return unknown();
   const final=inspect();
-  if(!final||final.editor!==fresh.editor||final.draft!==prompt||final.generating||final.turn!==baseline||!final.enabled)return unknown();
-  // Detect direct user intervention without collecting keystrokes or message content.
-  if(doc.defaultView[marker])return unknown();
-  const controller=new doc.defaultView.AbortController(),owned={id:operationId,controller,interrupted:false,timeout:null};
-  doc.defaultView[marker]=owned;
-  const interrupt=e=>{if(e.isTrusted)owned.interrupted=true};
-  doc.addEventListener("input",e=>{if(e.target===final.editor||final.editor.contains(e.target))interrupt(e)},{capture:true,signal:controller.signal});
-  doc.addEventListener("click",e=>{if(e.target?.closest?.('button[data-testid="stop-button"],button[data-testid="send-button"],button[data-testid*="regenerate"],button[data-testid*="edit-message"]'))interrupt(e)},{capture:true,signal:controller.signal});
-  doc.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.target===final.editor||final.editor.contains(e.target)))interrupt(e)},{capture:true,signal:controller.signal});
-  doc.defaultView.addEventListener("pagehide",cleanup,{once:true,signal:controller.signal});
-  owned.timeout=doc.defaultView.setTimeout(cleanup,600000);
+  if(!final||final.editor!==fresh.editor||final.draft!==prompt||final.generating||!final.finished||final.turn!==baseline||final.user!==first.user||!final.enabled)return unknown();
+  // Capture a genuine short generation between background samples. Only changes to
+  // controls or turn containers qualify; token/character-data updates are ignored.
+  const relevant='button[data-testid="stop-button"],[data-message-author-role],[data-message-id]';
+  const matches=n=>n.nodeType===1&&(n.matches(relevant)||!!n.querySelector(relevant));
+  const capture=()=>{
+   if(!stillOwned()||!owned.clicked||owned.generation)return;
+   const v=inspect(true);
+   if(v?.generating&&v.role==="assistant"&&v.turn!==baseline&&v.user&&v.user!==first.user&&v.match&&v.empty)
+    owned.generation={turn:v.turn,user:v.user,mono:doc.defaultView.performance.now(),wall:Date.now()};
+  };
+  owned.observer=new doc.defaultView.MutationObserver(records=>{
+   if(records.some(r=>r.type==="attributes"||[...r.addedNodes,...r.removedNodes].some(matches)))capture();
+  });
+  owned.observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-message-id","data-message-author-role","data-testid","disabled","aria-disabled","hidden","aria-hidden"]});
+  owned.clicked=true;
   final.send.click();
+  capture();
   return {status:"ATTEMPTED"};
- }catch{return unknown()}
+ }catch{return unknown()}finally{
+  // An unsuccessful pre-click path must not leave a page reservation behind.
+  if(action==="submit"){const m=Symbol.for("ol.confirmed-operation"),o=doc.defaultView[m];if(o?.id===operationId&&!o.clicked){o.controller.abort();o.observer?.disconnect();doc.defaultView.clearTimeout(o.timeout);delete doc.defaultView[m]}}
+ }
 }
 function snapshot(v){
- if(!v||v.status!=="OK"||Object.keys(v).length!==8||!["user","assistant"].includes(v.role)||!token(v.turn)||!(v.user===""||token(v.user))||!["empty","occupied"].includes(v.draft)||!["match","generating","ready"].every(k=>typeof v[k]==="boolean")||v.ready&&(v.generating||v.draft!=="empty"))fail("LIVE_PROBE_UNAVAILABLE");
+ if(!v||v.status!=="OK"||Object.keys(v).length!==8+(Object.hasOwn(v,"started")?1:0)||!["user","assistant"].includes(v.role)||!token(v.turn)||!(v.user===""||token(v.user))||!["empty","occupied"].includes(v.draft)||!["match","generating","ready"].every(k=>typeof v[k]==="boolean")||v.ready&&(v.generating||v.draft!=="empty"))fail("LIVE_PROBE_UNAVAILABLE");
+ if(v.started!==undefined){const e=v.started;if(!e||Object.keys(e).length!==4||!token(e.turn)||!token(e.user)||e.turn!==v.turn||e.user!==v.user||v.role!=="assistant"||!v.match||!Number.isFinite(e.age)||!Number.isFinite(e.wallAge)||e.age<0||e.age>5000||e.wallAge<0||Math.abs(e.age-e.wallAge)>2000)fail("INVALID_EVIDENCE")}
  return v;
 }
 export function createLiveSend({adapter,permissions,execute,sessions,extensionId,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
@@ -121,14 +153,17 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
     const s=snapshot((await read(t,"observe",t.docId)).result);
     if(s.draft!=="empty")fail("UNCERTAIN_OUTCOME");
     const event=(kind,o)=>({kind,...t.op,deliveryId:t.op.operationId,observation:o});
+    // A page-side event is a real earlier observation, not a synthetic current generating flag.
+    const captured=!s.generating&&s.started?{mono:clock.monotonic()-s.started.age,wall:clock.wall()-s.started.wallAge}:null;
+    const startedSample=(role,turn)=>{const o=observation(t,{...s,generating:true,ready:false},role,turn);return captured?{...o,...captured}:o};
     if(proof.stage==="RESERVED"&&s.turn!==t.baseline){
      if(!s.match||!s.user||s.user===t.baseline||s.user===t.baselineUser)fail("UNCERTAIN_OUTCOME");
-     proof=advanceEvidence(proof,event("DELIVERED",observation(t,s,"user",s.user)));
+     proof=advanceEvidence(proof,event("DELIVERED",captured?startedSample("user",s.user):observation(t,s,"user",s.user)));
     }
     if(proof.stage!=="RESERVED"&&(!s.match||s.user!==proof.deliveredTurn))fail("UNCERTAIN_OUTCOME");
     if(proof.stage==="DELIVERED"&&s.role==="assistant"){
-     if(!s.generating)fail("UNCERTAIN_OUTCOME");
-     proof=advanceEvidence(proof,event("STARTED",observation(t,s)));
+     if(!s.generating&&!captured)fail("UNCERTAIN_OUTCOME");
+     proof=advanceEvidence(proof,event("STARTED",captured?startedSample(s.role,s.turn):observation(t,s)));
     }else if(["STARTED","STABILIZING"].includes(proof.stage)){
      proof=advanceEvidence(proof,event("COMPLETED",observation(t,s)));
      if(proof.stage==="COMPLETE"){guard(t);return await sessions.completeLive(t.row.identity,t.op,()=>guard(t))}

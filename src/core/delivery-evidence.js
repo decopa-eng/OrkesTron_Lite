@@ -1,4 +1,4 @@
-// Local proof chain. A trusted adapter must establish these facts; no live adapter exists.
+// Shared local proof chain. Only trusted, document-bound adapter evidence can establish these facts.
 import {validToken} from "./session-record.js";
 import {responseObservation} from "./response-monitor.js";
 import {STABLE_MS,MAX_SAMPLE_GAP_MS,MAX_SLOW_GAP_MS,RESPONSE_START_TIMEOUT_MS} from "./continuation-lifecycle.js";

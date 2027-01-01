@@ -67,7 +67,7 @@ try{
  const frame=document.createElement("iframe");document.body.append(frame);await until(()=>frame.contentDocument?.readyState==="complete","send document ready");
  const d=frame.contentDocument,l={origin:"https://chatgpt.com",pathname:"/c/"+A},exp={origin:l.origin,path:l.pathname};
  const main=d.createElement("main");d.body.append(main);
- const oldTurn=d.createElement("div");oldTurn.dataset.messageAuthorRole="assistant";oldTurn.dataset.messageId="old-assistant";oldTurn.append(d.createElement("span"));oldTurn.firstChild.textContent="old response";main.append(oldTurn);
+ const oldTurn=d.createElement("div");oldTurn.dataset.messageAuthorRole="assistant";oldTurn.dataset.messageId="old-assistant";oldTurn.append(d.createElement("span"));oldTurn.firstChild.textContent="old response";const oldFinish=d.createElement("button");oldFinish.dataset.testid="copy-turn-action-button";oldFinish.textContent="copy";oldTurn.append(oldFinish);main.append(oldTurn);
  const form=d.createElement("form"),editor=d.createElement("textarea"),submit=d.createElement("button");editor.id="prompt-textarea";submit.type="button";submit.dataset.testid="send-button";submit.textContent="send";submit.disabled=true;form.append(editor,submit);d.body.append(form);
  editor.addEventListener("input",()=>{submit.disabled=!editor.value});
  const originalSend=chrome.runtime.sendMessage;let clicks=0,grants=0;
@@ -80,10 +80,16 @@ try{
   check((await livePageAction(exp,"submit","approved","old-assistant","operation",d,l)).status==="ATTEMPTED"&&grants===2&&clicks===1,"single normal submit");
   const user=d.createElement("div");user.dataset.messageAuthorRole="user";user.dataset.messageId="new-user";const own=d.createElement("div");own.className="whitespace-pre-wrap";own.textContent="approved";user.append(own);main.append(user);
   const reply=d.createElement("div");reply.dataset.messageAuthorRole="assistant";reply.dataset.messageId="new-assistant";reply.textContent="new response";main.append(reply);
+  const stopControl=d.createElement("button");stopControl.dataset.testid="stop-button";stopControl.textContent="stop";submit.hidden=true;form.append(stopControl);
+  await new Promise(r=>setTimeout(r,0));stopControl.remove();submit.hidden=false;
   const finish=d.createElement("button");finish.dataset.testid="copy-turn-action-button";finish.textContent="copy";reply.append(finish);
   const obs=await livePageAction(exp,"observe","approved","old-assistant","operation",d,l);
   check(obs.match&&obs.turn==="new-assistant"&&obs.ready&&!Object.values(obs).includes("new response"),"completion metadata only");
+  check(obs.started?.turn==="new-assistant"&&obs.started?.user==="new-user"&&obs.started.age>=0,"short generation captured in real DOM");
   await livePageAction(exp,"cleanup","","","operation",d,l);
+  // A focus handler that creates a new draft must never be overwritten.
+  user.remove();reply.remove();editor.addEventListener("focus",()=>{editor.value="new draft"},{once:true});editor.blur();
+  check((await livePageAction(exp,"submit","approved","old-assistant","operation-2",d,l)).status==="UNKNOWN"&&editor.value==="new draft"&&clicks===1,"focus-time draft preserved");
  }finally{chrome.runtime.sendMessage=originalSend;frame.remove()}
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");

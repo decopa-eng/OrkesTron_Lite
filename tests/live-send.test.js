@@ -63,3 +63,18 @@ test("confirmed live controller never clicks after native grant age exceeds fres
  await assert.rejects(f.send(),/UNCERTAIN_OUTCOME/);assert.equal(f.clicks(),0);
  assert.equal((await f.sessions.status(identity,f.session.id)).phase,"INTERVENTION_REQUIRED");
 });
+
+test("confirmed short generation captured between samples still needs stable new-turn completion",async()=>{
+ const f=await fixture();
+ const finished=sample("assistant","new-assistant","new-user",true,false,true);
+ f.setQueue([{...finished,started:{turn:"new-assistant",user:"new-user",age:0,wallAge:0}},finished,finished,finished]);
+ await f.send();const result=await f.controller.settled(key);
+ assert.equal(result.count,1);assert.equal(result.phase,"COMPLETE");assert.equal(f.clicks(),1);
+});
+test("captured generation cannot authorize a different or stale turn",async()=>{
+ for(const started of [{turn:"other-assistant",user:"new-user",age:0,wallAge:0},{turn:"new-assistant",user:"old-user",age:0,wallAge:0},{turn:"new-assistant",user:"new-user",age:5001,wallAge:5001},{turn:"new-assistant",user:"new-user",age:1,wallAge:3000}]){
+  const f=await fixture();f.setQueue([{...sample("assistant","new-assistant","new-user",true,false,true),started}]);
+  await f.send();await f.controller.settled(key);const result=await f.sessions.status(identity,f.session.id);
+  assert.equal(result.count,0);assert.equal(result.phase,"INTERVENTION_REQUIRED");
+ }
+});
