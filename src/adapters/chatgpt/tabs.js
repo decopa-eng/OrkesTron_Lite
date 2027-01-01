@@ -6,26 +6,27 @@ const PROJECT=new RegExp("^/g/(g-p-[0-9a-zA-Z_-]+)/c/("+UUID+")/?$");
 const HOST=new Set(["chatgpt.com","chat.openai.com"]);
 const fail=code=>{throw Error(code)};
 const tabNumber=x=>Number.isSafeInteger(x)&&x>=0;
-export function parseConversation(raw){
+function parsedRoute(raw){
  if(typeof raw!=="string")return null;
  let url;try{url=new URL(raw)}catch{return null}
  if(url.protocol!=="https:"||!HOST.has(url.hostname)||url.port||url.username||url.password)return null;
  const normal=NORMAL.exec(url.pathname),project=PROJECT.exec(url.pathname);
  const id=normal?.[1]??project?.[2];
  if(!id)return null;
- return {provider:"chatgpt",conversationId:id,verified:true};
+ return {identity:{provider:"chatgpt",conversationId:id,verified:true},scope:normal?"normal":project[1]};
 }
+export function parseConversation(raw){return parsedRoute(raw)?.identity??null}
 function allowedUrl(raw){
  try{const u=new URL(raw);return u.protocol==="https:"&&HOST.has(u.hostname)&&!u.port&&!u.username&&!u.password}catch{return false}
 }
 export function tabMetadata(tab){
  if(!tab||!tabNumber(tab.id)||!tabNumber(tab.windowId)||tab.incognito===true||!allowedUrl(tab.url))return null;
- const parsed=parseConversation(tab.url);
+ const route=parsedRoute(tab.url),parsed=route?.identity??null;
  const suspended=tab.discarded===true||tab.frozen===true;
  const navigating=Boolean(tab.pendingUrl&&tab.pendingUrl!==tab.url)||tab.status==="loading";
  const identity=suspended||navigating?null:parsed;
  // A URL hint identifies an unavailable view for reconciliation, never authorizes an action.
- return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,status:suspended?"TAB_SUSPENDED":identity?"AVAILABLE":"UNKNOWN_STATE",hintKey:parsed?"chatgpt:"+parsed.conversationId:null};
+ return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,scope:identity?route.scope:null,status:suspended?"TAB_SUSPENDED":identity?"AVAILABLE":"UNKNOWN_STATE",hintKey:parsed?"chatgpt:"+parsed.conversationId:null};
 }
 export function createTabAdapter({tabs,windows,permissions}){
  async function requirePermission(){

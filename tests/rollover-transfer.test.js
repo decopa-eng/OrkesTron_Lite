@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createSessions} from "../src/services/sessions.js";
+import {createSettingsStore} from "../src/services/settings-store.js";
+import {createCommandLibrary} from "../src/services/command-library.js";
+import {defaultSettings} from "../src/core/settings-schema.js";
+import {createChatTargets} from "../src/services/chat-targets.js";
+import {createTabAdapter} from "../src/adapters/chatgpt/tabs.js";
+const uuid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
+const identity=n=>({provider:"chatgpt",conversationId:uuid(n),verified:true});
+const key=n=>"chatgpt:"+uuid(n);
+function fixture(){
+ let id=0,ms=0,failMode=null;
+ const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(failMode==="before"){failMode=null;throw Error("quota")}Object.assign(db,structuredClone(v));if(failMode==="after"){failMode=null;throw Error("ack lost")}}};
+ const store=createSettingsStore(area),library=createCommandLibrary(store);
+ const open=()=>createSessions(store,{manualRollover:true,syntheticEvidence:true,syntheticContinuation:true,makeId:()=>String(++id),clock:{monotonic:()=>ms,wall:()=>100000+ms}});
+ const s=open();
+ const revision=async()=> (await store.read()).revision;
+ const rows=new Map(),tab=(n,scope="normal")=>({id:n,windowId:1,url:"https://chatgpt.com/"+(scope==="normal"?"":"g/"+scope+"/")+"c/"+uuid(n),title:"same"});
+ rows.set(1,tab(1));
+ const adapter=createTabAdapter({tabs:{async query(){return [...rows.values()]},async get(n){if(!rows.has(n))throw Error("closed");return rows.get(n)}},permissions:{async contains(){return true}}});
+ const targets=createChatTargets({adapter,store,sessions:s,library});
+ const start=async(n=1,limit=997)=>{const d=defaultSettings();await store.saveChat(identity(n),{...d,turnLimit:limit,rollover:{...d.rollover,enabled:true,turns:true,turnInterval:1}},false);const p=await library.preview("OP-01","tr","continue");return s.start(identity(n),{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"})};
+ const begin=async(a,n=1,extra={})=>s.reserveRollover(identity(n),a.id,{scope:"normal",excluded:[key(n)],confirmed:true,safeState:true,revision:await revision(),...extra});
+ const commit=async(a,b,from=1,to=2,extra={})=>s.transferRollover(identity(from),a.id,identity(to),{operationId:b.rolloverPending.id,scope:"normal",confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await revision(),...extra});
+ const work=async(a,n)=>{const op=await s.reserveFixture(identity(n),a.id);await s.completeFixture(identity(n),{...op,verified:true});ms+=5000;return s.status(identity(n),a.id)};
+ return {s,open,store,library,revision,rows,tab,targets,start,begin,commit,work,fail:x=>failMode=x};
+}
+test("R07 local handoff keeps single master and exact counter; old and duplicate operation rejected",async()=>{
+ const f=fixture(),a=await f.start(),worked=await f.work(a,1),b=await f.begin(a);
+ assert.equal(worked.count,1);assert.equal(b.phase,"PAUSED");
+ await assert.rejects(f.s.prepare(identity(1),a.id,true),/INVALID_TRANSITION/);
+ await assert.rejects(f.s.resume(identity(1),a.id,true),/ROLLOVER_REQUIRED/);
+ await assert.rejects(f.begin(a),/INVALID_TRANSITION/);
+ await assert.rejects(f.commit(a,b,1,2,{contextReady:false}),/SESSION_CONFIRMATION_REQUIRED/);
+ const c=await f.commit(a,b);assert.equal(c.masterId,a.id);assert.equal(c.count,1);assert.equal(c.segmentCount,0);assert.equal(c.remainingTurns,996);assert.equal(c.phase,"PAUSED");assert.equal(c.text,a.text);assert.deepEqual(c.settings,a.settings);
+ assert.equal((await f.s.list()).length,1);
+ await assert.rejects(f.s.status(identity(1),a.id),/SESSION_NOT_FOUND/);
+ await assert.rejects(f.commit(a,b),/SESSION_NOT_FOUND/);
+ await f.s.resume(identity(2),a.id,true);assert.equal((await f.work(a,2)).count,2);
+});
+test("R07 candidate scope, existing open chat, prior revision, and existing checkpoint are rejected",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.begin(a,1,{excluded:[key(1),key(2)]});
+ await assert.rejects(f.commit(a,b,1,2),/ROLLOVER_TARGET_CONFLICT/);
+ await assert.rejects(f.commit(a,b,1,3,{scope:"g-p-other"}),/ROLLOVER_SCOPE_MISMATCH/);
+ await assert.rejects(f.commit(a,b,1,3,{revision:0}),/COMMAND_STALE/);
+ await f.start(3);await assert.rejects(f.commit(a,b,1,3),/ROLLOVER_TARGET_CONFLICT/);
+ assert.equal((await f.s.list()).length,2);
+});
+test("R07 restart, explicit recovery, stop cancellation and lost write acknowledgement",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.begin(a),next=f.open();
+ const recovered=await next.status(identity(1),a.id);assert.equal(recovered.reason,"ROLLOVER_UNCERTAIN");
+ await assert.rejects(next.resume(identity(1),a.id,true),/INVALID_TRANSITION/);
+ const conf={operationId:b.rolloverPending.id,scope:"normal",confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ f.fail("before");await assert.rejects(next.transferRollover(identity(1),a.id,identity(2),conf));assert.equal((await next.list()).length,1);
+ f.fail("after");const moved=await next.transferRollover(identity(1),a.id,identity(2),conf);assert.equal(moved.phase,"PAUSED");assert.equal(moved.count,0);
+ const g=fixture(),x=await g.start(),y=await g.begin(x);await g.s.emergencyStop();
+ await assert.rejects(g.commit(x,y),/SESSION_HALTED/);assert.equal((await g.s.status(identity(1),x.id)).phase,"STOPPED");
+});
+test("R07 native metadata path rejects wrong route and preserves candidate settings",async()=>{
+ const f=fixture(),a=await f.start();f.rows.set(2,f.tab(2));const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(3,f.tab(3,"g-p-other"));
+ const config=async()=>({operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),await config()),/ROLLOVER_TARGET_CONFLICT/);
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,3,key(3),await config()),/ROLLOVER_SCOPE_MISMATCH/);
+ f.rows.set(4,f.tab(4));await f.store.saveChat(identity(4),{...defaultSettings(),turnLimit:51},true);
+ f.rows.delete(1);const c=await f.targets.transferRollover(key(1),a.id,4,key(4),await config());
+ assert.equal(c.chatKey,key(4));assert.equal(c.phase,"PAUSED");assert.equal((await f.store.read()).data.chats[key(4)].settings.turnLimit,51);
+});
+test("R07 101 transfers preserve total, reject prior segment and require no second active target",async()=>{
+ const f=fixture(),a=await f.start(1,105);let n=1;
+ for(;n<=101;n++){await f.work(a,n);const b=await f.begin(a,n);if(n===2)await assert.rejects(f.commit(a,b,n,1),/ROLLOVER_TARGET_CONFLICT/);const c=await f.commit(a,b,n,n+1);assert.equal(c.count,n);assert.equal(c.segmentIndex,n+1);assert.equal((await f.s.list()).length,1);await f.s.resume(identity(n+1),a.id,true)}
+ const last=await f.s.status(identity(n),a.id);assert.equal(last.count,101);assert.equal(last.remainingTurns,4);
+});

@@ -3,6 +3,7 @@ import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecor
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
 import {firstSegment,evaluateRollover} from "../core/rollover-policy.js";
+import {beginTransfer,commitTransfer} from "../core/rollover-transfer.js";
 import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
 import {RESPONSE_START_TIMEOUT_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
@@ -13,12 +14,14 @@ export function createSessions(store,{
  clock={monotonic:()=>performance.now(),wall:()=>Date.now()},
  makeId=()=>crypto.randomUUID(),
  // Test-only capability. Production never enables or exposes evidence/reservation.
- syntheticEvidence=false,syntheticContinuation=false
+ syntheticEvidence=false,syntheticContinuation=false,manualRollover=false
 }={}){
  let tail=Promise.resolve(),initialized=false,halted=false,stopFailed=false;
  const waits=new Map(),monitors=new Map(),proofs=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
+ const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
+ const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key)};
  function checked(d,key,id){
   const cp=d.checkpoints[key];
   assert(cp&&cp.chatKey===key&&cp.session,"SESSION_NOT_FOUND");
@@ -28,12 +31,12 @@ export function createSessions(store,{
  function replace(d,key,cp){return {...d,checkpoints:{...d.checkpoints,[key]:cp}}}
  function summary(cp){
   if(!cp.session)return {chatKey:cp.chatKey,count:cp.count,phase:"INTERVENTION_REQUIRED",reason:"LEGACY_CHECKPOINT",turnLimit:cp.settings.turnLimit};
-  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text};
+  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text,...(cp.transfer?.pending?{rolloverPending:{id:cp.transfer.pending.id,scope:cp.transfer.pending.scope}}:{})};
  }
  async function init(){
   if(initialized)return;
   const current=await store.read();
-  if(Object.values(current.data.checkpoints).some(cp=>cp.session&&ACTIVE.has(cp.session.phase))){
+  if(Object.values(current.data.checkpoints).some(cp=>cp.session&&(ACTIVE.has(cp.session.phase)||cp.transfer?.pending&&cp.session.phase==="PAUSED"))){
    await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([k,cp])=>[k,restartRecord(cp)]))}));
   }
   initialized=true;
@@ -70,7 +73,7 @@ export function createSessions(store,{
    const snapshot=settings(d.chats[key]?.settings??d.preferences.defaults);
    assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
    // The production devir controller is not yet connected. Do not arm unsupported enabled settings.
-   assert(!snapshot.rollover.enabled||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
+   assert(canRollover({settings:snapshot}),"ROLLOVER_UNAVAILABLE");
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
    const cp={chatKey:key,count:0,settings:snapshot,segment:firstSegment(),session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
@@ -92,11 +95,12 @@ export function createSessions(store,{
    }else if(action==="resume"){
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
     assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
-    assert(!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
+    assert(!cp.transfer?.pending,"ROLLOVER_REQUIRED");
+    assert(canRollover(cp),"ROLLOVER_UNAVAILABLE");
     next=transition(cp,"READY");
    }else if(action==="dismiss"){
     assert(cp.session.phase==="INTERVENTION_REQUIRED","INVALID_TRANSITION");
-    next=transition(cp,"STOPPED");
+    next=cp.transfer?.pending?stopRecord(cp):transition(cp,"STOPPED");
    }else if(action==="stop")next=stopRecord(cp);
    else sessionError("INVALID_TRANSITION");
    return replace(d,key,next);
@@ -124,6 +128,7 @@ export function createSessions(store,{
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity),{cp}=await refresh(key,id);
   assert(cp.session.phase==="READY","INVALID_TRANSITION");
+  assert(!cp.transfer?.pending,"ROLLOVER_REQUIRED");
   // Local preview only. This does not count a turn, send, copy or reserve delivery.
   return {kind:"LOCAL_PREPARATION",...summary(cp)};
  }
@@ -215,6 +220,34 @@ export function createSessions(store,{
    return {...result,stage:"COMPLETE",counted:true};
   }catch(e){proofs.delete(key);monitors.delete(key);try{await disrupt(identity,next.sessionId,"UNKNOWN_STATE")}catch{}throw e}
  }
+ async function reserveRollover(identity,id,{scope,excluded,confirmed,safeState,revision,limitKind="none"}){
+  assert(manualRollover||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
+  assert(!halted&&!stopFailed,"SESSION_HALTED");
+  const key=verifiedChat(identity),op=makeId();assert(validToken(op),"INVALID_ROLLOVER");
+  // WAITING must expire before transfer, so remaining delay is never dropped.
+  // The caller supplies a fresh revision from the reviewed source.
+  const result=await update((d,rev)=>{
+   assert(rev===revision,"COMMAND_STALE");const cp=checked(d,key,id);
+   assert(canRollover(cp)&&cp.settings.rollover.method==="confirm","ROLLOVER_UNAVAILABLE");
+   return replace(d,key,beginTransfer(cp,{id:op,scope,excluded,confirmed,safeState,limitKind}));
+  });
+  clearLocal(key);return summary(result.data.checkpoints[key]);
+ }
+ async function transferRollover(identity,id,candidate,{operationId,scope,confirmed,newChat,contextReady,safeState,revision}){
+  assert(manualRollover||syntheticEvidence&&syntheticContinuation,"ROLLOVER_UNAVAILABLE");
+  assert(!halted&&!stopFailed,"SESSION_HALTED");
+  const key=verifiedChat(identity),dest=verifiedChat(candidate);
+  const next=await update((d,rev)=>{
+   assert(rev===revision,"COMMAND_STALE");
+   const cp=checked(d,key,id);assert(canRollover(cp)&&cp.settings.rollover.method==="confirm","ROLLOVER_UNAVAILABLE");
+   // Never overwrite any existing candidate checkpoint, even a completed one.
+   assert(!Object.hasOwn(d.checkpoints,dest),"ROLLOVER_TARGET_CONFLICT");
+   const moved=commitTransfer(cp,{id:operationId,candidate:dest,scope,confirmed,newChat,contextReady,safeState});
+   const checkpoints={...d.checkpoints};delete checkpoints[key];checkpoints[dest]=moved;
+   return {...d,checkpoints};
+  });
+  clearLocal(key);clearLocal(dest);return summary(next.data.checkpoints[dest]);
+ }
  async function suspend(identity,id){
   const key=verifiedChat(identity);
   const next=await update(d=>{
@@ -266,6 +299,8 @@ export function createSessions(store,{
   prepare:(identity,id,confirmed)=>serial(()=>command(()=>prepare(identity,id,confirmed))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
+  reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
+  transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),
   suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id))),
   disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason))),
   // These are only enabled in offline fixtures. No runtime message invokes them.

@@ -3,7 +3,7 @@ import {settings} from "../core/settings-schema.js";
 const fail=code=>{throw Error(code)};
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOWN_STATE"]);
-const publicRow=({identity,hintKey,...row})=>row;
+const publicRow=({identity,hintKey,scope,...row})=>row;
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
@@ -91,6 +91,23 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   if(protection)await protection.bind(await target(tabId,key),result);
   return result;
  }
+ // User-controlled local handoff; never creates, navigates, reads, or sends a chat.
+ async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},epoch){
+  const rows=await scan(),row=await target(tabId,key);
+  if(epoch!==stopEpoch)fail("SESSION_HALTED");
+  const excluded=[...new Set([key,...rows.map(r=>r.chatKey??r.hintKey).filter(Boolean)])];
+  const result=await sessions.reserveRollover(row.identity,id,{scope:row.scope,excluded,confirmed,safeState,revision,limitKind});
+  if(protection)await protection.sync();
+  return result;
+ }
+ async function transferRollover(sourceKey,id,tabId,key,config,epoch){
+  const row=await target(tabId,key);
+  if(epoch!==stopEpoch)fail("SESSION_HALTED");
+  const result=await sessions.transferRollover(identityForKey(sourceKey),id,row.identity,{...config,scope:row.scope});
+  if(protection)await protection.sync();
+  // A committed handoff is paused; a later explicit resume revalidates target.
+  return result;
+ }
  async function copySettings(source,targets,expectedSettings){
   if(!Array.isArray(targets)||!targets.length||targets.length>500)fail("INVALID_TARGETS");
   const a=await target(source?.tabId,source?.chatKey),resolved=[];
@@ -109,6 +126,8 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
+  reserveRollover:(tabId,key,id,config)=>{const epoch=stopEpoch;return serial(()=>reserveRollover(tabId,key,id,config,epoch))},
+  transferRollover:(sourceKey,id,tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>transferRollover(sourceKey,id,tabId,key,config,epoch))},
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
