@@ -11,7 +11,7 @@ export function createSessions(store,{
  // Test-only capability. Production never enables or exposes evidence/reservation.
  syntheticEvidence=false
 }={}){
- let tail=Promise.resolve(),initialized=false,halted=false;
+ let tail=Promise.resolve(),initialized=false,halted=false,stopFailed=false;
  const waits=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
@@ -54,6 +54,7 @@ export function createSessions(store,{
  }
  async function start(identity,{expectedText,revision,confirmed,variant="continue",language}){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
+  assert(!stopFailed,"SESSION_HALTED");
   const key=verifiedChat(identity),id=makeId();assert(validToken(id),"INVALID_SESSION");
   const result=await update((d,actualRevision)=>{
    assert(actualRevision===revision,"COMMAND_STALE");
@@ -74,8 +75,10 @@ export function createSessions(store,{
  }
  async function change(identity,id,action,confirmed){
   const key=verifiedChat(identity);
-  if(action==="resume")assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
-  const result=await update(d=>{
+  if(action==="resume"||action==="dismiss")assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
+  if(action==="resume")assert(!stopFailed,"SESSION_HALTED");
+  let result;
+  try{result=await update(d=>{
    const cp=checked(d,key,id);let next;
    if(action==="pause"){
     assert(["READY","WAITING","AWAITING_EVIDENCE"].includes(cp.session.phase),"INVALID_TRANSITION");
@@ -84,23 +87,31 @@ export function createSessions(store,{
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
     assert(cp.settings.mode==="manual","MODE_BLOCKED");
     next=transition(cp,"READY");
+   }else if(action==="dismiss"){
+    assert(cp.session.phase==="INTERVENTION_REQUIRED","INVALID_TRANSITION");
+    next=transition(cp,"STOPPED");
    }else if(action==="stop")next=stopRecord(cp);
    else sessionError("INVALID_TRANSITION");
    return replace(d,key,next);
-  });
+  });}catch(error){
+   if(action==="stop"||action==="pause"){halted=true;stopFailed=true;waits.clear()}
+   throw error;
+  }
   waits.delete(key);if(action==="resume")halted=false;
   return summary(result.data.checkpoints[key]);
  }
  async function stopMany(identities=null){
   // Cancel every affected local deadline before touching storage; no new preparation on failure.
+  const wasHalted=halted;
   halted=true;
   const keys=identities===null?null:new Set(identities.map(verifiedChat));
   try{
    const next=await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([k,cp])=>[k,keys===null||keys.has(k)?stopRecord(cp):cp]))}));
    for(const key of waits.keys())if(keys===null||keys.has(key))waits.delete(key);
-   if(keys!==null)halted=false;
+   if(keys===null)stopFailed=false;
+   if(keys!==null&&!stopFailed)halted=wasHalted;
    return Object.entries(next.data.checkpoints).filter(([k])=>keys===null||keys.has(k)).map(([,cp])=>summary(cp));
-  }catch(error){waits.clear();throw error}
+  }catch(error){stopFailed=true;waits.clear();throw error}
  }
  async function prepare(identity,id,confirmed){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");assert(!halted,"SESSION_HALTED");
@@ -152,6 +163,7 @@ export function createSessions(store,{
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),
   resume:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"resume",confirmed))),
   stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"))),
+  dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed))),
   stopSelected:identities=>serial(()=>command(()=>stopMany(identities))),
   emergencyStop:()=>serial(()=>command(()=>stopMany())),
   prepare:(identity,id,confirmed)=>serial(()=>command(()=>prepare(identity,id,confirmed))),

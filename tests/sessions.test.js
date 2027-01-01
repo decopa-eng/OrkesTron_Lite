@@ -128,3 +128,25 @@ test("T06 storage failure does not count or allow further preparation after fail
  await assert.rejects(s.completeFixture(A,evidence(op)),/SESSION_HALTED/);
  const reopened=f.open();assert.equal((await reopened.list())[0].reason,"UNCERTAIN_OUTCOME");
 });
+
+test("T06 failed stop latch cannot be cleared by unrelated start or resume",async()=>{
+ const f=fixture(),s=f.sessions,a=await f.start(A,10),b=await f.start(B,10);
+ await s.pause(B,b.id);f.fail();await assert.rejects(s.emergencyStop());
+ await assert.rejects(s.resume(B,b.id,true),/SESSION_HALTED/);
+ await assert.rejects(s.start(B,await f.setup(B,10)),/SESSION_HALTED/);
+ await s.stopSelected([B]);
+ await assert.rejects(s.prepare(A,a.id,true),/SESSION_HALTED/);
+ await s.emergencyStop();
+ assert.equal((await s.status(A,a.id)).phase,"STOPPED");
+ const next=await s.start(A,await f.setup(A,10));assert.equal(next.phase,"READY");
+});
+test("T06 uncertain state requires explicit abandonment, preserving count and rejecting old evidence",async()=>{
+ const f=fixture(),s=f.sessions,a=await f.start(A,10);
+ let op=await s.reserveFixture(A,a.id);await s.completeFixture(A,evidence(op));f.advance(5000);
+ op=await s.reserveFixture(A,a.id);await s.stop(A,a.id);
+ await assert.rejects(s.dismissIntervention(A,a.id,false),/SESSION_CONFIRMATION_REQUIRED/);
+ assert.equal((await s.dismissIntervention(A,a.id,true)).count,1);
+ assert.equal((await s.status(A,a.id)).phase,"STOPPED");
+ const next=await s.start(A,await f.setup(A,10));
+ assert.notEqual(next.id,a.id);await assert.rejects(s.completeFixture(A,evidence(op)),/SESSION_STALE/);
+});
