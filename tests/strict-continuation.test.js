@@ -13,7 +13,7 @@ function fixture(){
  const open=(enabled=true)=>createSessions(store,{syntheticEvidence:enabled,syntheticContinuation:enabled,makeId:()=>String(++i),clock:{monotonic:()=>ms,wall:()=>100000+ms}});
  const s=open();
  const sample=(sequence,mono,extra={})=>{ms=mono;return {sequence,mono,wall:100000+mono,generating:false,ready:true,suspended:false,role:"assistant",turn:"turn-a",draft:"empty",connection:"online",limit:false,documentId:"doc-a",...extra}};
- async function config(identity,mode,turnLimit=2){await store.saveChat(identity,{...defaultSettings(),mode,turnLimit,delaySeconds:3},false);const p=await library.preview("OP-01","tr","continue");return {expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"}}
+ async function config(identity,mode,turnLimit=2,rollover){await store.saveChat(identity,{...defaultSettings(),mode,turnLimit,delaySeconds:3,...(rollover?{rollover}:{})},false);const p=await library.preview("OP-01","tr","continue");return {expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"}}
  async function ready(identity=A,mode="confirm",turnLimit=2){
   const a=await s.start(identity,await config(identity,mode,turnLimit));
   await s.observeContinuationFixture(identity,a.id,sample(1,0));await s.observeContinuationFixture(identity,a.id,sample(2,1500));const state=await s.observeContinuationFixture(identity,a.id,sample(3,4500));assert.equal(state.ready,true);return a;
@@ -117,4 +117,34 @@ test("T07-11 actual core deadlines wake only for proof timeout, never reserve ag
  assert.equal((await f.s.status(A,a.id)).phase,"INTERVENTION_REQUIRED");
  assert.equal((await f.s.status(A,a.id)).count,0);
  await assert.rejects(f.s.deliveryContinuationFixture(A,f.delivered(op)),/EVIDENCE_STALE/);
+});
+
+test("R07 typed length/quota/unknown observations are distinct, length never grants a send",async()=>{
+ for(const [kind,reason] of [["length","CONVERSATION_LENGTH_LIMIT"],["quota","USAGE_LIMIT"],["unknown","UNKNOWN_LIMIT"]]){
+  const f=fixture(),a=await f.ready();const result=await f.s.observeContinuationFixture(A,a.id,f.sample(4,4502,{limit:true,limitKind:kind}));assert.equal(result.reason,reason);
+  await assert.rejects(f.reserve(a),/INVALID_TRANSITION/);assert.equal((await f.s.status(A,a.id)).count,0);
+ }
+ const g=fixture(),a=await g.ready();await assert.rejects(g.s.observeContinuationFixture(A,a.id,g.sample(4,4502,{limit:false,limitKind:"length"})),/INVALID_OBSERVATION/);
+});
+test("R07 verified elapsed time blocks fixture reservation at threshold; gap and pause never count",async()=>{
+ const f=fixture(),policy={...defaultSettings().rollover,enabled:true,time:true,seconds:6};
+ const a=await f.s.start(A,await f.config(A,"confirm",10,policy));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(1,0));await f.s.observeContinuationFixture(A,a.id,f.sample(2,1500));await f.s.observeContinuationFixture(A,a.id,f.sample(3,4500));
+ assert.equal((await f.s.status(A,a.id)).segmentActiveMs,4500);
+ const decision=await f.s.observeContinuationFixture(A,a.id,f.sample(4,6000));assert.equal(decision.ready,false);assert.deepEqual(decision.rollover.reasons,["TIME"]);
+ await assert.rejects(f.s.reserveContinuationFixture(A,a.id,{observation:f.sample(5,6001),expectedText:a.text,confirmed:true,reviewedSequence:4}),/ROLLOVER_REQUIRED/);
+ assert.equal((await f.s.status(A,a.id)).count,0);
+ await f.s.pause(A,a.id);await f.s.resume(A,a.id,true);await f.s.observeContinuationFixture(A,a.id,f.sample(6,100000));assert.equal((await f.s.status(A,a.id)).segmentActiveMs,6001);
+ await f.s.observeContinuationFixture(A,a.id,f.sample(7,172900000));assert.equal((await f.s.status(A,a.id)).segmentActiveMs,6001);
+});
+test("R07 known length requires explicit handoff and resets active duration, not total",async()=>{
+ const f=fixture(),policy={...defaultSettings().rollover,enabled:true,time:true,seconds:100};
+ const a=await f.s.start(A,await f.config(A,"confirm",10,policy),"normal");
+ await f.s.observeContinuationFixture(A,a.id,f.sample(1,0));await f.s.observeContinuationFixture(A,a.id,f.sample(2,1500));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(3,4500,{limit:true,limitKind:"length"}));
+ const stopped=await f.s.status(A,a.id);assert.equal(stopped.segmentActiveMs,1500);
+ const conf={scope:"normal",excluded:["chatgpt:"+A.conversationId],confirmed:true,safeState:true,revision:(await f.store.read()).revision,limitKind:"length"};
+ const b=await f.s.reserveRollover(A,a.id,conf);
+ const moved=await f.s.transferRollover(A,a.id,B,{scope:"normal",operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:(await f.store.read()).revision});
+ assert.equal(moved.segmentActiveMs,0);assert.equal(moved.count,0);assert.equal(moved.phase,"PAUSED");
 });

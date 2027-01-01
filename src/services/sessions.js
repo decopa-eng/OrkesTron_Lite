@@ -2,12 +2,12 @@ import {verifiedChat,settings} from "../core/settings-schema.js";
 import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecord} from "../core/session-record.js";
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
-import {firstSegment,evaluateRollover} from "../core/rollover-policy.js";
+import {firstSegment,evaluateRollover,activeElapsed} from "../core/rollover-policy.js";
 import {beginTransfer,commitTransfer} from "../core/rollover-transfer.js";
-import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
+import {initialMonitor,monitorResponse,reserveResponse,limitKind} from "../core/response-monitor.js";
 import {RESPONSE_START_TIMEOUT_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
-const DISRUPTIONS=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","USAGE_LIMIT","UNKNOWN_STATE"]);
+const DISRUPTIONS=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","USAGE_LIMIT","UNKNOWN_STATE","CONVERSATION_LENGTH_LIMIT","UNKNOWN_LIMIT"]);
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const assert=(condition,code)=>{if(!condition)sessionError(code)};
 export function createSessions(store,{
@@ -31,7 +31,7 @@ export function createSessions(store,{
  function replace(d,key,cp){return {...d,checkpoints:{...d.checkpoints,[key]:cp}}}
  function summary(cp){
   if(!cp.session)return {chatKey:cp.chatKey,count:cp.count,phase:"INTERVENTION_REQUIRED",reason:"LEGACY_CHECKPOINT",turnLimit:cp.settings.turnLimit};
-  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text,...(cp.transfer?{rolloverScope:cp.transfer.scope}:{}),...(cp.transfer?.pending?{rolloverPending:{id:cp.transfer.pending.id,scope:cp.transfer.pending.scope}}:{})};
+  return {chatKey:cp.chatKey,id:cp.session.id,count:cp.count,masterId:cp.session.id,segmentIndex:cp.segment.index,segmentCount:cp.count-cp.segment.startCount,segmentActiveMs:cp.segment.activeMs,remainingTurns:cp.settings.turnLimit-cp.count,turnLimit:cp.settings.turnLimit,phase:cp.session.phase,reason:cp.session.reason,settings:{...cp.settings},text:cp.session.text,...(cp.transfer?{rolloverScope:cp.transfer.scope}:{}),...(cp.transfer?.pending?{rolloverPending:{id:cp.transfer.pending.id,scope:cp.transfer.pending.scope}}:{})};
  }
  async function init(){
   if(initialized)return;
@@ -45,19 +45,38 @@ export function createSessions(store,{
   await init();
   return fn();
  }
+ function waitDecision(key,cp,now){
+  const start=waits.get(key);return start&&start.id===cp.session.id&&now?waitState(start.sample,now,cp.settings.delaySeconds):{status:"CLOCK_CHANGED",remainingMs:0};
+ }
+ function sampleNow(){try{return clockSample(clock)}catch{return null}}
  async function refresh(key,id){
   const current=await store.read(),cp=checked(current.data,key,id);
   if(cp.session.phase!=="WAITING")return {cp,remainingMs:0};
-  let state;
-  const start=waits.get(key);
-  try{state=start&&start.id===id?waitState(start.sample,clockSample(clock),cp.settings.delaySeconds):{status:"CLOCK_CHANGED",remainingMs:0}}
-  catch{state={status:"CLOCK_CHANGED",remainingMs:0}}
+  const state=waitDecision(key,cp,sampleNow());
   if(state.status==="WAITING")return {cp,remainingMs:state.remainingMs};
   const next=await update(d=>{
    const now=checked(d,key,id);assert(now.session.phase==="WAITING","INVALID_TRANSITION");
    return replace(d,key,state.status==="READY"?transition(now,"READY"):transition(now,"INTERVENTION_REQUIRED","CLOCK_CHANGED"));
   });
   waits.delete(key);return {cp:next.data.checkpoints[key],remainingMs:0};
+ }
+ // One read for all waiting targets; at most one checked write when deadlines expire.
+ async function refreshWaits(current){
+  const remaining=new Map(),due=new Map(),now=sampleNow();
+  for(const [key,cp] of Object.entries(current.data.checkpoints)){
+   if(cp.chatKey!==key||cp.session?.phase!=="WAITING")continue;
+   const state=waitDecision(key,cp,now);
+   if(state.status==="WAITING")remaining.set(key,state.remainingMs);
+   else due.set(key,{id:cp.session.id,status:state.status});
+  }
+  if(!due.size)return {current,remaining};
+  const next=await update(d=>{
+   const checkpoints={...d.checkpoints};
+   for(const [key,v] of due){const cp=checked(d,key,v.id);assert(cp.session.phase==="WAITING","INVALID_TRANSITION");checkpoints[key]=v.status==="READY"?transition(cp,"READY"):transition(cp,"INTERVENTION_REQUIRED","CLOCK_CHANGED")}
+   return {...d,checkpoints};
+  });
+  for(const key of due.keys())waits.delete(key);
+  return {current:next,remaining};
  }
  async function start(identity,{expectedText,revision,confirmed,variant="continue",language},scope){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
@@ -169,14 +188,25 @@ export function createSessions(store,{
   return summary(saved);
  }
  // Strict continuation contract is callable only in offline fixtures. No runtime message or live port.
+ function elapsedSample(o){return o?{mono:o.mono,wall:o.wall,binding:o.documentId,active:!o.suspended&&o.connection==="online"&&o.draft==="empty"&&limitKind(o)==="none"&&(o.generating||o.ready)&&o.role!=="unknown",verified:true}:null}
+ async function recordElapsed(key,cp,previous,current){
+  if(!cp.settings.rollover.enabled||!cp.settings.rollover.time)return cp;
+  const segment=activeElapsed(cp.segment,elapsedSample(previous),elapsedSample(current));
+  if(segment.activeMs===cp.segment.activeMs)return cp;
+  const next=await update(d=>{const c=checked(d,key,cp.session.id);assert(ACTIVE.has(c.session.phase)&&c.segment.index===cp.segment.index&&c.segment.activeMs===cp.segment.activeMs,"SESSION_STALE");return replace(d,key,{...c,segment})});
+  return next.data.checkpoints[key];
+ }
+ const rolloverDecision=(cp,o)=>evaluateRollover({policy:cp.settings.rollover,count:cp.count,goal:cp.settings.turnLimit,segment:cp.segment,phase:cp.session.phase,limitKind:limitKind(o),generating:o.generating,verified:!o.suspended,connected:o.connection==="online",permitted:true,draft:o.draft});
  function allowContinuation(){assert(syntheticEvidence&&syntheticContinuation,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED")}
  async function observe(identity,id,observation){
-  allowContinuation();const key=verifiedChat(identity),{cp}=await refresh(key,id);
+  allowContinuation();const key=verifiedChat(identity);let {cp}=await refresh(key,id);
   assert(cp.settings.mode!=="manual"&&["READY","WAITING"].includes(cp.session.phase),"INVALID_TRANSITION");
   const old=monitors.get(key),next=monitorResponse(old?.id===id?old.state:initialMonitor(),observation,cp.settings.delaySeconds);
   if(next.blocked){await disrupt(identity,id,next.blocked);return {phase:"INTERVENTION_REQUIRED",reason:next.blocked}}
+  cp=await recordElapsed(key,cp,old?.id===id?old.state.observation:null,next.observation);
   monitors.set(key,{id,state:next});
-  return {phase:next.lifecycle.phase,sequence:next.observation.sequence,ready:cp.session.phase==="READY"&&next.lifecycle.phase==="READY"};
+  const rollover=rolloverDecision(cp,next.observation);
+  return {phase:next.lifecycle.phase,sequence:next.observation.sequence,rollover,ready:cp.session.phase==="READY"&&next.lifecycle.phase==="READY"&&["DISABLED","NOT_DUE"].includes(rollover.status)};
  }
  async function reserveContinuation(identity,id,{observation,confirmed,expectedText,reviewedSequence}){
   allowContinuation();const key=verifiedChat(identity),{cp}=await refresh(key,id),m=monitors.get(key);
@@ -192,6 +222,10 @@ export function createSessions(store,{
    else monitors.set(key,{id,state:observed});
    throw error;
   }
+  const updated=await recordElapsed(key,cp,m.state.observation,next.observation);
+  // Retain the new sample even if the policy blocks the reservation. No stale approval reuse.
+  monitors.set(key,{id,state:monitorResponse(m.state,observation,cp.settings.delaySeconds)});
+  assert(["DISABLED","NOT_DUE"].includes(rolloverDecision(updated,next.observation).status),"ROLLOVER_REQUIRED");
   // Durable reservation before returning any attempt grant; no actual send is performed.
   const op=await reserve(identity,id,true);
   proofs.set(key,beginEvidence(op,next.observation));monitors.delete(key);
@@ -213,6 +247,9 @@ export function createSessions(store,{
    if(e.message==="UNCERTAIN_OUTCOME"){await disrupt(identity,proof.sessionId,"UNKNOWN_STATE");return {phase:"INTERVENTION_REQUIRED",reason:"UNCERTAIN_OUTCOME"}}
    throw e;
   }
+  const cp=checked((await store.read()).data,key,next.sessionId);
+  assert(cp.session.phase==="AWAITING_EVIDENCE"&&cp.session.pending===next.operationId,"EVIDENCE_STALE");
+  await recordElapsed(key,cp,proof.last,next.last);
   if(next.stage!=="COMPLETE"){proofs.set(key,next);return {stage:next.stage,counted:false}}
   try{
    const result=await complete(identity,{chatKey:key,sessionId:next.sessionId,operationId:next.operationId,verified:true},true);
@@ -287,9 +324,10 @@ export function createSessions(store,{
   for(const [key,w] of waits){
    const cp=current.data.checkpoints[key];
    if(!cp?.session||cp.session.id!==w.id||cp.session.phase!=="WAITING"){waits.delete(key);continue}
-   const r=await refresh(key,w.id);
-   if(r.cp.session.phase==="WAITING")nearest=nearest===null?r.remainingMs:Math.min(nearest,r.remainingMs);
+   // Evaluated as a batch below using the same validated snapshot.
   }
+  const evaluated=await refreshWaits(current);
+  for(const remaining of evaluated.remaining.values())nearest=nearest===null?remaining:Math.min(nearest,remaining);
   for(const [key,p] of proofs){
    const cp=current.data.checkpoints[key];
    if(!cp?.session||cp.session.id!==p.sessionId||cp.session.phase!=="AWAITING_EVIDENCE"){proofs.delete(key);continue}
@@ -311,7 +349,7 @@ export function createSessions(store,{
   emergencyStop:()=>serial(()=>command(()=>stopMany())),
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
-  list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
+  list:()=>serial(()=>command(async()=>{const {current,remaining}=await refreshWaits(await store.read());const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){out.push({...summary(cp),remainingMs:remaining.get(key)??0,halted})}else out.push(summary(cp))}return out})),
   cancelRollover:(identity,id,operationId)=>serial(()=>command(()=>cancelRollover(identity,id,operationId))),
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
   transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),

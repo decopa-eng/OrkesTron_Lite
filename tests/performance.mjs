@@ -35,3 +35,13 @@ for(const n of [1,2,10]){
  const usage=process.cpuUsage(cpu);
  console.log("ACTIVE_REFERENCE "+JSON.stringify({targets:n,iterations:30,elapsedMs:performance.now()-begin,cpuMs:(usage.user+usage.system)/1000,rss:process.memoryUsage().rss}));
 }
+
+for(const enabled of [false,true]){
+ const sample=structuredClone(data);for(const cp of Object.values(sample.checkpoints)){cp.settings.rollover.enabled=enabled;if(enabled)cp.transfer={scope:"normal",history:[],pending:null}}
+ const local={"ol.settings":{schemaVersion:SCHEMA_VERSION,revision:1,data:sample}};let reads=0;
+ const store=createSettingsStore({async get(k){reads++;return {[k]:structuredClone(local[k])}},async set(v){Object.assign(local,structuredClone(v))}});
+ const s=createSessions(store);await s.list();reads=0;const start=performance.now(),cpu=process.cpuUsage();
+ for(let i=0;i<30;i++)assert.equal((await s.list()).length,100);
+ const usage=process.cpuUsage(cpu);assert.equal(reads,30);
+ console.log("ROLLOVER_REFERENCE "+JSON.stringify({enabled,records:100,iterations:30,reads,elapsedMs:performance.now()-start,cpuMs:(usage.user+usage.system)/1000,rss:process.memoryUsage().rss}));
+}

@@ -21,12 +21,13 @@ export function transferRecord(v,cp){
 export function beginTransfer(cp,{id,scope,excluded,confirmed,safeState,limitKind="none"}){
  check(confirmed===true&&safeState===true,"SESSION_CONFIRMATION_REQUIRED");
  check(validToken(id)&&scopeOk(scope)&&validKeys(excluded)&&excluded.includes(cp.chatKey));
- check(cp.session.phase==="READY"&&!cp.transfer?.pending,"INVALID_TRANSITION");
+ const lengthBlocked=cp.session.phase==="INTERVENTION_REQUIRED"&&cp.session.reason==="CONVERSATION_LENGTH_LIMIT";
+ check((cp.session.phase==="READY"||lengthBlocked&&limitKind==="length")&&!cp.transfer?.pending,"INVALID_TRANSITION");
  check(cp.settings.rollover.enabled,"ROLLOVER_UNAVAILABLE");
  check(!cp.transfer||cp.transfer.scope===scope,"ROLLOVER_SCOPE_MISMATCH");
  const history=cp.transfer?.history??[];
  check(history.length===cp.segment.index-1&&history.length<MAX_CHAIN,"ROLLOVER_CAPACITY");
- const decision=evaluateRollover({policy:cp.settings.rollover,count:cp.count,goal:cp.settings.turnLimit,segment:cp.segment,phase:cp.session.phase,manual:true,verified:true,permitted:true,connected:true,draft:"empty",limitKind});
+ const decision=evaluateRollover({policy:cp.settings.rollover,count:cp.count,goal:cp.settings.turnLimit,segment:cp.segment,phase:lengthBlocked?"READY":cp.session.phase,manual:true,verified:true,permitted:true,connected:true,draft:"empty",limitKind});
  check(decision.status==="DUE","ROLLOVER_REQUIRED");
  const next=transition(cp,"PAUSED","ROLLOVER_PENDING");
  return {...next,transfer:transferRecord({history,scope,pending:{id,scope,excluded,count:cp.count,index:cp.segment.index}},next)};

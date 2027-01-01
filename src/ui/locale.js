@@ -1,4 +1,6 @@
 const EN=Object.freeze({
+  "Sohbet uzunluk sınırı; oturumu inceleyin.":"Conversation length limit; review the session.",
+  "Limit türü bilinmiyor; oturum durdu.":"Unknown limit type; session stopped.",
   " sohbet, ":" chats, ",
   " devir; otomatik tetikleme henüz yok.":" rollovers; automatic triggers unavailable.",
   "Limit nedeniyle durdur":"Stop due to limit",

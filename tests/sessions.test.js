@@ -8,8 +8,8 @@ import {defaultSettings,verifiedChat} from "../src/core/settings-schema.js";
 const A={provider:"chatgpt",conversationId:"00000000-0000-0000-0000-000000000001",verified:true},B={...A,conversationId:"00000000-0000-0000-0000-000000000002"};
 const ak=verifiedChat(A),bk=verifiedChat(B);
 function fixture(){
- const map={};let mono=0,wall=100000,id=0,fail=false;
- const area={async get(k){return Object.hasOwn(map,k)?{[k]:structuredClone(map[k])}:{}},async set(v){if(fail){fail=false;throw Error("quota")}Object.assign(map,structuredClone(v))}};
+ const map={};let mono=0,wall=100000,id=0,fail=false,reads=0;
+ const area={async get(k){reads++;return Object.hasOwn(map,k)?{[k]:structuredClone(map[k])}:{}},async set(v){if(fail){fail=false;throw Error("quota")}Object.assign(map,structuredClone(v))}};
  const store=createSettingsStore(area),clock={monotonic:()=>mono,wall:()=>wall};
  const open=(syntheticEvidence=true)=>createSessions(store,{clock,syntheticEvidence,makeId:()=>String(++id)});
  const sessions=open(),library=createCommandLibrary(store,{makeId:()=>String(++id)});
@@ -20,7 +20,7 @@ function fixture(){
  }
  async function start(identity=A,limit=20){return sessions.start(identity,await setup(identity,limit))}
  const advance=(ms,wallMs=ms)=>{mono+=ms;wall+=wallMs};
- return {map,store,sessions,library,open,setup,start,advance,fail:()=>{fail=true}};
+ return {map,store,sessions,library,open,setup,start,advance,reads:()=>reads,fail:()=>{fail=true}};
 }
 const evidence=r=>({...r,verified:true});
 test("T06-01 manual state transitions and immutable command snapshot",async()=>{
@@ -173,4 +173,13 @@ test("suspended checkpoint preserves confirmed count and abandons uncertain oper
  assert.equal(suspended.phase,"INTERVENTION_REQUIRED");assert.equal(suspended.reason,"UNCERTAIN_OUTCOME");assert.equal(suspended.count,1);
  await assert.rejects(s.completeFixture(A,evidence(pending)),/EVIDENCE_STALE/);
  await assert.rejects(s.resume(A,a.id,true),/INVALID_TRANSITION/);
+});
+
+test("T06/T10 waiting list and deadline scan use a single read, expire together in one revision",async()=>{
+ const f=fixture(),s=f.sessions,a=await f.start(A,10),b=await f.start(B,10);
+ await s.completeFixture(A,evidence(await s.reserveFixture(A,a.id)));await s.completeFixture(B,evidence(await s.reserveFixture(B,b.id)));
+ let before=f.reads();assert.ok((await s.list()).every(x=>x.remainingMs===5000));assert.equal(f.reads()-before,1);
+ before=f.reads();assert.equal(await s.nextLocalDeadline(),5000);assert.equal(f.reads()-before,1);
+ const revision=(await f.store.read()).revision;f.advance(5000);assert.ok((await s.list()).every(x=>x.phase==="READY"));assert.equal((await f.store.read()).revision,revision+1);
+ assert.equal(await s.nextLocalDeadline(),null);
 });
