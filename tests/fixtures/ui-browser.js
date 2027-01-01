@@ -102,6 +102,8 @@ try{
  change("language","tr");await until(()=>document.documentElement.lang==="tr"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"Turkish restored");
  check($("emergency").textContent==="Tümünü durdur","Turkish static restored");
  const oldPolicy=(await store.read()).data.chats[key].settings;await store.saveChat(identity,{...oldPolicy,rollover:{...oldPolicy.rollover,enabled:true}},false);
+ // The fixture storage area does not emit native storage.onChanged. Explicit refresh mirrors a supported user action.
+ click("refresh");
  await until(()=>$("start").disabled&&!$("rollover-unavailable").hidden&&!$("rollover-disable").disabled,"R07 unavailable imported policy shown");
  click("rollover-disable");await until(()=>$("rollover-unavailable").hidden&&!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled===false,"R07 explicit disable restores manual start");
  const saved=(await store.read()).data.preferences;check(saved.fontScale===1.5&&saved.theme==="dark"&&saved.compact===true,"durable appearance");
