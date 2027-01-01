@@ -11,6 +11,7 @@ const intervention=(o,baseline)=>({...reset(o,baseline),phase:"INTERVENTION"});
 const eligible=(o,baseline)=>!o.suspended&&!o.generating&&o.ready&&o.role==="assistant"&&!!o.turn&&o.turn!==baseline;
 export function observeLifecycle(state,o,delaySeconds){
  if(!valid(o)||!Number.isSafeInteger(delaySeconds)||delaySeconds<3||delaySeconds>300)throw Error("INVALID_OBSERVATION");
+ o=Object.freeze({...o});
  if(state.phase==="INTERVENTION")return state;
  const last=state.last,monoGap=last?o.mono-last.mono:0,wallGap=last?o.wall-last.wall:0;
  const clockChanged=!!last&&(monoGap<0||wallGap<0||Math.abs(monoGap-wallGap)>2000);

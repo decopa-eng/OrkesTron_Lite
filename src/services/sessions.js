@@ -2,6 +2,8 @@ import {verifiedChat,settings} from "../core/settings-schema.js";
 import {sessionRecord,sessionError,validToken,transition,restartRecord,stopRecord} from "../core/session-record.js";
 import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
+import {initialMonitor,monitorResponse,reserveResponse} from "../core/response-monitor.js";
+import {beginEvidence,advanceEvidence} from "../core/delivery-evidence.js";
 const DISRUPTIONS=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","USAGE_LIMIT","UNKNOWN_STATE"]);
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const assert=(condition,code)=>{if(!condition)sessionError(code)};
@@ -9,10 +11,10 @@ export function createSessions(store,{
  clock={monotonic:()=>performance.now(),wall:()=>Date.now()},
  makeId=()=>crypto.randomUUID(),
  // Test-only capability. Production never enables or exposes evidence/reservation.
- syntheticEvidence=false
+ syntheticEvidence=false,syntheticContinuation=false
 }={}){
  let tail=Promise.resolve(),initialized=false,halted=false,stopFailed=false;
- const waits=new Map();
+ const waits=new Map(),monitors=new Map(),proofs=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
  function checked(d,key,id){
@@ -64,14 +66,14 @@ export function createSessions(store,{
    assert(!previous||!previous.session||["STOPPED","COMPLETE"].includes(previous.session.phase),"SESSION_EXISTS");
    assert(!previous||previous.session||previous.count===0,"SESSION_REVIEW_REQUIRED");
    const snapshot=settings(d.chats[key]?.settings??d.preferences.defaults);
-   assert(snapshot.mode==="manual","MODE_BLOCKED");
+   assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
    const cp={chatKey:key,count:0,settings:snapshot,session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
    return replace(d,key,cp);
   });
   // Explicit fresh start clears emergency latch only after successful durable commit.
-  halted=false;waits.delete(key);return summary(result.data.checkpoints[key]);
+  halted=false;waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(result.data.checkpoints[key]);
  }
  async function change(identity,id,action,confirmed){
   const key=verifiedChat(identity);
@@ -85,7 +87,7 @@ export function createSessions(store,{
     next=cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED");
    }else if(action==="resume"){
     assert(cp.session.phase==="PAUSED","INVALID_TRANSITION");
-    assert(cp.settings.mode==="manual","MODE_BLOCKED");
+    assert(cp.settings.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
     next=transition(cp,"READY");
    }else if(action==="dismiss"){
     assert(cp.session.phase==="INTERVENTION_REQUIRED","INVALID_TRANSITION");
@@ -94,10 +96,10 @@ export function createSessions(store,{
    else sessionError("INVALID_TRANSITION");
    return replace(d,key,next);
   });}catch(error){
-   if((action==="stop"||action==="pause")&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear()}
+   if((action==="stop"||action==="pause")&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()}
    throw error;
   }
-  waits.delete(key);if(action==="resume")halted=false;
+  waits.delete(key);monitors.delete(key);proofs.delete(key);if(action==="resume")halted=false;
   return summary(result.data.checkpoints[key]);
  }
  async function stopMany(identities=null){
@@ -107,11 +109,11 @@ export function createSessions(store,{
   const keys=identities===null?null:new Set(identities.map(verifiedChat));
   try{
    const next=await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([k,cp])=>[k,keys===null||keys.has(k)?stopRecord(cp):cp]))}));
-   for(const key of waits.keys())if(keys===null||keys.has(key))waits.delete(key);
+   for(const map of [waits,monitors,proofs])for(const key of map.keys())if(keys===null||keys.has(key))map.delete(key);
    if(keys===null)stopFailed=false;
    if(keys!==null&&!stopFailed)halted=wasHalted;
    return Object.entries(next.data.checkpoints).filter(([k])=>keys===null||keys.has(k)).map(([,cp])=>summary(cp));
-  }catch(error){stopFailed=true;waits.clear();throw error}
+  }catch(error){stopFailed=true;waits.clear();monitors.clear();proofs.clear();throw error}
  }
  async function prepare(identity,id,confirmed){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");assert(!halted,"SESSION_HALTED");
@@ -120,17 +122,18 @@ export function createSessions(store,{
   // Local preview only. This does not count a turn, send, copy or reserve delivery.
   return {kind:"LOCAL_PREPARATION",...summary(cp)};
  }
- async function reserve(identity,id){
+ async function reserve(identity,id,strict=false){
   assert(syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity);await refresh(key,id);
   const operation=makeId();assert(validToken(operation),"INVALID_SESSION");
   const next=await update(d=>{
    const cp=checked(d,key,id);assert(cp.session.phase==="READY","INVALID_TRANSITION");
+   assert(strict?cp.settings.mode!=="manual":cp.settings.mode==="manual","MODE_BLOCKED");
    return replace(d,key,transition(cp,"AWAITING_EVIDENCE","NONE",operation));
   });
   return {chatKey:key,sessionId:id,operationId:next.data.checkpoints[key].session.pending};
  }
- async function complete(identity,evidence){
+ async function complete(identity,evidence,strict=false){
   assert(syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity);
   assert(evidence&&evidence.verified===true&&evidence.chatKey===key&&validToken(evidence.sessionId)&&validToken(evidence.operationId),"INVALID_EVIDENCE");
@@ -140,6 +143,7 @@ export function createSessions(store,{
   const next=await update(d=>{
    const active=checked(d,key,evidence.sessionId);
    assert(active.session.phase==="AWAITING_EVIDENCE"&&active.session.pending===evidence.operationId,"EVIDENCE_STALE");
+   assert(strict?active.settings.mode!=="manual":active.settings.mode==="manual","MODE_BLOCKED");
    assert(active.count<active.settings.turnLimit,"INVALID_TRANSITION");
    const count=active.count+1;
    return replace(d,key,transition(active,count===active.settings.turnLimit?"COMPLETE":sample?"WAITING":"INTERVENTION_REQUIRED",count===active.settings.turnLimit||sample?"NONE":"CLOCK_CHANGED",null,count));
@@ -148,6 +152,45 @@ export function createSessions(store,{
   if(saved.session.phase==="WAITING")waits.set(key,{id:saved.session.id,sample});
   return summary(saved);
  }
+ // Strict continuation contract is callable only in offline fixtures. No runtime message or live port.
+ function allowContinuation(){assert(syntheticEvidence&&syntheticContinuation,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED")}
+ async function observe(identity,id,observation){
+  allowContinuation();const key=verifiedChat(identity),{cp}=await refresh(key,id);
+  assert(cp.settings.mode!=="manual"&&["READY","WAITING"].includes(cp.session.phase),"INVALID_TRANSITION");
+  const old=monitors.get(key),next=monitorResponse(old?.id===id?old.state:initialMonitor(),observation,cp.settings.delaySeconds);
+  if(next.blocked){await disrupt(identity,id,next.blocked);return {phase:"INTERVENTION_REQUIRED",reason:next.blocked}}
+  monitors.set(key,{id,state:next});
+  return {phase:next.lifecycle.phase,sequence:next.observation.sequence,ready:cp.session.phase==="READY"&&next.lifecycle.phase==="READY"};
+ }
+ async function reserveContinuation(identity,id,{observation,confirmed,expectedText,reviewedSequence}){
+  allowContinuation();const key=verifiedChat(identity),{cp}=await refresh(key,id),m=monitors.get(key);
+  assert(cp.settings.mode!=="manual"&&cp.session.phase==="READY"&&m?.id===id,"INVALID_TRANSITION");
+  assert(expectedText===cp.session.text,"PREVIEW_MISMATCH");
+  if(cp.settings.mode==="confirm")assert(confirmed===true&&reviewedSequence===m.state.observation.sequence,"SESSION_CONFIRMATION_REQUIRED");
+  const next=reserveResponse(m.state,observation,cp.settings.delaySeconds);
+  // Durable reservation before returning any attempt grant; no actual send is performed.
+  const op=await reserve(identity,id,true);
+  proofs.set(key,beginEvidence(op,next.observation));monitors.delete(key);
+  return {...op,kind:"FIXTURE_ATTEMPT_RESERVED",text:cp.session.text,delivery:"NOT_SENT"};
+ }
+ async function delivery(identity,event){
+  allowContinuation();const key=verifiedChat(identity),proof=proofs.get(key);
+  assert(proof,"EVIDENCE_STALE");
+  let next;
+  try{next=advanceEvidence(proof,event)}catch(e){
+   if(e.message==="UNCERTAIN_OUTCOME"){await disrupt(identity,proof.sessionId,"UNKNOWN_STATE");return {phase:"INTERVENTION_REQUIRED",reason:"UNCERTAIN_OUTCOME"}}
+   throw e;
+  }
+  if(next.stage!=="COMPLETE"){proofs.set(key,next);return {stage:next.stage,counted:false}}
+  try{
+   const result=await complete(identity,{chatKey:key,sessionId:next.sessionId,operationId:next.operationId,verified:true},true);
+   proofs.delete(key);
+   // Preserve the completed response as the next observation baseline only for freshness;
+   // the existing T06 WAITING deadline remains authoritative.
+   monitors.set(key,{id:next.sessionId,state:monitorResponse(initialMonitor(),next.last,result.settings.delaySeconds)});
+   return {...result,stage:"COMPLETE",counted:true};
+  }catch(e){proofs.delete(key);monitors.delete(key);try{await disrupt(identity,next.sessionId,"UNKNOWN_STATE")}catch{}throw e}
+ }
  async function suspend(identity,id){
   const key=verifiedChat(identity);
   const next=await update(d=>{
@@ -155,7 +198,7 @@ export function createSessions(store,{
    if(!ACTIVE.has(cp.session.phase))return d;
    return replace(d,key,cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED","TAB_SUSPENDED"));
   });
-  waits.delete(key);return summary(next.data.checkpoints[key]);
+  waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
  async function disrupt(identity,id,reason){
   assert(DISRUPTIONS.has(reason),"INVALID_TRANSITION");
@@ -165,7 +208,7 @@ export function createSessions(store,{
    if(!ACTIVE.has(cp.session.phase))return d;
    return replace(d,key,transition(cp,"INTERVENTION_REQUIRED",cp.session.phase==="AWAITING_EVIDENCE"?"UNCERTAIN_OUTCOME":reason));
   });
-  waits.delete(key);return summary(next.data.checkpoints[key]);
+  waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
  return {
   start:(identity,config)=>serial(()=>command(()=>start(identity,config))),
@@ -181,6 +224,9 @@ export function createSessions(store,{
   suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id))),
   disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason))),
   // These are only enabled in offline fixtures. No runtime message invokes them.
+  observeContinuationFixture:(identity,id,o)=>serial(()=>command(()=>observe(identity,id,o))),
+  reserveContinuationFixture:(identity,id,c)=>serial(()=>command(()=>reserveContinuation(identity,id,c))),
+  deliveryContinuationFixture:(identity,event)=>serial(()=>command(()=>delivery(identity,event))),
   reserveFixture:(identity,id)=>serial(()=>command(()=>reserve(identity,id))),
   completeFixture:(identity,evidence)=>serial(()=>command(()=>complete(identity,evidence)))
  };
