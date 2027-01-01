@@ -122,3 +122,12 @@ test("T08 reviewed settings copy rejects changed source and preserves destinatio
  await f.targets.copySettings({tabId:1,chatKey:ak},[{tabId:2,chatKey:bk}],fresh.settings);
  assert.equal((await f.targets.list()).rows.find(r=>r.chatKey===bk).settings.turnLimit,85);
 });
+
+test("T10 emergency cancels queued resume and preparation",async()=>{
+ const f=fixture(),a=await f.start(1,ak),b=await f.start(2,bk);
+ await f.targets.change(2,bk,b.id,"pause",false);
+ const queued=f.targets.prepare(1,ak,a.id,true),resume=f.targets.change(2,bk,b.id,"resume",true),stop=f.targets.emergencyStop();
+ const results=await Promise.allSettled([queued,resume,stop]);
+ assert.equal(results[0].reason.message,"SESSION_HALTED");assert.equal(results[1].reason.message,"SESSION_HALTED");
+ assert.equal(results[2].status,"fulfilled");assert.ok((await f.sessions.list()).every(s=>s.phase==="STOPPED"));
+});

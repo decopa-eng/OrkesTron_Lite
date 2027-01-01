@@ -32,6 +32,7 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
 // Browser metadata events only; never trigger message delivery.
 chrome.tabs.onUpdated.addListener((id,change)=>{chatTargets.onTabChanged(id,change).catch(()=>{})});
 chrome.tabs.onRemoved.addListener(id=>{chatTargets.onTabChanged(id).catch(()=>{})});
+chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(removed).catch(()=>{})});
 chrome.permissions.onRemoved.addListener(()=>{chatTargets.onPermissionRemoved().catch(()=>{})});
 
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"])void browserStatus.sync()});

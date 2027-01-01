@@ -51,3 +51,11 @@ test("T09 separate extension page authorization and appearance partial updates",
  const prefs=(await store.read()).data.preferences;assert.equal(prefs.theme,"dark");assert.equal(prefs.language,"en");
  await assert.rejects(store.saveAppearance({defaults:{}}),/INVALID_RECORD/);
 });
+
+test("T10 sender context rejects foreign origin, nested frames and mismatched tab",()=>{
+ const url="chrome-extension://test/src/ui/popup.html",m={version:1,type:"ui.settings.read"},s={id:"test",url,origin:"chrome-extension://test",frameId:0};
+ assert.equal(parseRequest(m,s,"test",[url]).ok,true);
+ assert.equal(parseRequest(m,{...s,frameId:2},"test",[url]).error,"UNAUTHORIZED");
+ assert.equal(parseRequest(m,{...s,origin:"https://chatgpt.com"},"test",[url]).error,"UNAUTHORIZED");
+ assert.equal(parseRequest(m,{...s,tab:{url:"https://chatgpt.com/"}},"test",[url]).error,"UNAUTHORIZED");
+});

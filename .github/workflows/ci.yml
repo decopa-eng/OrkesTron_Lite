@@ -24,3 +24,4 @@ jobs:
       - run: node --version
       - run: npm test
       - run: node tests/ui-browser.mjs
+      - run: node --expose-gc tests/performance.mjs

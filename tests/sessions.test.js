@@ -158,3 +158,9 @@ test("T08 inapplicable pause and stale stop do not latch unrelated sessions",asy
  await assert.rejects(s.stop(A,"stale-id"),/SESSION_STALE/);
  assert.equal((await s.prepare(B,b.id,true)).phase,"READY");
 });
+
+test("T10 stable session list reads storage once instead of per record",async()=>{
+ const f=fixture();await f.start(A,10);await f.start(B,10);
+ const original=f.store.read;let reads=0;f.store.read=()=>{reads++;return original()};
+ const list=await f.sessions.list();assert.equal(list.length,2);assert.equal(reads,1);
+});

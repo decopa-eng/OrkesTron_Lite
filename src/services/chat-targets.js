@@ -37,8 +37,8 @@ export function createChatTargets({adapter,store,sessions,library}){
   }
  }
  async function list(){
-  const rows=await scan(),r=await store.read();
-  return {revision:r.revision,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:await sessions.list(),capabilities:{manualPreparation:"AVAILABLE",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
+  const rows=await scan(),state=await sessions.list(),r=await store.read();
+  return {revision:r.revision,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
   const row=await target(tabId,key),r=await store.read();
@@ -97,8 +97,8 @@ export function createChatTargets({adapter,store,sessions,library}){
   start:(tabId,key,config)=>{const epoch=stopEpoch;return serial(()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");return start(tabId,key,config)})},
   batchStart:items=>{const epoch=stopEpoch;return serial(()=>batchStart(items,epoch))},
   emergencyStop:()=>{stopEpoch++;return serial(()=>sessions.emergencyStop())},
-  prepare:(tabId,key,id,confirmed)=>serial(()=>prepare(tabId,key,id,confirmed)),
-  change:(tabId,key,id,action,confirmed)=>serial(()=>change(tabId,key,id,action,confirmed)),
+  prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
+  change:(tabId,key,id,action,confirmed)=>{const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),

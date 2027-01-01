@@ -168,7 +168,7 @@ export function createSessions(store,{
   emergencyStop:()=>serial(()=>command(()=>stopMany())),
   prepare:(identity,id,confirmed)=>serial(()=>command(()=>prepare(identity,id,confirmed))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
-  list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=await refresh(key,cp.session.id);out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
+  list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
   disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason))),
   // These are only enabled in offline fixtures. No runtime message invokes them.
   reserveFixture:(identity,id)=>serial(()=>command(()=>reserve(identity,id))),

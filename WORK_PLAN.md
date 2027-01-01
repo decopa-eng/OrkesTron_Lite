@@ -124,7 +124,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 1/5 |
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | IN_PROGRESS | 0/6 |
 | T09 | Yan panel, rozet, bildirim | T08 | 5 | IN_PROGRESS | 0/5 |
-| T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | OPEN | 0/5 |
+| T10 | Entegrasyon ve kalite | T02–T09:uygulanmış kapsam | 5 | IN_PROGRESS | 0/5 |
 | T11 | Sürüm adayı ve paket | T10:yerel kapı | 3 | OPEN | 0/3 |
 | T12 | Saha kabulü ve nihai yayın | T11,T07:zorunlu canlı uygunluk | 4 | OPEN | 0/4 |
 
@@ -229,11 +229,11 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T10-01 | Kapsam ve mimari denetimi | AC-T10-01 | NEG-01–12, OLP-POL-001–003 için kanıt; üretim bağımlılığı/izin envanteri; modül çevrimi ve yinelenen iş mantığı yok; kapsam dışı modül yok | S | OPEN |
-| T10-02 | Güvenlik ve gizlilik denetimi | AC-T10-02 | Dış kaynak/bozuk mesaj, veri içe aktarım, izin, içerik güvenliği ve kişisel veri saklama denetlenir; kritik/yüksek açık 0; sohbet mesajları ve token kaydedilmez; CSP, HTML metin güvenli gösterimi, JSON şema ve yerel yetki sınırı; sentetik veri dışında kişisel veri kanıt dosyasına alınmaz | S,U,I | OPEN |
-| T10-03 | Risk odaklı bütünleşik regresyon | AC-T10-03 | Geçerli görevler için iki sohbet, komut hazırlama, toplu işlem, kurtarma, güncelleme, durdurma ve belirsizlik senaryoları; engelli özellik PASS sayılmaz | I | OPEN |
-| T10-04 | UX kabul ölçümü | AC-T10-04 | 7 işlem hedefi ve tek ana ekran, işlem başlangıç koşulu ve güvenlik onayı ayrı; ölçülmeyen saha kriteri açık; ekran/erişilebilirlik ve hatanın kalıcılığı kontrolü; işlem sayıları 1/1/1/1/2/3/3 ve tek ekran hedeflerine göre başlangıç senaryosu ile kaydedilir | I,F | OPEN |
-| T10-05 | Performans referansı ve optimizasyon | AC-T10-05 | Boşta/aktif CPU, ek RAM, ZIP baytı, ilk yükleme ve UI tepki ölçüm yöntemi, ortam ve referans kayıtlı; anlamlı darboğaz düzeltilir; ölçülmeyen kazanç yok; aynı Edge/OS ve eşdeğer senaryo, boşta ve aktif ayrı; tekrar ölçümü yalnız anlamlı fark veya değişiklikte; eski referans erişilemezse kendi RC tabanı ve neden kaydı | S,I,F | OPEN |
+| T10-01 | Kapsam ve mimari denetimi | AC-T10-01 | NEG-01–12, OLP-POL-001–003 için kanıt; üretim bağımlılığı/izin envanteri; modül çevrimi ve yinelenen iş mantığı yok; kapsam dışı modül yok | S | IN_PROGRESS |
+| T10-02 | Güvenlik ve gizlilik denetimi | AC-T10-02 | Dış kaynak/bozuk mesaj, veri içe aktarım, izin, içerik güvenliği ve kişisel veri saklama denetlenir; kritik/yüksek açık 0; sohbet mesajları ve token kaydedilmez; CSP, HTML metin güvenli gösterimi, JSON şema ve yerel yetki sınırı; sentetik veri dışında kişisel veri kanıt dosyasına alınmaz | S,U,I | IN_PROGRESS |
+| T10-03 | Risk odaklı bütünleşik regresyon | AC-T10-03 | Geçerli görevler için iki sohbet, komut hazırlama, toplu işlem, kurtarma, güncelleme, durdurma ve belirsizlik senaryoları; engelli özellik PASS sayılmaz | I | IN_PROGRESS |
+| T10-04 | UX kabul ölçümü | AC-T10-04 | 7 işlem hedefi ve tek ana ekran, işlem başlangıç koşulu ve güvenlik onayı ayrı; ölçülmeyen saha kriteri açık; ekran/erişilebilirlik ve hatanın kalıcılığı kontrolü; işlem sayıları 1/1/1/1/2/3/3 ve tek ekran hedeflerine göre başlangıç senaryosu ile kaydedilir | I,F | IN_PROGRESS |
+| T10-05 | Performans referansı ve optimizasyon | AC-T10-05 | Boşta/aktif CPU, ek RAM, ZIP baytı, ilk yükleme ve UI tepki ölçüm yöntemi, ortam ve referans kayıtlı; anlamlı darboğaz düzeltilir; ölçülmeyen kazanç yok; aynı Edge/OS ve eşdeğer senaryo, boşta ve aktif ayrı; tekrar ölçümü yalnız anlamlı fark veya değişiklikte; eski referans erişilemezse kendi RC tabanı ve neden kaydı | S,I,F | IN_PROGRESS |
 
 ### T11 — Sürüm adayı ve paket
 
@@ -306,7 +306,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T08 yerel teslimat: kaynak b5a612d8f174cbe6a16e1aff1534a932678f4b36, Foundation CI #14 (run 53184008477, job 164693960106): Node 42/42 PASS, fail 0, skip 0; Chromium gerçek DOM + yerel servis fixture PASS. Ana kontrol merkezi, filtreli seçim, tam önizleme, revizyonlu kayıt, toplu kontrol, komut kütüphanesi/oluşturucu, yerel JSON yedek ve olay güdümlü yenileme geliştirildi. T08-01–06 IN_PROGRESS (yerel kanıt mevcut, F ve tam UX ölçümü bekliyor); T07-02 clipboard UI yerel fixture PASS, F bekliyor. T08 yerel teslimatı T09 için hazır. Tam kabul 28/55, paket 6/12; T07-03/04 BLOCKED. RELEASE_READY=false.
 - T09 native panel, rozet/bildirim, yerel görünüm tercihleri ve dil altyapısı eklendi; CI bekleniyor. RELEASE_READY=false.
 - T09 yerel teslimatı: kaynak afd7995d2a9252dbf5da25c37c295d1829fb2ada, Foundation CI #16 (run 53185214930, job 164697784585), Node 46/46 PASS, fail 0, skip 0; Chromium T08/T09 DOM integration PASS. Native side panel ve ayrı uzantı sayfası, olay güdümlü durum rozeti, kalıcı tekrar önleme ile yerel bildirim, TR/EN, tema, kompakt görünüm, yazı ölçeği ve 320/640 CSS px layout fixture. T09-01–05 IN_PROGRESS: yerel teslimat hazır, gerçek Edge/OS ve ayrıntılı erişilebilirlik/UX saha kabulü açık; 100/150/200 OS ölçeği ve çoklu monitör kanıtlanmadı. Görsel bildirim kapalıysa ses de kapalı; OS sessiz/sesli tercih parametresi doğrulandı, gerçek ses T12. T07-03/04 BLOCKED. Tam kabul 28/55, paket 6/12; RELEASE_READY=false.
-- Sonraki: T10 — kapsam, mimari, güvenlik/gizlilik, bütünleşik regresyon, UX ve ölçülebilir performans; T09 saha kabulü T12.
+- T10: kaynak denetimi, CSP/sender güçlendirme, acil stop yarışları, geçersiz ayar koruması, liste okuma optimizasyonu ve performans fixture eklendi. CI bekliyor. RELEASE_READY=false.
+- Sonraki: T10 CI ve yerel kabul kanıtı.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

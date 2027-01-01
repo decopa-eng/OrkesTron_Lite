@@ -8,7 +8,7 @@ let windowId=null;
 const names={IDLE:"Hazır",READY:"Yerel oturum hazır",WAITING:"Bekleme",AWAITING_EVIDENCE:"Kanıt bekleniyor",PAUSED:"Duraklatıldı",STOPPED:"Durduruldu",COMPLETE:"Tamamlandı",INTERVENTION_REQUIRED:"Müdahale gerekiyor",UNKNOWN_STATE:"Kimlik/durum bilinmiyor"};
 const errors={PANEL_UNAVAILABLE:"Yerel yan panel açılamadı. Ayrı sayfayı kullanın.",INVALID_NUMBER:"Geçerli pozitif tam sayı girin.",INVALID_TEXT:"Metin veya ad boş ya da geçersiz.",EMPTY_PROMPT:"Komut boş olamaz.",PROMPT_TOO_LONG:"Komut 4.000 karakter sınırını aşıyor.",COMMAND_STALE:"Ayar değişti. Önizlemeyi yenileyin ve tekrar deneyin.",PREVIEW_MISMATCH:"Önizleme değişti. Yeniden kontrol edin.",MISSING_COMMAND:"Komut bulunamadı; yeni komut seçin.",MODE_BLOCKED:"Bu mod kullanılamıyor. Manuel modu seçin.",PERMISSION_DENIED:"ChatGPT sekme erişim iznini kontrol edin.",TAB_CLOSED:"Sekme kapandı. Listeyi yenileyin.",IDENTITY_CHANGED:"Sohbet kimliği değişti. Yeniden seçin.",CONNECTION_LOST:"Tarayıcı bağlantısı kesildi. Yenileyin.",UNKNOWN_STATE:"Hedef doğrulanamadı. Sohbeti açıp yenileyin.",SESSION_HALTED:"Güvenlik durdurması etkin. Tümünü durdurup açıkça yeniden başlatın.",SESSION_EXISTS:"Bu sohbet için açık oturum var.",SESSION_REVIEW_REQUIRED:"Önceki oturum inceleme gerektiriyor.",INVALID_TRANSITION:"İşlem bu oturum durumunda kullanılamıyor.",UNDO_UNAVAILABLE:"Geri alınabilir düzenleme yok.",IMPORT_STALE:"Yedek önizlemesi eskidi; yeniden önizleyin.",CLIPBOARD_UNAVAILABLE:"Pano yazılamadı. Seçili metni elle kopyalayın.",RESTART_REQUIRES_USER:"Yeniden başlatma sonrası açık sürdürme gerekli.",UNCERTAIN_OUTCOME:"Önceki sonuç belirsiz; kontrol edin.",STOPPED_UNCERTAIN:"Durduruldu; önceki sonuç belirsiz.",USAGE_LIMIT:"Kullanım sınırı; hizmeti kontrol edin.",CLOCK_CHANGED:"Saat değişti; oturumu inceleyin.",LEGACY_CHECKPOINT:"Eski kayıt; komut metni doğrulanamadı.",STORAGE_UNAVAILABLE:"Yerel kayıt doğrulanamadı."};
 const labels={general:"Genel",development:"Geliştirme",audit:"Denetim",debug:"Hata giderme",performance:"Performans",release:"Nihai ürün",research:"Araştırma",fast:"Hızlı",balanced:"Dengeli",deep:"Derin",minimal:"En kısa",short:"Kısa",detailed:"Ayrıntılı",rootCause:"Kök neden",finalProduct:"Nihai ürün",necessaryTests:"Gerekli testler",noRepetition:"Tekrar yok",preserveWorking:"Çalışanı koru",evidence:"Kanıt"};
-let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,epoch=0,previewEpoch=0;
+let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,invalidSettings=false,epoch=0,previewEpoch=0;
 const row=()=>rows.find(r=>r.key===primary);
 const visible=()=>filterRows(rows,$("search").value);
 function say(s){$("status").textContent=s}
@@ -42,14 +42,14 @@ function controls(){
  const r=row(),phase=sessionPhase(r);
  $("target-panel").hidden=!r;
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
- setDisabled("start",busy||!canStart(r)||!preview||preview.status!=="READY");
+ setDisabled("start",busy||invalidSettings||!canStart(r)||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
  setDisabled("resume",busy||phase!=="PAUSED"||r?.session?.settings?.mode!=="manual");
  setDisabled("stop",busy||!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase));
  setDisabled("dismiss",busy||phase!=="INTERVENTION_REQUIRED"||!r?.session?.id);
  setDisabled("copy",busy||phase!=="READY"||!r?.session?.id);
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
- setDisabled("batch-copy",busy||!r?.chatKey||![...selected].some(k=>k!==primary));
+ setDisabled("batch-copy",busy||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod ve ses"):t("Önce kaynak sohbet seçin");
  $("batch-copy-note").textContent=r&&[...selected].some(k=>k!==primary)?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t(" · İşaretli diğer sohbetlere komut, tur, gecikme, mod ve ses kopyalanır."):"";
  setDisabled("batch-start",busy||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
@@ -87,6 +87,7 @@ function loadLibraryForm(){
  editorRevision=library.revision;editorOriginal=c.text;$("command-name").value=c.name;$("command-text").value=c.text;
 }
 async function refresh(){
+ invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
@@ -107,14 +108,15 @@ async function run(fn,{reload=true}={}){
  catch(e){problem(e)}
  finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
-function chooseTarget(key){if(busy)return;primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
+function chooseTarget(key){if(busy)return;invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
 function saveTarget(){
  const r=row();if(!r)return;
+ invalidSettings=true;preview=null;closeBatch();controls();
  void run(async()=>{
   let s;
   try{s={...r.settings,commandId:$("command").value,turnLimit:positiveInteger($("turn-limit").value),delaySeconds:positiveInteger($("delay").value,3,300),mode:$("session-mode").value,sound:$("sound").checked}}
-  catch(e){$("turn-limit").setAttribute("aria-invalid",String(!/^[0-9]+$/.test($("turn-limit").value)||!Number.isSafeInteger(Number($("turn-limit").value))||Number($("turn-limit").value)<1));throw e}
-  await api("ui.targets.saveChecked",{...targetOf(r),settings:s,favorite:$("favorite-chat").checked,revision:view.revision});$("turn-limit").removeAttribute("aria-invalid");closeBatch();
+  catch(e){for(const [id,min,max] of [["turn-limit",1,Number.MAX_SAFE_INTEGER],["delay",3,300]]){try{positiveInteger($(id).value,min,max);$(id).removeAttribute("aria-invalid")}catch{$(id).setAttribute("aria-invalid","true")}}throw e}
+  await api("ui.targets.saveChecked",{...targetOf(r),settings:s,favorite:$("favorite-chat").checked,revision:view.revision});invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");closeBatch();
  });
 }
 function reportBatch(result){$("batch-results").replaceChildren(...result.map(x=>textNode("p",((rows.find(r=>r.chatKey===x.chatKey)?.title)||x.chatKey)+" — "+(x.ok?t("Tamamlandı"):t(errors[x.error]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.")))))}
@@ -148,7 +150,7 @@ bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
 bind("copy","click",()=>run(async()=>{const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch)throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
 bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
-bind("batch-review","click",()=>run(async()=>{
+bind("batch-review","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");
  const e=epoch,items=visible().filter(r=>selected.has(r.key)),prepared=[],skipped=[];
  for(const r of items){if(e!==epoch)return;try{if(!canStart(r))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
  if(skipped.length)reportBatch(skipped);
@@ -158,7 +160,7 @@ bind("batch-review","click",()=>run(async()=>{
  $("batch-panel").hidden=false;
 },{reload:false}));
 bind("batch-cancel","click",()=>{closeBatch();controls()});
-bind("batch-start","click",()=>run(async()=>{const items=batch.map(({title,...x})=>x);closeBatch();reportBatch(await api("ui.targets.batchStart",{items}))}));
+bind("batch-start","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");const items=batch.map(({title,...x})=>x);closeBatch();reportBatch(await api("ui.targets.batchStart",{items}))}));
 bind("batch-pause","click",()=>run(()=>perSelected(r=>{if(!r.session?.id||!["READY","WAITING","AWAITING_EVIDENCE"].includes(r.session.phase))throw Error("INVALID_TRANSITION");return api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"pause",confirmed:false})})));
 bind("batch-stop","click",()=>run(async()=>{const keys=visible().filter(r=>selected.has(r.key)).map(r=>r.chatKey),out=await api("ui.targets.stopSelected",{keys});reportBatch(keys.map(chatKey=>{const state=out.find(x=>x.chatKey===chatKey);return {chatKey,ok:!!state&&["STOPPED","COMPLETE"].includes(state.phase),error:state?.reason&&state.reason!=="NONE"?state.reason:"SESSION_NOT_FOUND"}}))}));
 bind("batch-copy","click",()=>run(async()=>{const source=targetOf(row()),expectedSettings={...row().settings};const result=[];for(const r of visible().filter(r=>selected.has(r.key)&&r.key!==primary)){try{await api("ui.targets.copyChecked",{source,targets:[targetOf(r)],expectedSettings});result.push({chatKey:r.chatKey,ok:true})}catch(e){result.push({chatKey:r.chatKey,ok:false,error:e.message})}}reportBatch(result)}));

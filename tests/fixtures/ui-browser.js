@@ -40,6 +40,7 @@ try{
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");
  $("search").value="";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","hidden selection restored");
+ change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  click("start");await until(()=>!$("copy").disabled,"manual session start");
  click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");

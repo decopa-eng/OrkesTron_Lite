@@ -15,3 +15,15 @@ test("manifest and runtime boundaries",()=>{
  function visit(p,stack=[]){assert.ok(graph.has(p));assert.ok(!stack.includes(p),"cyclic import");for(const x of graph.get(p))visit(x,[...stack,p]);}
  for(const p of paths)visit(p);
 });
+
+test("T10 production source: local CSP, no network or injection sinks",()=>{
+ const m=JSON.parse(read("manifest.json"));
+ assert.match(m.content_security_policy.extension_pages,/connect-src 'none'/);
+ assert.match(m.content_security_policy.extension_pages,/object-src 'none'/);
+ assert.match(m.content_security_policy.extension_pages,/frame-ancestors 'none'/);
+ assert.equal(m.externally_connectable,undefined);assert.equal(m.web_accessible_resources,undefined);
+ for(const path of readdirSync("src",{recursive:true}).filter(x=>x.endsWith(".js"))){
+  const s=read(join("src",path));
+  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|eval)\s*\(|\.innerHTML\s*=|\.insertAdjacentHTML\s*\(|chrome\.scripting\b/,path);
+ }
+});

@@ -75,3 +75,8 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Görünüm tercihleri tek yazıcıda atomik alan birleştirme, kullanıcı komut metni/sohbet başlığı çevrilmez; sabit TR/EN sözlük, tema ve yazı ölçeği CSS. Gerçek Edge DPI T12. Yeni izinler yalnız sidePanel/notifications.
 
 - Dil değişimi mevcut oluşturucu taslağını korur; kullanıcı başlığı/kişisel komutu çevirmez. Görünüm kaydı yalnız değişen alanı günceller. Bağımsız extension sekmesinin yetkisi tam URL/extension kökenine bağlıdır. Hata bildirimi dedup durumu worker yeniden açıldığında korunur; başarılı değişiklik sonrası hata rozeti temizlenebilir.
+
+## T10 — Yerel kalite düzeltmeleri
+
+- Stabil oturum listesi tek depolama snapshot'ından oluşturulur; yalnız WAITING geçişi ayrıca doğrulanır. 100 kayıt/30 liste fixture ile okuma sayısı ve yerel Node CPU/bellek ölçülür; Edge ek RAM/CPU ölçümü değildir.
+- Acil durdurma sıradaki hazırlama/sürdürme işlemlerini epoch ile iptal eder. Geçersiz kaydedilmemiş tur/gecikme, başlatma ve toplu ayar kopyalamayı engeller. Native extension CSP dış bağlantı/nesne/frame/form kullanımını kapatır; sender origin ve frame kontrolü, browser tab URL eşleşmesi. Gerçek saha kabulü açık.
