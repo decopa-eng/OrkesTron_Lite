@@ -168,3 +168,17 @@ test("T07 duplicate healthy view survives sleep; loading cannot authorize target
  await assert.rejects(f.targets.prepare(3,ak,a.id,true),/UNKNOWN_STATE/);
  assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"PAUSED");
 });
+
+test("T07-11 selected stop cancels not-yet-started selected batch item, other target proceeds",async()=>{
+ const f=fixture(),a=await f.targets.preview(1,ak,"tr","continue"),b=await f.targets.preview(2,bk,"tr","continue");
+ const item=p=>({tabId:p.tabId,chatKey:p.chatKey,config:{expectedText:p.text,expectedSettings:p.settings,confirmed:true,language:"tr",variant:"continue"}});
+ const pending=f.targets.batchStart([item(a),item(b)]),stop=f.targets.stopSelected([bk]);
+ const results=await pending;await stop;assert.equal(results[0].ok,true);assert.equal(results[1].error,"SESSION_HALTED");
+ const state=await f.sessions.list();assert.equal(state.length,1);assert.equal(state[0].chatKey,ak);
+});
+test("T07-12 offline stops active sessions without rearming; title events do not rescan",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.start(2,bk),q=f.query();
+ await f.targets.onTabChanged(1,{title:"new title"});assert.equal(f.query(),q);
+ await f.targets.onConnectionLost();assert.ok((await f.sessions.list()).every(s=>s.phase==="INTERVENTION_REQUIRED"&&s.reason==="CONNECTION_LOST"));
+ await f.targets.list();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/INVALID_TRANSITION/);
+});

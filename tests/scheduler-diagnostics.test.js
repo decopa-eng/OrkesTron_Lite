@@ -21,10 +21,21 @@ test("T07-13 bounded private diagnostics, opt-in detail, expiry and clear",async
  await d.record("READY",{detail:true});await d.record("https://private.example");assert.equal((await d.status()).count,0);
  await d.record("CONNECTION_LOST");await d.record("CONNECTION_LOST");assert.equal((await d.status()).count,1);
  await d.setEnabled(true);
- for(let i=0;i<125;i++){now+=1000;await d.record(i%2?"READY":"PAUSED",{detail:true})}
+ for(let i=0;i<125;i++){now+=61000;await d.record(i%2?"READY":"PAUSED",{detail:true})}
  const v=await d.export();assert.equal(v.events.length,MAX_EVENTS);assert.ok(new TextEncoder().encode(JSON.stringify(v)).length<MAX_BYTES);
  assert.ok(v.events.every(x=>Object.keys(x).sort().join(",")==="at,code"));
  now+=MAX_AGE_MS;assert.equal((await d.status()).count,0);
  await d.record("STATE_UNAVAILABLE");await d.clear();assert.equal((await d.status()).count,0);
  const bad=createDiagnostics({area:{async get(){throw Error("quota")}},version:"x"});assert.equal((await bad.status()).unavailable,true);
+});
+
+test("T07-13 actual state transitions emit only anonymous allowlisted codes, age pruning persists",async()=>{
+ let now=100000;const db={};const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+ const d=createDiagnostics({area,version:"0.0.1",clock:()=>now});
+ const state=(phase,reason)=>({data:{checkpoints:{"private-chat":{session:{id:"private-session",text:"private prompt",phase,reason}}}}});
+ await d.transitions(null,state("READY","NONE"));assert.equal((await d.status()).count,0);
+ await d.setEnabled(true);await d.transitions(null,state("READY","NONE"));
+ await d.transitions(state("READY","NONE"),state("INTERVENTION_REQUIRED","CONNECTION_LOST"));
+ const out=await d.export();assert.deepEqual(out.events.map(x=>x.code),["READY","CONNECTION_LOST","INTERVENTION_REQUIRED"]);assert.ok(!JSON.stringify(out).includes("private"));
+ now+=MAX_AGE_MS;assert.equal((await d.status()).count,0);assert.deepEqual(db["ol.diagnostics.v1"].events,[]);
 });

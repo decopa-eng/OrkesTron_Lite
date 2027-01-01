@@ -8,7 +8,7 @@ function identityForKey(key){
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
 export function createChatTargets({adapter,store,sessions,library,protection}){
- let known=new Map(),tail=Promise.resolve(),stopEpoch=0;
+ let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
   const open=new Set(rows.filter(x=>x.identity).map(x=>x.chatKey));
@@ -57,21 +57,21 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
  }
  async function batchStart(items,epoch){
   if(!Array.isArray(items)||!items.length||items.length>500||new Set(items.map(x=>x?.chatKey)).size!==items.length)fail("INVALID_TARGETS");
-  const out=[];
-  for(const item of items){
+  const out=[],canceled=new Set();batches.add(canceled);
+  try{for(const item of items){
    const {tabId,chatKey,config}=item??{};
    try{
     const result=await serial(async()=>{
-    if(epoch!==stopEpoch)fail("SESSION_HALTED");
+    if(epoch!==stopEpoch||canceled.has(chatKey))fail("SESSION_HALTED");
     if(config?.confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
     const p=await preview(tabId,chatKey,config.language,config.variant);
     if(p.text!==config.expectedText||!p.settings||!config.expectedSettings||Object.keys(p.settings).some(k=>p.settings[k]!==config.expectedSettings[k]))fail("PREVIEW_MISMATCH");
-    if(epoch!==stopEpoch)fail("SESSION_HALTED");
+    if(epoch!==stopEpoch||canceled.has(chatKey))fail("SESSION_HALTED");
     return start(tabId,chatKey,{expectedText:p.text,revision:p.revision,confirmed:true,language:config.language,variant:config.variant});
     });out.push({chatKey,ok:true,data:result});
    }catch(e){out.push({chatKey,ok:false,error:typeof e?.message==="string"&&/^[A-Z_]{1,64}$/.test(e.message)?e.message:"SETTINGS_UNAVAILABLE"})}
   }
-  return out;
+  return out;}finally{batches.delete(canceled)}
  }
  async function prepare(tabId,key,id,confirmed){
   const row=await target(tabId,key);
@@ -109,8 +109,9 @@ export function createChatTargets({adapter,store,sessions,library,protection}){
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
-  stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey)).finally(()=>protection?.sync())}),
+  stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
   onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
+  onConnectionLost:()=>{stopEpoch++;return serial(async()=>{await reconcile([],"CONNECTION_LOST");if(protection)await protection.sync()})},
   onPermissionRemoved:()=>serial(scan)
  };
 }

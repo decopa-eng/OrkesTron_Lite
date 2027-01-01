@@ -108,3 +108,13 @@ test("T07 two distinct verified operations count to limit without duplicate or c
  await f.s.deliveryContinuationFixture(A,f.event(op,"COMPLETED",14,11300,{turn:"turn-c"},"delivery-b"));
  const end=await f.s.deliveryContinuationFixture(A,f.event(op,"COMPLETED",15,12800,{turn:"turn-c"},"delivery-b"));assert.equal(end.count,2);assert.equal(end.turnLimit,2);assert.equal(end.phase,"COMPLETE");
 });
+
+test("T07-11 actual core deadlines wake only for proof timeout, never reserve again",async()=>{
+ const f=fixture(),a=await f.ready(),op=await f.reserve(a);
+ assert.equal(await f.s.nextLocalDeadline(),60001);
+ f.sample(5,64500);assert.equal(await f.s.nextLocalDeadline(),2);
+ f.sample(6,64502);assert.equal(await f.s.nextLocalDeadline(),null);
+ assert.equal((await f.s.status(A,a.id)).phase,"INTERVENTION_REQUIRED");
+ assert.equal((await f.s.status(A,a.id)).count,0);
+ await assert.rejects(f.s.deliveryContinuationFixture(A,f.delivered(op)),/EVIDENCE_STALE/);
+});

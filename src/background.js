@@ -33,7 +33,7 @@ const handle=createHandler({
   allowedUrls:[chrome.runtime.getURL("src/ui/popup.html")]
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
-  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok){void browserStatus.report(result.error);void diagnostics.record(result.error)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
+  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export|status)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok){void browserStatus.report(result.error);void diagnostics.record(result.error)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
   return true;
 });
 
@@ -44,10 +44,12 @@ chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(re
 chrome.permissions.onRemoved.addListener(()=>{void protection.sync();chatTargets.onPermissionRemoved().catch(()=>{}).then(()=>protection.sync())});
 chrome.permissions.onAdded.addListener(()=>{void protection.sync()});
 
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync();void scheduler.sync()}});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync();void scheduler.sync();void diagnostics.transitions(changes["ol.settings"].oldValue,changes["ol.settings"].newValue)}if(area==="local"&&changes["ol.protection.v1"]){const code=changes["ol.protection.v1"].newValue?.warning;if(typeof code==="string")void diagnostics.record(code)}});
 chrome.runtime.onStartup.addListener(()=>{void browserStatus.sync()});
 chrome.runtime.onInstalled.addListener(()=>{void browserStatus.sync()});
 void browserStatus.sync();
 void protection.sync();
 chrome.alarms?.onAlarm?.addListener(a=>{void scheduler.onAlarm(a.name)});
 void scheduler.sync();
+// Browser offline is a local connectivity hint, not a provider availability claim.
+globalThis.addEventListener?.("offline",()=>{void chatTargets.onConnectionLost().catch(()=>diagnostics.record("CONNECTION_LOST"))});
