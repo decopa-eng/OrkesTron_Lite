@@ -157,8 +157,9 @@ test("R07 policy copy/reset/import preserves active master snapshot, cannot over
  assert.deepEqual((await s.read()).data.checkpoints[bk],before);
 });
 
-test("T10 cross-key checkpoint is rejected at the storage boundary",async()=>{
- const f=fixture(),s=f.open();
- await assert.rejects(s.updateSessionState(d=>({...d,checkpoints:{[ak]:{chatKey:bk,count:0,settings:withLimit(10)}}})),/SESSION_IDENTITY_CONFLICT/);
- assert.deepEqual((await s.read()).data.checkpoints,{});
+test("T10 cross-key checkpoint stays review-only and valid unrelated records remain recoverable",async()=>{
+ const f=fixture(),s=f.open();await s.saveCheckpoint(A,1,withLimit(10));await s.saveCheckpoint(B,2,withLimit(10));
+ f.map[SETTINGS_KEY].data.checkpoints[ak].chatKey=bk;
+ assert.deepEqual(await s.recover(A),{status:"INTERVENTION_REQUIRED"});
+ assert.equal((await s.recover(B)).count,2);
 });

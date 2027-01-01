@@ -50,11 +50,10 @@ function command(v,id) {
   return {name:string(v.name,100),text:string(v.text,MAX_PROMPT_LENGTH)};
 }
 function chat(v) { exact(v,["settings","favorite"]);return {settings:settings(v.settings),favorite:bool(v.favorite)}; }
-function checkpoint(v,key) {
+function checkpoint(v) {
   const extended=!!v&&Object.hasOwn(v,"session");
   exact(v,extended?["chatKey","count","settings","session","segment",...(Object.hasOwn(v,"transfer")?["transfer"]:[])]:["chatKey","count","settings"]);
   const cp={chatKey:chatKey(v.chatKey),count:integer(v.count,0),settings:settings(v.settings)};
-  if(key!==undefined&&cp.chatKey!==key)fail("SESSION_IDENTITY_CONFLICT");
   if(extended){cp.session=sessionRecord(v.session,cp.count,cp.settings.turnLimit);cp.segment=segmentRecord(v.segment,cp.count);if(Object.hasOwn(v,"transfer"))cp.transfer=transferRecord(v.transfer,cp);else if(["ROLLOVER_PENDING","ROLLOVER_UNCERTAIN"].includes(cp.session.reason))fail("INVALID_ROLLOVER");}
   return cp;
 }
@@ -98,7 +97,7 @@ export function recovery(data,identity) {
   const key=verifiedChat(identity), cp=data.checkpoints[key];
   if(!cp)return {status:"NONE"};
   if(cp.chatKey!==key||cp.count>cp.settings.turnLimit)return {status:"INTERVENTION_REQUIRED"};
-  if(cp.session?.phase==="INTERVENTION_REQUIRED"||cp.session?.phase==="AWAITING_EVIDENCE")return {status:"INTERVENTION_REQUIRED"};
+  if(cp.transfer?.pending||cp.session?.phase==="INTERVENTION_REQUIRED"||cp.session?.phase==="AWAITING_EVIDENCE")return {status:"INTERVENTION_REQUIRED"};
   if(cp.session?.phase==="STOPPED")return {status:"STOPPED",count:cp.count,settings:settings(cp.settings)};
   return {status:cp.count===cp.settings.turnLimit?"COMPLETE":"USER_RESUME_REQUIRED",count:cp.count,settings:settings(cp.settings)};
 }

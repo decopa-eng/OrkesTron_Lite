@@ -184,3 +184,8 @@ test("T10 optional power permission loss does not invalidate handoff; host loss 
  const cfg={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:rev};
  await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),cfg),/COMMAND_STALE/);
 });
+
+test("T10 reserved rollover is review-only in recovery, not a resumable checkpoint",async()=>{
+ const f=fixture(false),a=await f.start();await f.begin(a);
+ assert.deepEqual(await f.store.recover(identity(1)),{status:"INTERVENTION_REQUIRED"});
+});

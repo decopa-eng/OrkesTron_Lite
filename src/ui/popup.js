@@ -269,3 +269,7 @@ chrome.tabs?.onReplaced?.addListener((added,removed)=>{if(knownTab(removed))requ
 chrome.permissions?.onRemoved?.addListener(requestRefresh);
 chrome.permissions?.onAdded?.addListener(requestRefresh);
 await run(async()=>{await refresh();loadLibraryForm();await resetBuilder()},{reload:false});
+
+// Connectivity changes invalidate the local view and user attestations, never resume.
+globalThis.addEventListener?.("online",requestRefresh);
+globalThis.addEventListener?.("offline",requestRefresh);

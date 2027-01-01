@@ -180,5 +180,6 @@ test("T07-12 offline stops active sessions without rearming; title events do not
  const f=fixture(),a=await f.start(),b=await f.start(2,bk),q=f.query();
  await f.targets.onTabChanged(1,{title:"new title"});assert.equal(f.query(),q);
  await f.targets.onConnectionLost();assert.ok((await f.sessions.list()).every(s=>s.phase==="INTERVENTION_REQUIRED"&&s.reason==="CONNECTION_LOST"));
- await f.targets.list();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/INVALID_TRANSITION/);
+ await f.targets.list();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/CONNECTION_LOST/);
+ f.targets.onConnectionRestored();await assert.rejects(f.targets.prepare(1,ak,a.id,true),/INVALID_TRANSITION/);
 });
