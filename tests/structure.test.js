@@ -33,5 +33,7 @@ test("T10 production source: local CSP, no network or arbitrary injection sinks"
 test("T07 live probe is isolated, control-only and has no mutation or content extraction sinks",()=>{
  const s=read("src/adapters/chatgpt/live-probe.js");
  assert.doesNotMatch(s,/\b(?:textContent|innerText|innerHTML|outerHTML|cookie|localStorage|sessionStorage|value|click|dispatchEvent|execCommand|MutationObserver)\s*(?:[.(=;])/);
- assert.match(s,/frameIds:\[0\]\},world:"ISOLATED",func:readLiveControls/);
+ assert.match(s,/execute\(\{target,world:"ISOLATED",func:readLiveControls/);
+ assert.match(s,/read\(\{tabId,frameIds:\[0\]\}\)/);
+ assert.match(s,/read\(\{tabId,documentIds:\[first\.documentId\]\}\)/);
 });

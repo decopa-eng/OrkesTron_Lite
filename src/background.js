@@ -41,10 +41,10 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
 });
 
 // Browser metadata events only; never trigger message delivery.
-chrome.tabs.onUpdated.addListener((id,change)=>{chatTargets.onTabChanged(id,change).catch(()=>{}).then(()=>{if(["url","pendingUrl","status","frozen","discarded","autoDiscardable"].some(k=>Object.hasOwn(change,k)))void protection.tabChanged(id)})});
-chrome.tabs.onRemoved.addListener(id=>{chatTargets.onTabChanged(id).catch(()=>{}).then(()=>protection.tabRemoved(id))});
-chrome.tabs.onReplaced.addListener((added,removed)=>{chatTargets.onTabChanged(removed).catch(()=>{}).then(()=>protection.tabRemoved(removed))});
-chrome.permissions.onRemoved.addListener(removed=>{void protection.sync();chatTargets.onPermissionRemoved(removed).catch(()=>{}).then(()=>protection.sync())});
+chrome.tabs.onUpdated.addListener((id,change)=>{if(["url","pendingUrl","status","frozen","discarded"].some(k=>Object.hasOwn(change,k)))liveProbe.invalidate(id);chatTargets.onTabChanged(id,change).catch(()=>{}).then(()=>{if(["url","pendingUrl","status","frozen","discarded","autoDiscardable"].some(k=>Object.hasOwn(change,k)))void protection.tabChanged(id)})});
+chrome.tabs.onRemoved.addListener(id=>{liveProbe.invalidate(id);chatTargets.onTabChanged(id).catch(()=>{}).then(()=>protection.tabRemoved(id))});
+chrome.tabs.onReplaced.addListener((added,removed)=>{liveProbe.invalidate(removed);chatTargets.onTabChanged(removed).catch(()=>{}).then(()=>protection.tabRemoved(removed))});
+chrome.permissions.onRemoved.addListener(removed=>{if(removed.origins?.length||removed.permissions?.includes("scripting"))liveProbe.invalidate();void protection.sync();chatTargets.onPermissionRemoved(removed).catch(()=>{}).then(()=>protection.sync())});
 chrome.permissions.onAdded.addListener(()=>{void protection.sync()});
 
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes["ol.settings"]){void browserStatus.sync();void protection.sync();void scheduler.sync();void diagnostics.transitions(changes["ol.settings"].oldValue,changes["ol.settings"].newValue)}if(area==="local"&&changes["ol.protection.v1"]){const code=changes["ol.protection.v1"].newValue?.warning;if(typeof code==="string")void diagnostics.record(code)}});
@@ -55,6 +55,6 @@ void protection.sync();
 chrome.alarms?.onAlarm?.addListener(a=>{void scheduler.onAlarm(a.name)});
 void scheduler.sync();
 // Browser offline is a local connectivity hint, not a provider availability claim.
-globalThis.addEventListener?.("offline",()=>{void chatTargets.onConnectionLost().catch(()=>diagnostics.record("CONNECTION_LOST"))});
+globalThis.addEventListener?.("offline",()=>{liveProbe.invalidate();void chatTargets.onConnectionLost().catch(()=>diagnostics.record("CONNECTION_LOST"))});
 
 globalThis.addEventListener?.("online",()=>{chatTargets.onConnectionRestored()});

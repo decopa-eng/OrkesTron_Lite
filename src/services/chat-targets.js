@@ -7,7 +7,7 @@ const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOW
 const DISCOVERY_BACKOFF_MS=Object.freeze([250,750]);
 const MAX_EVENT_KEYS=500;
 const transientDiscovery=e=>["CONNECTION_LOST","UNKNOWN_STATE"].includes(e?.message);
-const publicRow=({identity,hintKey,scope,...row})=>row;
+const publicRow=({identity,hintKey,scope,origin,...row})=>row;
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};

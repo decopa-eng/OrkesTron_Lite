@@ -1,4 +1,9 @@
 const EN=Object.freeze({
+  "İki kontrol örneği eşleşti.":"Two control samples matched.",
+  "Yanıt üretim kontrolü değişti.":"The generation control changed.",
+  "Gönderim kontrolü değişti.":"The send control changed.",
+  "Gözlem belirsiz.":"Observation uncertain.",
+
   "Canlı kontrolü oku":"Read live controls",
   "Canlı kontrol okunamadı; sohbeti açıp yeniden kontrol edin.":"Could not read live controls; open the chat and check again.",
   "Yanıt üretiliyor olabilir.":"A response may be generating.",

@@ -26,7 +26,7 @@ export function tabMetadata(tab){
  const navigating=Boolean(tab.pendingUrl&&tab.pendingUrl!==tab.url)||tab.status==="loading";
  const identity=suspended||navigating?null:parsed;
  // A URL hint identifies an unavailable view for reconciliation, never authorizes an action.
- return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,scope:identity?route.scope:null,status:suspended?"TAB_SUSPENDED":identity?"AVAILABLE":"UNKNOWN_STATE",hintKey:parsed?"chatgpt:"+parsed.conversationId:null};
+ return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,origin:new URL(tab.url).origin,scope:identity?route.scope:null,status:suspended?"TAB_SUSPENDED":identity?"AVAILABLE":"UNKNOWN_STATE",hintKey:parsed?"chatgpt:"+parsed.conversationId:null};
 }
 export function createTabAdapter({tabs,windows,permissions}){
  async function requirePermission(){

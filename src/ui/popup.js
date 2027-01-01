@@ -186,7 +186,8 @@ bind("live-probe","click",()=>{
   const p=await api("ui.targets.liveProbe",targetOf(r));
   if(e!==epoch||primary!==r.key)throw Error("SESSION_HALTED");
   const labels={GENERATING_HINT:"Yanıt üretiliyor olabilir.",SEND_CONTROL_ENABLED:"Gönderim kontrolü etkin görünüyor.",SEND_CONTROL_DISABLED:"Gönderim kontrolü devre dışı görünüyor.",UNKNOWN:"Canlı kontrol belirsiz."};
-  $("live-probe-result").textContent=t(labels[p.state]??labels.UNKNOWN)+" "+t("Anlık ipucu; gönderim veya tamamlanma kanıtı değildir.");
+  const observations={MATCHING_SAMPLES:"İki kontrol örneği eşleşti.",GENERATION_CONTROL_CHANGED:"Yanıt üretim kontrolü değişti.",CONTROL_CHANGED:"Gönderim kontrolü değişti.",UNKNOWN:"Gözlem belirsiz."};
+  $("live-probe-result").textContent=t(labels[p.state]??labels.UNKNOWN)+" "+t(observations[p.observation]??observations.UNKNOWN)+" "+t("Anlık ipucu; gönderim veya tamamlanma kanıtı değildir.");
  },{reload:false});
 });
 bind("search","input",()=>{selectionChanged();renderList()});
@@ -264,6 +265,7 @@ bind("backup-apply","click",()=>run(async()=>{const token=backupToken;invalidate
 let refreshTimer=null;
 function editing(){return !!document.activeElement?.matches("input:not([type=checkbox]),textarea:not([readonly]),select")}
 function requestRefresh(){
+ $("live-probe-result").textContent="";
  refreshQueued=true;
  if(busy||editing()||refreshTimer!==null)return;
  refreshTimer=setTimeout(()=>{

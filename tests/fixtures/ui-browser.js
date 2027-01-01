@@ -29,7 +29,8 @@ const nativeTabs={async get(i){if(!tabs.has(i))throw Error("closed");return {...
 const protectionSession={};const protection=createProtection({tabs:nativeTabs,permissions:{async contains(x){return x.origins?allowed:powerGranted}},getPower:()=>({requestKeepAwake:x=>powerCalls.push(x),releaseKeepAwake:()=>powerCalls.push("release")}),local:area,session:{async get(k){return {[k]:protectionSession[k]}},async set(v){Object.assign(protectionSession,v)}},sessions});
 const targets=createChatTargets({adapter,store,sessions,library,protection,manualRollover:true}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
 let scriptGranted=false;
-const liveProbe=createLiveProbe({adapter,permissions:{async contains(){return scriptGranted}},execute:async config=>{check(config.world==="ISOLATED"&&config.target.frameIds[0]===0,"isolated probe");return [{frameId:0,result:{state:"GENERATING_HINT"}}]}});
+let probeMs=0;
+const liveProbe=createLiveProbe({adapter,permissions:{async contains(){return scriptGranted}},delay:async n=>{probeMs+=n},clock:{monotonic:()=>probeMs,wall:()=>10000+probeMs},execute:async config=>{check(config.world==="ISOLATED"&&(config.target.frameIds?.[0]===0||config.target.documentIds?.[0]==="fixture-document"),"isolated probe");return [{frameId:0,documentId:"fixture-document",result:{state:"GENERATING_HINT"}}]}});
 const handler=createHandler({liveProbe,storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
 let panelWindow=null,standalone=null;
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
@@ -50,15 +51,16 @@ try{
  // Actual Chromium DOM classifier, separate from synthetic native execution transport.
  const probeFrame=document.createElement("iframe");document.body.append(probeFrame);
  await until(()=>probeFrame.contentDocument?.readyState==="complete","probe fixture document ready");
- const probeDoc=probeFrame.contentDocument,probeLoc={origin:"https://chatgpt.com",pathname:"/c/"+A},expected={path:"/c/"+A};
+ const probeDoc=probeFrame.contentDocument,probeLoc={origin:"https://chatgpt.com",pathname:"/c/"+A},expected={origin:"https://chatgpt.com",path:"/c/"+A};
  const composer=probeDoc.createElement("textarea");composer.id="prompt-textarea";probeDoc.body.append(composer);
  const send=probeDoc.createElement("button");send.dataset.testid="send-button";send.textContent="send";probeDoc.body.append(send);
  check(readLiveControls(expected,probeDoc,probeLoc).state==="SEND_CONTROL_ENABLED","real DOM probe send");
  send.disabled=true;check(readLiveControls(expected,probeDoc,probeLoc).state==="SEND_CONTROL_DISABLED","real DOM probe disabled");
  send.remove();const stop=probeDoc.createElement("button");stop.dataset.testid="stop-button";stop.textContent="stop";probeDoc.body.append(stop);
  check(readLiveControls(expected,probeDoc,probeLoc).state==="GENERATING_HINT","real DOM probe generation");
- check(readLiveControls({path:"/wrong"},probeDoc,probeLoc).state==="UNKNOWN","real DOM probe route");probeFrame.remove();
+ check(readLiveControls({origin:"https://chatgpt.com",path:"/wrong"},probeDoc,probeLoc).state==="UNKNOWN","real DOM probe route");probeFrame.remove();
  click("live-probe");await until(()=>$("live-probe-result").textContent.includes("Yanıt üretiliyor olabilir."),"user requested live hint");
+ check($("live-probe-result").textContent.includes("İki kontrol örneği eşleşti."),"matching samples disclosure");
  check((await sessions.list()).length===0,"probe cannot start or count");
  click("select-all");check($("selection-count").textContent==="2 seçili","select all");
  $("search").value="Alpha";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","filtered selection");
