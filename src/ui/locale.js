@@ -1,4 +1,6 @@
 const EN=Object.freeze({
+  "Sekme uykuya alındı":"Tab suspended",
+  "Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.":"Tab suspended. Open the tab in the browser and explicitly resume the session.",
   "Bu ayarları varsayılan yap":"Use these settings as defaults",
   "Yerel kontrol merkezi": "Local dashboard",
   "Tümünü durdur": "Stop all",

@@ -2,7 +2,7 @@ import {previewCommand} from "../prompts/library.js";
 const fail=code=>{throw Error(code)};
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOWN_STATE"]);
-const publicRow=({identity,...row})=>row;
+const publicRow=({identity,hintKey,...row})=>row;
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
@@ -17,7 +17,9 @@ export function createChatTargets({adapter,store,sessions,library}){
    if(!session.id||!ACTIVE.has(session.phase)||open.has(session.chatKey))continue;
    const previous=[...known.values()].filter(x=>x.chatKey===session.chatKey);
    const moved=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey!==null&&r.chatKey!==x.chatKey));
+   const sleeping=rows.some(r=>r.status==="TAB_SUSPENDED"&&r.hintKey===session.chatKey);
    const unknown=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey===null));
+   if(!reason&&sleeping){await sessions.suspend(identityForKey(session.chatKey),session.id);continue}
    await sessions.disrupt(identityForKey(session.chatKey),session.id,reason??(moved?"IDENTITY_CHANGED":unknown?"UNKNOWN_STATE":"TAB_CLOSED"));
   }
  }
@@ -105,7 +107,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),
-  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change))return;await scan()}),
+  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
   onPermissionRemoved:()=>serial(scan)
  };
 }

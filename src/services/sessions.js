@@ -148,6 +148,15 @@ export function createSessions(store,{
   if(saved.session.phase==="WAITING")waits.set(key,{id:saved.session.id,sample});
   return summary(saved);
  }
+ async function suspend(identity,id){
+  const key=verifiedChat(identity);
+  const next=await update(d=>{
+   const cp=checked(d,key,id);
+   if(!ACTIVE.has(cp.session.phase))return d;
+   return replace(d,key,cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED","TAB_SUSPENDED"));
+  });
+  waits.delete(key);return summary(next.data.checkpoints[key]);
+ }
  async function disrupt(identity,id,reason){
   assert(DISRUPTIONS.has(reason),"INVALID_TRANSITION");
   const key=verifiedChat(identity);
@@ -169,6 +178,7 @@ export function createSessions(store,{
   prepare:(identity,id,confirmed)=>serial(()=>command(()=>prepare(identity,id,confirmed))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const current=await store.read();const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){const r=cp.session.phase==="WAITING"?await refresh(key,cp.session.id):{cp,remainingMs:0};out.push({...summary(r.cp),remainingMs:r.remainingMs,halted})}else out.push(summary(cp))}return out})),
+  suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id))),
   disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason))),
   // These are only enabled in offline fixtures. No runtime message invokes them.
   reserveFixture:(identity,id)=>serial(()=>command(()=>reserve(identity,id))),

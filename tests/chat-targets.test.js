@@ -143,3 +143,28 @@ test("T10 explicit defaults from checked source preserve other chat settings and
  assert.equal(d.chats[bk].settings.turnLimit,90);assert.equal(d.chats[bk].favorite,true);
  assert.equal((await f.sessions.list()).find(s=>s.id===active.id).turnLimit,90);
 });
+
+test("T07 frozen/discarded target pauses safely, wake requires explicit resume",async()=>{
+ const f=fixture(),a=await f.start(2,bk);
+ f.rows.get(2).frozen=true;await f.targets.onTabChanged(2,{frozen:true});
+ const view=await f.targets.list(),sleep=view.rows.find(r=>r.tabId===2);
+ assert.equal(sleep.status,"TAB_SUSPENDED");assert.equal(sleep.chatKey,null);assert.ok(!Object.hasOwn(sleep,"hintKey"));
+ assert.equal(view.sessions.find(s=>s.id===a.id).phase,"PAUSED");assert.equal(view.sessions.find(s=>s.id===a.id).reason,"TAB_SUSPENDED");
+ await assert.rejects(f.targets.prepare(2,bk,a.id,true),/TAB_SUSPENDED/);
+ f.rows.get(2).frozen=false;await f.targets.onTabChanged(2,{frozen:false});
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"PAUSED");
+ await f.targets.change(2,bk,a.id,"resume",true);
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"READY");
+ f.rows.get(2).discarded=true;await f.targets.onTabChanged(2,{discarded:true});
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).reason,"TAB_SUSPENDED");
+});
+test("T07 duplicate healthy view survives sleep; loading cannot authorize target",async()=>{
+ const f=fixture(),a=await f.start();
+ f.rows.get(1).frozen=true;await f.targets.onTabChanged(1,{frozen:true});
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"READY");
+ await assert.rejects(f.targets.prepare(1,ak,a.id,true),/TAB_SUSPENDED/);
+ assert.equal((await f.targets.prepare(3,ak,a.id,true)).delivery,"NOT_SENT");
+ f.rows.get(3).status="loading";await f.targets.onTabChanged(3,{status:"loading"});
+ await assert.rejects(f.targets.prepare(3,ak,a.id,true),/UNKNOWN_STATE/);
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"PAUSED");
+});

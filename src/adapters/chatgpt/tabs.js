@@ -20,8 +20,12 @@ function allowedUrl(raw){
 }
 export function tabMetadata(tab){
  if(!tab||!tabNumber(tab.id)||!tabNumber(tab.windowId)||tab.incognito===true||!allowedUrl(tab.url))return null;
- const identity=tab.discarded||tab.pendingUrl&&tab.pendingUrl!==tab.url?null:parseConversation(tab.url);
- return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,status:identity?"AVAILABLE":"UNKNOWN_STATE"};
+ const parsed=parseConversation(tab.url);
+ const suspended=tab.discarded===true||tab.frozen===true;
+ const navigating=Boolean(tab.pendingUrl&&tab.pendingUrl!==tab.url)||tab.status==="loading";
+ const identity=suspended||navigating?null:parsed;
+ // A URL hint identifies an unavailable view for reconciliation, never authorizes an action.
+ return {tabId:tab.id,windowId:tab.windowId,title:typeof tab.title==="string"?tab.title:"",active:tab.active===true,chatKey:identity?"chatgpt:"+identity.conversationId:null,identity,status:suspended?"TAB_SUSPENDED":identity?"AVAILABLE":"UNKNOWN_STATE",hintKey:parsed?"chatgpt:"+parsed.conversationId:null};
 }
 export function createTabAdapter({tabs,windows,permissions}){
  async function requirePermission(){
@@ -40,6 +44,7 @@ export function createTabAdapter({tabs,windows,permissions}){
   let raw;try{raw=await tabs.get(tabId)}catch{fail("TAB_CLOSED")}
   const row=tabMetadata(raw);
   if(!row||row.tabId!==tabId)fail("IDENTITY_CHANGED");
+  if(row.status==="TAB_SUSPENDED")fail("TAB_SUSPENDED");
   if(!row.identity)fail("UNKNOWN_STATE");
   if(row.chatKey!==chatKey)fail("IDENTITY_CHANGED");
   return row;

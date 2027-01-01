@@ -82,3 +82,9 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Acil durdurma sıradaki hazırlama/sürdürme işlemlerini epoch ile iptal eder. Geçersiz kaydedilmemiş tur/gecikme, başlatma ve toplu ayar kopyalamayı engeller. Native extension CSP dış bağlantı/nesne/frame/form kullanımını kapatır; sender origin ve frame kontrolü, browser tab URL eşleşmesi. Gerçek saha kabulü açık.
 
 - Var olan gelişmiş sohbet ayarlarında, doğrulanmış kayıtlı kaynak ayarını varsayılan yapma kontrolü; ayrı ayar ekranı yok. Mevcut sohbetler/aktif oturumlar korunur. Yedi UX işleminin yerel DOM senaryoları; native select açma ve seçme, details açma gibi programatik fixture karşılıkları açıkça sayılır. ZIP boyutu referansı in-memory manifest+src, test amaçlı; yayın paketi T11.
+
+## T07 — 5.3.0 referansı ve sekme yaşam döngüsü
+
+- Kullanıcı 5.3.0 davranışını referans olarak seçti. Kaynak referansı decopa-eng/Orkestron 3367046f44fe533a1baa692f66c4a0f67d1e980b; özgün Lite kodu, özel kaynak kopyası yok. Referans setInterval/Date.now deadline ve hydrate sırasında aynı sohbetin eski deadline ile dönüşü, uzun askıda kalma için risk oluşturur; gerçek kullanıcı hatasının kök nedeni canlı ölçülmedi.
+- Native Tabs frozen/discarded ayrımı: URL ipucu yalnız uzlaştırma için, eylem yetkisi değil. Aktif güvenilir görünüm kalmadığında yerel READY/WAITING oturumu PAUSED/TAB_SUSPENDED, belirsiz in-flight INTERVENTION_REQUIRED. Uyanış otomatik rearm yapmaz. Loading/pending navigation hedef olamaz. Diğer sağlıklı aynı sohbet görünümü korunur. Browser ayarlarını veya enerji tasarrufunu değiştirme yok.
+- core/continuation-lifecycle.js bağımsız saf 5.3.0 benzeri gözlem/sabitlik/geri sayım/rezervasyon sözleşmesi: 5 sn gözlem boşluğu veya saat sapması eski deadline'ı iptal eder, yeni 1.5 sn sabitlik ve tam gecikme gerekir; in-flight belirsizse müdahale. Yalnız fixture, canlı DOM adaptörü veya gönderim bağlantısı henüz yok. Gerçek Edge uzun arka plan ve canlı tamamlanma T07/T12 açık.
