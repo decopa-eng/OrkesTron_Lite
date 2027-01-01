@@ -164,3 +164,13 @@ test("T10 stable session list reads storage once instead of per record",async()=
  const original=f.store.read;let reads=0;f.store.read=()=>{reads++;return original()};
  const list=await f.sessions.list();assert.equal(list.length,2);assert.equal(reads,1);
 });
+
+test("suspended checkpoint preserves confirmed count and abandons uncertain operation",async()=>{
+ const f=fixture(),s=f.sessions,a=await f.start(A,10);
+ const op=await s.reserveFixture(A,a.id);await s.completeFixture(A,evidence(op));
+ f.advance(5000);const ready=await s.status(A,a.id);assert.equal(ready.phase,"READY");
+ const pending=await s.reserveFixture(A,a.id);const suspended=await s.suspend(A,a.id);
+ assert.equal(suspended.phase,"INTERVENTION_REQUIRED");assert.equal(suspended.reason,"UNCERTAIN_OUTCOME");assert.equal(suspended.count,1);
+ await assert.rejects(s.completeFixture(A,evidence(pending)),/EVIDENCE_STALE/);
+ await assert.rejects(s.resume(A,a.id,true),/INVALID_TRANSITION/);
+});
