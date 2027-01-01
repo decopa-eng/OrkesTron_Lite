@@ -37,3 +37,12 @@ test("T07 live probe is isolated, control-only and has no mutation or content ex
  assert.match(s,/read\(\{tabId,frameIds:\[0\]\}\)/);
  assert.match(s,/read\(\{tabId,documentIds:\[first\.documentId\]\}\)/);
 });
+
+test("confirmed send has one explicit normal UI click and no assistant content extraction or provider endpoint",()=>{
+ const s=read("src/adapters/chatgpt/live-send.js");
+ assert.equal([...s.matchAll(/\.click\(\)/g)].length,1);
+ assert.match(s,/world:"ISOLATED",func:livePageAction/);
+ assert.match(s,/documentIds:\[docId\]/);
+ assert.match(s,/live\.commit/);
+ assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|cookie|localStorage|sessionStorage|innerHTML|outerHTML)\b/);
+});

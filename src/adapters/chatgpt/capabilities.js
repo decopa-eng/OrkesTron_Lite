@@ -1,1 +1,1 @@
-export function capabilities(){return {manualPreparation:"AVAILABLE",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}}
+export function capabilities(live=false){return {manualPreparation:"AVAILABLE",confirmed:live?"EXPERIMENTAL":"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}}

@@ -25,6 +25,7 @@ export function positiveInteger(text,min=1,max=Number.MAX_SAFE_INTEGER){
 }
 export function sessionPhase(row){return row?.session?.phase??(row?.chatKey?"IDLE":"UNKNOWN_STATE")}
 export function supportsManual(settings,available=false){return settings?.mode==="manual"&&(!settings.rollover?.enabled||available&&settings.rollover.method==="confirm")}
-export function canStart(row,available=false){return !!row?.chatKey&&supportsManual(row.settings,available)&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}
+export function supportsStart(settings,available=false,live=false){return supportsManual(settings,available)||live&&settings?.mode==="confirm"&&!settings.rollover?.enabled}
+export function canStart(row,available=false,live=false){return !!row?.chatKey&&supportsStart(row.settings,available,live)&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}
 export function targetOf(row){return {tabId:row.tabId,chatKey:row.chatKey}}
 export function configOf(p,language,variant){return {expectedText:p.text,revision:p.revision,confirmed:true,language,variant}}

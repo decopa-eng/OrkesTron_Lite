@@ -1,7 +1,7 @@
 import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
-import {supportsManual,groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
 const t=text=>translate(language,text);
@@ -13,6 +13,7 @@ const errors={LIVE_PROBE_UNAVAILABLE:"Canlı kontrol okunamadı; sohbeti açıp 
 const labels={general:"Genel",development:"Geliştirme",audit:"Denetim",debug:"Hata giderme",performance:"Performans",release:"Nihai ürün",research:"Araştırma",fast:"Hızlı",balanced:"Dengeli",deep:"Derin",minimal:"En kısa",short:"Kısa",detailed:"Ayrıntılı",rootCause:"Kök neden",finalProduct:"Nihai ürün",necessaryTests:"Gerekli testler",noRepetition:"Tekrar yok",preserveWorking:"Çalışanı koru",evidence:"Kanıt"};
 let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,invalidSettings=false,epoch=0,previewEpoch=0;
 const row=()=>rows.find(r=>r.key===primary);
+const liveAvailable=()=>view?.capabilities?.confirmed==="EXPERIMENTAL";
 const manualAvailable=()=>view?.capabilities?.manualRollover==="AVAILABLE";
 const rolloverFields=["rollover-enabled","rollover-length","rollover-turns","rollover-interval","rollover-time","rollover-seconds","rollover-method"];
 const handoff=()=>view?.handoffs?.find(h=>h.operationId===$("handoff-source").value);
@@ -55,11 +56,15 @@ function controls(){
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true;
  $("target-panel").hidden=!r;
  setDisabled("live-probe",busy||offline||!r?.chatKey);
+ $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
+ setDisabled("live-send",busy||offline||halted||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
+ $("session-mode").querySelector('option[value="confirm"]').disabled=!liveAvailable();
+ $("mode").textContent=t(liveAvailable()?"Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.");
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
- setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable())||!preview||preview.status!=="READY");
+ setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable(),liveAvailable())||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
- setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsManual(r?.session?.settings,manualAvailable()));
+ setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsStart(r?.session?.settings,manualAvailable(),liveAvailable()));
  const p=r?.settings?.rollover,active=r?.session?.settings?.rollover;
  $("rollover-unavailable").hidden=!(p?.enabled&&!supportsManual(r.settings,manualAvailable())||active?.enabled&&!supportsManual(r.session.settings,manualAvailable()));
  for(const id of rolloverFields)setDisabled(id,busy||!r?.chatKey||id!=="rollover-enabled"&&!$("rollover-enabled").checked);
@@ -197,8 +202,9 @@ bind("emergency","click",async()=>{epoch++;closeBatch();try{await api("ui.sessio
 for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat",...rolloverFields])bind(id,"change",saveTarget);
 bind("variant","change",()=>{closeBatch();void run(updatePreview,{reload:false})});
 bind("focus","click",()=>run(()=>api("ui.targets.focus",targetOf(row())),{reload:false}));
-bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(r,manualAvailable()))throw Error("INVALID_TRANSITION");await api("ui.targets.start",{...targetOf(r),config:configOf(p,language,$("variant").value)})}));
+bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(r,manualAvailable(),liveAvailable()))throw Error("INVALID_TRANSITION");await api("ui.targets.start",{...targetOf(r),config:configOf(p,language,$("variant").value)})}));
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
+bind("live-send","click",()=>{const r=row(),e=epoch,text=displayedText;if(!r?.active||busy||!text)return;let permission;try{permission=chrome.permissions.request({permissions:["scripting"]})}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission)throw Error("PERMISSION_DENIED");if(e!==epoch||primary!==r.key)throw Error("SESSION_HALTED");await api("ui.targets.liveSend",{...targetOf(r),id:r.session.id,expectedText:text,confirmed:true})})});
 bind("copy","click",()=>run(async()=>{const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch)throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
 bind("rollover-safe","change",controls);
 bind("rollover-limit-kind","change",()=>{$("rollover-safe").checked=false;controls()});
@@ -212,7 +218,7 @@ bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
 bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetOf(row()),expectedSettings:row().settings})));
 bind("batch-review","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");
  const e=epoch,items=visible().filter(r=>selected.has(r.key)),prepared=[],skipped=[];
- for(const r of items){if(e!==epoch)return;try{if(!canStart(r,manualAvailable()))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
+ for(const r of items){if(e!==epoch)return;try{if(!canStart(r,manualAvailable(),liveAvailable()))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
  if(skipped.length)reportBatch(skipped);
  if(e!==epoch)return;if(!prepared.length)throw Error("INVALID_TRANSITION");
  batch=prepared;$("batch-description").textContent=prepared.length+t(" sohbet için tam komut; diğer seçili sohbetler başlatılmayacak.");
