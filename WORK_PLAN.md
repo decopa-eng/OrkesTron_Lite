@@ -4,7 +4,7 @@ Tarih: 2027-01-01
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R07 · R06 güvenilirlik ve kullanıcı onaylı Smart Conversation Rollover  
 Durum: **UYGULAMA BAŞLADI** · Kesin paket kabulü 6/12 · RELEASE_READY=false  
-Güncel başlangıç: T07-12/13/14 tamamlanabilir yerel güvenilirlik, T08/T09 ve T10 saha öncesi yerel kapıları; canlı uygunluk ve T11 eksik geliştirme RC kararı ayrı. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
+Güncel başlangıç: T07-08/09/10 deneysel onaylı gönderim ve tamamlanma bağlantısı yerel CI'da hazır; gerçek Edge/ChatGPT kanıtı, otomatik mod/devir, canlı uygunluk ve T11 eksik geliştirme RC kararı ayrı. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -412,7 +412,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T07-08 belge bağı: explicit probe iki bounded örnek (1500 ms aralık), native documentId ile ikinci injection, exact origin/scope, navigation/permission/offline invalidation ve clock gap kontrolü. Sonuç yalnız control hint, gerçek lifecycle tamamlanması veya işlem yetkisi değil. CI bekliyor.
 - T07-08 belge-bağlı kontrol teslimatı: kaynak e878b3717c4b449f857db1e08da650b7b0cd36e1, Foundation CI #46 (run 53206276328, job 164764603409), Node 129/129 PASS, fail 0, skip 0; Chromium DOM, performans ve deterministik ZIP PASS. Native documentId + exact origin/scope, iki explicit sample 1500 ms, gap/clock, navigation/permission/offline invalidation, duplicate/bounded in-flight. Sonuç yalnız kontrol ipucu, authority NONE; mevcut lifecycle timing constants ortak, tamamlanma ve teslim motoruna yetkili canlı kanıt verilmez. T07-08 IN_PROGRESS, T07-03/04 BLOCKED; gerçek Edge/ChatGPT testi ve yazılı teyit açık. 32/73 kesin AC PASS, 6/12 paket PASS; RELEASE_READY=false.
 - T07-08/09/10: deneysel tek kullanıcı onaylı tarayıcı gönderimi ve mevcut delivery-evidence/tek durable sayaç bağlantısı; gerçek Edge uygunluğu/izin ve saha ayrı. Otomatik mod ve otomatik devir kapalı. CI bekliyor.
-- Sonraki: hedefli gerçek DOM fixture + yerel runtime CI; gerçek Edge testi ayrı.
+- T07-08/09/10 deneysel onaylı canlı bağlantı teslimatı: kaynak 988bfad8e633d5179bb727958e95e73c4da04a35, Foundation CI #50 (run 53208460206, job 164771527127), Node 135/135 PASS, fail 0, skip 0; Chromium gerçek DOM fixture + UI/handler/controller transport, performans ve deterministik ZIP PASS. Tek açık kullanıcı onaylı normal send click, önce durable reservation, exact native doc/origin/scope ve iki tekil sender grant, taze 5 sn sınırı; boş olmayan taslak korunur. Kendi yeni user mesajının tam eşitliği yalnız sayfa içinde, yeni assistant metadata ve generation + copy-turn-action-button + 1.5 sn fresh stable completion mevcut delivery-evidence ve T06 tek sayaca bağlandı. User intervention/limit/ambiguity/restart/stop durumlarında güvenli müdahale ve retry yok. #48 133/134: tamamlanan oturumda gereksiz native preflight, erken session-state kontrolüyle #49 134/134 PASS; #50 135/135 PASS. T07-03 formal BLOCKED (experimental kod mevcut, gerçek saha ve izinli mekanizma uygunluğu teyit edilmedi), T07-04 BLOCKED, T07-08/09/10 IN_PROGRESS. 32/73 kesin AC PASS, 6/12 paket PASS; RELEASE_READY=false. Bu kayıt gerçek ChatGPT teslim/yanıt testi veya yazılı izin değildir.
+- Sonraki: gerçek Edge/ChatGPT üzerinde onaylı tek gönderim ve yanıt bitişi saha kanıtı; DOM varyantları, kullanıcı müdahalesi ve limit senaryoları. Otomatik mod, otomatik devir ve gerçek saha ayrı; T11 plan kapıları korunur.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
