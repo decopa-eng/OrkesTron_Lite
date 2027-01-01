@@ -13,15 +13,15 @@ const normal=id=>"https://chatgpt.com/c/"+id,project=id=>"https://chatgpt.com/g/
 const tab=(id,url,title="Same title")=>({id,windowId:1,url,title,active:false});
 function fixture(){
  const rows=new Map([[1,tab(1,normal(A))],[2,tab(2,project(B))],[3,tab(3,normal(A))],[4,tab(4,"https://chatgpt.com/")],[5,tab(5,"https://example.com/")]]);
- let allowed=true,broken=false,focuses=0,id=0,query=0;
- const tabs={async query(q){assert.deepEqual(q.url,[...HOSTS]);query++;if(broken)throw Error("browser unavailable");return [...rows.values()]},async get(i){if(!rows.has(i))throw Error("closed");return rows.get(i)},async update(i,v){assert.deepEqual(v,{active:true});rows.get(i).active=true;return rows.get(i)}};
+ let allowed=true,broken=false,failures=0,focuses=0,id=0,query=0,queryHook=null;const delays=[];
+ const tabs={async query(q){assert.deepEqual(q.url,[...HOSTS]);query++;if(queryHook)await queryHook();if(broken||failures>0){if(failures>0)failures--;throw Error("browser unavailable")}return [...rows.values()]},async get(i){if(!rows.has(i))throw Error("closed");return rows.get(i)},async update(i,v){assert.deepEqual(v,{active:true});rows.get(i).active=true;return rows.get(i)}};
  const windows={async update(i,v){assert.deepEqual(v,{focused:true});focuses++}};
  const adapter=createTabAdapter({tabs,windows,permissions:{async contains(x){assert.deepEqual(x.origins,[...HOSTS]);return allowed}}});
  const data={},area={async get(k){return Object.hasOwn(data,k)?{[k]:structuredClone(data[k])}:{}},async set(v){Object.assign(data,structuredClone(v))}};
  const store=createSettingsStore(area),sessions=createSessions(store,{makeId:()=>String(++id)}),library=createCommandLibrary(store);
- const targets=createChatTargets({adapter,store,sessions,library});
+ const targets=createChatTargets({adapter,store,sessions,library,delay:async ms=>{delays.push(ms)}});
  async function start(tabId=1,key=ak){const p=await targets.preview(tabId,key,"tr","continue");return targets.start(tabId,key,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr",variant:"continue"})}
- return {rows,adapter,targets,store,sessions,library,start,deny:()=>{allowed=false},breakQuery:()=>{broken=true},focuses:()=>focuses,query:()=>query};
+ return {rows,adapter,targets,store,sessions,library,start,deny:()=>{allowed=false},breakQuery:()=>{broken=true},failQueries:n=>{failures=n},setQueryHook:fn=>{queryHook=fn},delays,focuses:()=>focuses,query:()=>query};
 }
 test("T07-01 strict normal/project URL identity; unknown, shared, foreign and pending are excluded",()=>{
  assert.equal(parseConversation(normal(A)).conversationId,A);
@@ -203,4 +203,35 @@ test("T07 pause fences queued resume and offline during a start never returns re
  await assert.rejects(pending,/CONNECTION_LOST/);await loss;
  const view=await f.targets.list();assert.equal(view.offline,true);assert.equal(view.sessions.find(s=>s.chatKey===bk).phase,"INTERVENTION_REQUIRED");
  f.targets.onConnectionRestored();assert.equal((await f.targets.list()).offline,false);
+});
+
+test("T07-12 only active read-only discovery gets bounded retries; recovered metadata preserves independent sessions",async()=>{
+ const f=fixture(),a=await f.start(),b=await f.start(2,bk),q=f.query();
+ f.failQueries(2);const view=await f.targets.list();assert.equal(f.query()-q,3);assert.deepEqual(f.delays,[250,750]);
+ assert.equal(view.sessions.find(s=>s.id===a.id).phase,"READY");assert.equal(view.sessions.find(s=>s.id===b.id).phase,"READY");
+ f.breakQuery();const before=f.query();await assert.rejects(f.targets.list(),/CONNECTION_LOST/);
+ assert.equal(f.query()-before,3);assert.deepEqual(f.delays,[250,750,250,750]);
+ assert.ok((await f.sessions.list()).every(s=>s.phase==="INTERVENTION_REQUIRED"));
+ const last=f.query();await assert.rejects(f.targets.list(),/CONNECTION_LOST/);assert.equal(f.query()-last,1);
+ const g=fixture();await g.start();g.deny();await assert.rejects(g.targets.list(),/PERMISSION_DENIED/);assert.deepEqual(g.delays,[]);
+ const idle=fixture();idle.failQueries(1);await assert.rejects(idle.targets.list(),/CONNECTION_LOST/);assert.deepEqual(idle.delays,[]);
+});
+test("T07-13 event burst shares one scan, and changes arriving during scan get exactly one follow-up",async()=>{
+ const f=fixture();await f.targets.list();const before=f.query();
+ await Promise.all(Array.from({length:100},()=>f.targets.onTabChanged(1,{status:"complete"})));
+ assert.equal(f.query()-before,1);
+ let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r);
+ f.setQueryHook(async()=>{f.setQueryHook(null);enter();await gate});
+ const first=f.targets.onTabChanged(1,{status:"complete"});await entered;
+ const next=Array.from({length:100},()=>f.targets.onTabChanged(2,{status:"complete"}));
+ release();await Promise.all([first,...next]);assert.equal(f.query()-before,3);
+ const end=f.query();await Promise.all(Array.from({length:100},()=>f.targets.onTabChanged(1,{title:"changed"})));assert.equal(f.query(),end);
+});
+test("T07-12 disconnect during metadata retry prevents stale ready state and further retry",async()=>{
+ const f=fixture(),a=await f.start();let enter,release;const entered=new Promise(r=>enter=r),gate=new Promise(r=>release=r);
+ let n=0;f.setQueryHook(async()=>{if(++n===2){enter();await gate}});f.failQueries(1);
+ const scan=f.targets.list();await entered;const lost=f.targets.onConnectionLost();release();
+ const view=await scan;await lost;assert.equal(view.offline,true);assert.equal(view.sessions.find(s=>s.id===a.id).phase,"INTERVENTION_REQUIRED");
+ assert.deepEqual(f.delays,[250]);f.targets.onConnectionRestored();
+ assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"INTERVENTION_REQUIRED");
 });

@@ -3,8 +3,8 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R07 · R06 güvenilirlik ve kullanıcı onaylı Smart Conversation Rollover  
-Durum: **UYGULAMA BAŞLADI** · Kesin paket kabulü 4/12 · RELEASE_READY=false  
-Güncel başlangıç: R06 kalan yerel güvenilirlik, T07-14/15 devir politikası ve ana oturum sözleşmesi; T11 öncesi T03/T06 etkilenen kabul ve T07/T08/T10 yerel kapıları. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
+Durum: **UYGULAMA BAŞLADI** · Kesin paket kabulü 6/12 · RELEASE_READY=false  
+Güncel başlangıç: T07-12/13/14 tamamlanabilir yerel güvenilirlik, T08/T09 ve T10 saha öncesi yerel kapıları; canlı uygunluk ve T11 eksik geliştirme RC kararı ayrı. Bu dosya güncel çalışma durumu ve kabul kayıtları için tek ana referanstır.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -405,7 +405,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T10 R06/R07 yerel kapsam/mimari ve güvenlik denetimi: kaynak c5dd4b18626cd16072df567e48e15ea6a7f794c2, Foundation CI #40 (run 53201379178, job 164749079496), Node 115/115 PASS, fail 0, skip 0; Chromium DOM, performans ve deterministik ZIP PASS. #39 112/114: offline hata kodu güncellendi; strict cross-key store reddi mevcut izolasyon/kurtarma sözleşmesini bozduğu için geri alındı, review-only kayıt ve bağımsız sağlam kayıt korundu. Offline/host kaybında bekleyen devir revizyonu, fresh teyit ve local offline kapısı; optional power kaybı ayrıldı. Koruma ACK/readback, belirsiz native power release ve scope kontrolü; pending recovery review-only. T10-01/02 uygulanmış yerel S/U/I kapsamı yeniden PASS; kaynak/önceki denetim + R06/R07 fark incelemesi, kritik/yüksek çözülmemiş bulgu tespit edilmedi, bağımsız Daybreak taraması çalıştırılamadı ve gerçek canlı/Edge davranışı bu kabul değildir. T10 3/5, T10-04/05 F açık; T07-03/04 BLOCKED, canlı sağlayıcı uygunluğu ve R06/R07 eksik canlı/field açık. 31/73 kesin AC PASS, 6/12 paket PASS; RELEASE_READY=false.
 - T07/T09 yerel güvenilirlik: başlangıç/hazırlama/sürdürme kuyruğunda stop/pause/offline fence, kesinti yazımı başarısızlığında ortak güvenlik kilidi, offline/halted görünümü, bildirim dedup readback. CI bekliyor.
 - T07/T09 yerel dayanıklılık teslimatı: kaynak 6340e576953be8992c5066cc799da97b43881d78, Foundation CI #42 (run 53202768713, job 164753471618), Node 120/120 PASS, fail 0, skip 0; Chromium DOM, performans ve ZIP PASS. #41 119/119, #42 120/120. Mevcut kuyruk stop/pause/offline fence start/prepare/resume'a genişletildi; stale pause devir stop'a dönüşmez. Başarısız kesinti yazımında ortak storage latch; offline/halted görünümü ve TR/EN hata çözümü; bildirim dedup readback. T07-05 U/I arıza sözleşmesi yeniden PASS (native metadata hataları ve runtime yerel yollar, typed limit fixture ayrımı; erişilemeyen canlı sinyal uydurulmaz). Gerçek canlı algılama/gönderim/limit/devir uygunluğu bu kabul değildir. 32/73 kesin AC PASS, 6/12 paket PASS; RELEASE_READY=false.
-- Sonraki: T07-12/13/14 tamamlanabilir yerel sözleşme ve T08/T09 UX eksikleri (gerçek F ayrı), T10-04/05 alan kanıtı. T11 yalnız mevcut R07 yerel kapı şartları ve eksik canlı kapsam için açık kullanıcı kararıyla geliştirme RC; T12 gerçek Edge/Windows ve canlı sağlayıcı uygunluğu ayrı. Nihai yayın yok.
+- T07-12/13: salt okunur native metadata discovery için yalnız etkin hedeflerde 250/750 ms bounded backoff, izin/stop/offline fence, pending onay revizyonu korunur; tek queued metadata event scan ve bounded ID kümesi, anonim devir hata kodları. CI bekliyor.
+- Sonraki: hedefli CI ve kalan saha/uygunluk ayrımı.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 

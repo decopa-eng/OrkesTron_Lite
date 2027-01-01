@@ -39,3 +39,10 @@ test("T07-13 actual state transitions emit only anonymous allowlisted codes, age
  const out=await d.export();assert.deepEqual(out.events.map(x=>x.code),["READY","CONNECTION_LOST","INTERVENTION_REQUIRED"]);assert.ok(!JSON.stringify(out).includes("private"));
  now+=MAX_AGE_MS;assert.equal((await d.status()).count,0);assert.deepEqual(db["ol.diagnostics.v1"].events,[]);
 });
+
+test("T07-13 rollover failures are bounded anonymous diagnostics, not chat identifiers",async()=>{
+ const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+ const d=createDiagnostics({area,version:"0.0.1",clock:()=>100000});
+ for(const code of ["ROLLOVER_UNCERTAIN","ROLLOVER_CAPACITY","SETTINGS_TOO_LARGE","chatgpt:private-id"])await d.record(code);
+ assert.deepEqual((await d.export()).events.map(e=>e.code),["ROLLOVER_UNCERTAIN","ROLLOVER_CAPACITY","SETTINGS_TOO_LARGE"]);
+});

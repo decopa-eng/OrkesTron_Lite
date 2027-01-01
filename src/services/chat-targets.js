@@ -3,13 +3,17 @@ import {settings} from "../core/settings-schema.js";
 const fail=code=>{throw Error(code)};
 const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOWN_STATE"]);
+// Only native metadata discovery can be retried, never a mutation or delivery.
+const DISCOVERY_BACKOFF_MS=Object.freeze([250,750]);
+const MAX_EVENT_KEYS=500;
+const transientDiscovery=e=>["CONNECTION_LOST","UNKNOWN_STATE"].includes(e?.message);
 const publicRow=({identity,hintKey,scope,...row})=>row;
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
-export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false}){
- let known=new Map(),tail=Promise.resolve(),stopEpoch=0,offline=globalThis.navigator?.onLine===false;
+export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+ let known=new Map(),tail=Promise.resolve(),stopEpoch=0,offline=globalThis.navigator?.onLine===false,queuedEvents=null;
  const requireConnected=()=>{if(offline)fail("CONNECTION_LOST")};const batches=new Set(),pendingActions=new Set();
  const cancelActions=keys=>{for(const h of pendingActions)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
  const queueAction=(source,dest,fn,ids={})=>{const h={source,dest,...ids,canceled:false,epoch:stopEpoch};pendingActions.add(h);return serial(()=>fn(h)).finally(()=>pendingActions.delete(h))};
@@ -34,13 +38,50 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   }
  }
  async function scan(){
-  let rows;try{rows=await adapter.discover()}catch(e){
+  const epoch=stopEpoch;
+  let rows,error;
+  try{rows=await adapter.discover()}catch(e){
+   error=e;
+   // Even a recovered discovery failure invalidates any old pending handoff review.
    await sessions.invalidateHandoffs();
-   await reconcile([],e?.message==="PERMISSION_DENIED"?"CONNECTION_LOST":DISRUPT.has(e?.message)?e.message:"UNKNOWN_STATE");throw e;
+   if(transientDiscovery(e)&&!offline&&epoch===stopEpoch){
+    const state=await sessions.list();
+    const active=state.some(s=>s.id&&ACTIVE.has(s.phase)&&!s.halted);
+    if(active)for(const ms of DISCOVERY_BACKOFF_MS){
+     await delay(ms);
+     if(offline||epoch!==stopEpoch)break;
+     try{rows=await adapter.discover();error=null;break}catch(next){error=next;if(!transientDiscovery(next))break}
+    }
+   }
   }
-  await reconcile(rows);
+  if(error){
+   await reconcile([],offline||error?.message==="PERMISSION_DENIED"?"CONNECTION_LOST":DISRUPT.has(error?.message)?error.message:"UNKNOWN_STATE");
+   if(protection)await protection.sync();
+   throw error;
+  }
+  // An offline event can arrive during discovery, or a worker can start offline.
+  // Native metadata does not prove connectivity. Never arm from these rows.
+  if(offline){await sessions.invalidateHandoffs();await reconcile([],"CONNECTION_LOST")}
+  else await reconcile(rows);
   known=new Map(rows.map(r=>[r.tabId,r]));
   return rows;
+ }
+ // At most one queued event-driven scan behind the currently running one.
+ // A bounded set of IDs handles close events arriving while discovery is in flight.
+ function tabEvent(id,change){
+  if(change&&!["url","pendingUrl","status","discarded","frozen"].some(k=>Object.hasOwn(change,k)))return Promise.resolve();
+  const explicit=typeof change?.url==="string"&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url);
+  if(!queuedEvents){
+   const batch={ids:new Set(),force:false,promise:null};queuedEvents=batch;
+   batch.promise=serial(async()=>{
+    queuedEvents=null;
+    if(batch.force||[...batch.ids].some(k=>known.has(k)))await scan();
+   });
+  }
+  const batch=queuedEvents;
+  if(explicit||batch.ids.size>=MAX_EVENT_KEYS){batch.force=true;batch.ids.clear()}
+  else if(!batch.force)batch.ids.add(id);
+  return batch.promise;
  }
  async function target(tabId,key){
   try{const row=await adapter.resolve(tabId,key);known.set(row.tabId,row);return row}catch(e){
@@ -152,7 +193,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   cancelRollover:(sourceKey,id,operationId)=>{for(const h of pendingActions)if(h.source===sourceKey&&h.masterId===id&&h.operationId===operationId)h.canceled=true;return serial(()=>sessions.cancelRollover(identityForKey(sourceKey),id,operationId).finally(()=>protection?.sync()))},
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelActions(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},
-  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("discarded" in change)&&!("frozen" in change))return;await scan()}),
+  onTabChanged:tabEvent,
   onConnectionLost:()=>{offline=true;stopEpoch++;return serial(async()=>{try{await sessions.invalidateHandoffs(true);await reconcile([],"CONNECTION_LOST")}finally{if(protection)await protection.failSafe()}})},
   onConnectionRestored:()=>{offline=false}, // A connectivity hint never resumes a session.
   onPermissionRemoved:removed=>{if(removed&&!(removed.origins?.length))return Promise.resolve();stopEpoch++;return serial(async()=>{await sessions.invalidateHandoffs(true);return scan()})}
