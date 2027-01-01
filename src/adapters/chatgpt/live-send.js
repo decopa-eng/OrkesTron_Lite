@@ -145,6 +145,9 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    await allowed();t.row=await adapter.resolve(tabId,key);guard(t);
    // Explicit user-selected active tab; never focus or activate a target for sending.
    if(!t.row.active)fail("INVALID_TARGET");
+   const session=await sessions.status(t.row.identity,id);guard(t);
+   if(session.halted||session.phase!=="READY"||session.settings.mode!=="confirm"||session.settings.rollover.enabled||session.rolloverScope!==t.row.scope)fail("INVALID_TRANSITION");
+   if(session.text!==expectedText)fail("PREVIEW_MISMATCH");
    t.expected={origin:t.row.origin,path:t.row.scope==="normal"?"/c/"+t.row.identity.conversationId:"/g/"+t.row.scope+"/c/"+t.row.identity.conversationId};
    const a=await read(t,"sample"),s=snapshot(a.result);t.docId=a.documentId;t.baseline=s.turn;t.baselineUser=s.user;
    if(s.role!=="assistant"||s.generating||!s.ready||s.draft!=="empty")fail("INVALID_TRANSITION");
