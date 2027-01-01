@@ -25,3 +25,4 @@ jobs:
       - run: npm test
       - run: node tests/ui-browser.mjs
       - run: node --expose-gc tests/performance.mjs
+      - run: python3 tests/package-size.py

@@ -101,6 +101,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   change:(tabId,key,id,action,confirmed)=>{const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
+  setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),

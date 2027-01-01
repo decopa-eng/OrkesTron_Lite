@@ -131,3 +131,15 @@ test("T10 emergency cancels queued resume and preparation",async()=>{
  assert.equal(results[0].reason.message,"SESSION_HALTED");assert.equal(results[1].reason.message,"SESSION_HALTED");
  assert.equal(results[2].status,"fulfilled");assert.ok((await f.sessions.list()).every(s=>s.phase==="STOPPED"));
 });
+
+test("T10 explicit defaults from checked source preserve other chat settings and active snapshot",async()=>{
+ const f=fixture();await f.targets.save(1,ak,{...defaultSettings(),turnLimit:77},false);
+ await f.targets.save(2,bk,{...defaultSettings(),turnLimit:90},true);
+ const active=await f.start(2,bk);
+ const p=await f.targets.preview(1,ak,"tr","continue");
+ await assert.rejects(f.targets.setDefaults(1,ak,{...p.settings,turnLimit:76}),/PREVIEW_MISMATCH/);
+ await f.targets.setDefaults(1,ak,p.settings);
+ const d=(await f.store.read()).data;assert.equal(d.preferences.defaults.turnLimit,77);
+ assert.equal(d.chats[bk].settings.turnLimit,90);assert.equal(d.chats[bk].favorite,true);
+ assert.equal((await f.sessions.list()).find(s=>s.id===active.id).turnLimit,90);
+});

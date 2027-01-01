@@ -9,8 +9,11 @@ const result=document.createElement("pre");result.id="fixture-result";result.tex
 const $=id=>document.getElementById(id);
 const check=(x,msg)=>{if(!x)throw Error(msg)};
 async function until(fn,msg){for(let n=0;n<150;n++){if(fn())return;await new Promise(r=>setTimeout(r,20))}throw Error(msg)}
-const click=id=>$(id).click();
-const change=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new Event("change",{bubbles:true}))};
+const ux={};let actions=0;
+const click=id=>{actions++;$(id).click()};
+const begin=()=>{actions=0};
+const record=(name,max)=>{check(actions<=max,"UX "+name+" "+actions+">"+max);ux[name]=actions};
+const change=(id,value)=>{actions++;$(id).value=value;$(id).dispatchEvent(new Event("change",{bubbles:true}))};
 const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000000002",key="chatgpt:"+A;
 const identity={provider:"chatgpt",conversationId:A,verified:true};
 const tab=(id,uuid,title,active=false)=>({id,windowId:1,url:"https://chatgpt.com/c/"+uuid,title,active});
@@ -42,13 +45,31 @@ try{
  $("search").value="";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","hidden selection restored");
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
- click("start");await until(()=>!$("copy").disabled,"manual session start");
+ begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);
  click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");
  check((await sessions.list())[0].count===0,"copy is not delivery");
- click("pause");await until(()=>!$("resume").disabled,"pause");
+ begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);
  click("resume");await until(()=>!$("copy").disabled,"resume");
- click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");
- click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");
+ begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
+ begin();click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);
+ // Native select open + choose counted separately; fixture dispatches the committed selection.
+ begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
+ change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");
+ const details=$("reset").closest("details");details.open=true;click("set-defaults");
+ await until(()=>!$("start").disabled&&db["ol.settings"].data.preferences.defaults.turnLimit===51,"set defaults");
+ details.open=false;
+ const chooseBeta=()=>[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:chatgpt:"+B);
+ begin();actions++;chooseBeta().click();await until(()=>!$("start").disabled&&$("target-heading").textContent==="Beta","choose new target");
+ actions++;details.open=true;click("reset");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats["chatgpt:"+B]?.settings.turnLimit===51,"reset to defaults");record("configureDefaults",3);
+ // Copy from Beta to Alpha after setting a distinct source. Three logical actions:
+ // select visible targets, choose the source, apply reviewed settings.
+ change("turn-limit","52");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats["chatgpt:"+B].settings.turnLimit===52,"distinct copy source");
+ begin();click("select-all");actions++;chooseBeta().click();await until(()=>!$("batch-copy").disabled,"reviewed bulk source");
+ click("batch-copy");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===52,"bulk copy");record("bulkApply",3);
+ const alpha=[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:"+key);alpha.click();await until(()=>!$("start").disabled&&$("target-heading").textContent==="Alpha","restore Alpha");
+ check(document.querySelectorAll("main").length===1,"single dashboard");ux.mainScreens=1;
+ check(!$("error").hidden,"persistent error until dismissal");click("clear-error");check($("error").hidden,"explicit error dismissal");
+ document.documentElement.dataset.ux=JSON.stringify(ux);
  $("builder-panel").open=true;await until(()=>$("builder-output").value.length>0,"builder preview");
  change("builder-task","audit");await until(()=>$("builder-warnings").textContent.includes("atlandı"),"builder read only");
  $("builder-name").value="Builder test";click("builder-save");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Builder test")&&!$("start").disabled,"builder save");

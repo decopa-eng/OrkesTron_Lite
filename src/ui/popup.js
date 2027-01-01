@@ -42,6 +42,7 @@ function controls(){
  const r=row(),phase=sessionPhase(r);
  $("target-panel").hidden=!r;
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
+ setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
  setDisabled("start",busy||invalidSettings||!canStart(r)||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
  setDisabled("resume",busy||phase!=="PAUSED"||r?.session?.settings?.mode!=="manual");
@@ -87,7 +88,7 @@ function loadLibraryForm(){
  editorRevision=library.revision;editorOriginal=c.text;$("command-name").value=c.name;$("command-text").value=c.text;
 }
 async function refresh(){
- invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");
+ preview=null;invalidSettings=true;controls();
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
@@ -98,7 +99,7 @@ async function refresh(){
  view=data;library=await api("ui.commands.list",{language});
  rows=groupRows(view);
  if(!rows.some(r=>r.key===primary&&r.chatKey)){primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
- renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
+ invalidSettings=false;$("turn-limit").removeAttribute("aria-invalid");$("delay").removeAttribute("aria-invalid");renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
 }
 async function run(fn,{reload=true}={}){
  if(busy)return;
@@ -150,6 +151,7 @@ bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
 bind("copy","click",()=>run(async()=>{const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch)throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
 bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
+bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetOf(row()),expectedSettings:row().settings})));
 bind("batch-review","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");
  const e=epoch,items=visible().filter(r=>selected.has(r.key)),prepared=[],skipped=[];
  for(const r of items){if(e!==epoch)return;try{if(!canStart(r))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}

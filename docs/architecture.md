@@ -80,3 +80,5 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 
 - Stabil oturum listesi tek depolama snapshot'ından oluşturulur; yalnız WAITING geçişi ayrıca doğrulanır. 100 kayıt/30 liste fixture ile okuma sayısı ve yerel Node CPU/bellek ölçülür; Edge ek RAM/CPU ölçümü değildir.
 - Acil durdurma sıradaki hazırlama/sürdürme işlemlerini epoch ile iptal eder. Geçersiz kaydedilmemiş tur/gecikme, başlatma ve toplu ayar kopyalamayı engeller. Native extension CSP dış bağlantı/nesne/frame/form kullanımını kapatır; sender origin ve frame kontrolü, browser tab URL eşleşmesi. Gerçek saha kabulü açık.
+
+- Var olan gelişmiş sohbet ayarlarında, doğrulanmış kayıtlı kaynak ayarını varsayılan yapma kontrolü; ayrı ayar ekranı yok. Mevcut sohbetler/aktif oturumlar korunur. Yedi UX işleminin yerel DOM senaryoları; native select açma ve seçme, details açma gibi programatik fixture karşılıkları açıkça sayılır. ZIP boyutu referansı in-memory manifest+src, test amaçlı; yayın paketi T11.

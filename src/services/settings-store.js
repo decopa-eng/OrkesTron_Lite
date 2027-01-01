@@ -88,6 +88,11 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
       for(const target of keys)chats[target]={settings:settings(value),favorite:chats[target]?.favorite??false};
       return {...d,chats};
     })),
+    setDefaultsFromChat:(identity,expected)=>serial(()=>mutate(d=>{
+      const k=verifiedChat(identity),value=d.chats[k]?.settings??d.preferences.defaults;
+      if(!equal(value,settings(expected)))fail("PREVIEW_MISMATCH");
+      return {...d,preferences:{...d.preferences,defaults:settings(value)}};
+    })),
     resetChat:identity=>serial(()=>mutate(d=>{
       const k=verifiedChat(identity);return {...d,chats:{...d.chats,[k]:{settings:settings(d.preferences.defaults),favorite:d.chats[k]?.favorite??false}}};
     })),

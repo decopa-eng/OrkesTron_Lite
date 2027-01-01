@@ -1,4 +1,5 @@
 const EN=Object.freeze({
+  "Bu ayarları varsayılan yap":"Use these settings as defaults",
   "Yerel kontrol merkezi": "Local dashboard",
   "Tümünü durdur": "Stop all",
   "Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.": "Manual preparation · Confirmed / automatic continuation unavailable. Delivery and response state are not verified.",
