@@ -31,3 +31,9 @@ Sözleşme sürümü 1. Nihai oturum, yedek, prompt ve sağlayıcı olay şemala
 - Bir önceki geçerli düzenlemeye geri alma: tek işlem, mevcut worker içinde, revizyon uyuşursa; sonraki kayıt, yeniden başlatma veya çakışma halinde eski veri yeni verinin üzerine yazılmaz. Görünür sürüm geçmişi yok.
 - UI `ui.commands.list/preview/create/edit/undo/remove/favorite/default/prepare` mesajları; sadece yetkili uzantı sayfası. Hazırlama tam önizleme metni ve revizyonu doğrular; yalnız yerel komut döndürür ve son kullanılanı günceller. Gönderim/clipboard/oturum sayacı veya otomatik izin yok. Gerçek kullanıcı arayüzü T08, aktif oturumun değişmez metin görüntüsü T06.
 - Hazır komut metinleri orijinal Türkçe/İngilizce sentez; görev kalitesi garanti edilmez. Üretim bağımlılığı/izin eklenmedi.
+
+## T05 — Dinamik komut oluşturucu
+
+- `prompts/builder.js` saf deterministik işlev: 7 görev türü, 3 derinlik, 6 seçilebilir ilke, 3 rapor biçimi, TR/EN ve ek talimat. Sabit sıra ve aynı tam paragrafı bir kez kullanma; boş/uyumsuz/uzun veri reddi, sessiz kırpma yok. T04 ile ortak 4000 UTF-16 sınırı. Ek talimat, satır sonları dahil aynen korunur.
+- Denetim/araştırma salt okunur varsayılanında değişiklik, yayın, test çalıştırma veya mevcut işlevleri değiştirmeyi ima eden 4 ilke atlanır; her atlanan ilke için uyarı, ek talimat varsa ayrı inceleme uyarısı. Serbest metin anlamını kesin doğrulayan güvenlik sistemi değildir; gerçek yetki kontrolü komut metninden bağımsızdır. Görev kapsamı ve durma koşulu zorunlu, diğer ilkeler isteğe bağlı.
+- `ui.builder.defaults/preview/prepare/save` yetkili mesajları. Hazırlama ve kişisel komut olarak kaydetme açık onay ve tam önizleme eşleşmesi gerektirir; oluşturucu hiçbir varsayılan/sohbet/oturum seçimini değiştirmez. Hazırlama salt yerel metin döndürür; kayıt T04 tek yazıcı üzerinden yapılır. Gerçek UI T08; aktif komut görüntüsü T06. Ek izin, ağ veya sağlayıcı otomasyonu yok.

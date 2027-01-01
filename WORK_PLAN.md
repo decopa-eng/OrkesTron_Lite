@@ -119,7 +119,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T02 | Modüler temel | T01 | 4 | PASS | 4/4 |
 | T03 | Yerel depolama ve kurtarma | T02 | 6 | PASS | 6/6 |
 | T04 | Profesyonel komut kütüphanesi | T03 | 4 | PASS | 4/4 |
-| T05 | Dinamik oluşturucu | T04 | 3 | OPEN | 0/3 |
+| T05 | Dinamik oluşturucu | T04 | 3 | IN_PROGRESS | 0/3 |
 | T06 | Oturum çekirdeği ve güvenlik | T02,T03,T04 | 5 | OPEN | 0/5 |
 | T07 | ChatGPT adaptörü | T06,T01 | 5 | BLOCKED | 0/5 |
 | T08 | Ana kontrol merkezi | T03,T04,T05,T06,T07:sözleşme | 6 | OPEN | 0/6 |
@@ -180,9 +180,9 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | İş kimliği | Yapılacak iş | Kabul kimliği | Kabul kriterleri (tümü zorunlu) | Kanıt | Durum |
 |---|---|---|---|---|---|
-| T05-01 | Katmanlı deterministik oluşturma | AC-T05-01 | Görev türü, derinlik, ilkeler, rapor ve ek talimat aynı girdide aynı sonucu verir; seçilmeyen ilkeler yok; mükerrer sabit kurallar birleştirilir; harici AI yok | U | OPEN |
-| T05-02 | Görev yetkisi ve tutarlılık | AC-T05-02 | Denetim/araştırma salt-okunur profillerine değişiklik talimatı otomatik eklenmez; bilinen çakışmada uyarı; serbest metin anlamsal denetim garantisi yok; kullanıcı kapsamı genişletilmez; serbest ek talimat gövdesi önizlemede eksiksiz; yetkiyi belirleyen kontrol komut metnine bırakılmaz | U,S | OPEN |
-| T05-03 | Önizleme, kayıt, kullanma | AC-T05-03 | Son metin gösterilir ve T04 doğrulaması uygulanır; kişisel komut olarak kaydedilir veya açık seçimle kullanılır; reset varsayılanlara döner; aktif oturum sabit kalır; oluşturucu zorunlu değil | U,I | OPEN |
+| T05-01 | Katmanlı deterministik oluşturma | AC-T05-01 | Görev türü, derinlik, ilkeler, rapor ve ek talimat aynı girdide aynı sonucu verir; seçilmeyen ilkeler yok; mükerrer sabit kurallar birleştirilir; harici AI yok | U | IN_PROGRESS |
+| T05-02 | Görev yetkisi ve tutarlılık | AC-T05-02 | Denetim/araştırma salt-okunur profillerine değişiklik talimatı otomatik eklenmez; bilinen çakışmada uyarı; serbest metin anlamsal denetim garantisi yok; kullanıcı kapsamı genişletilmez; serbest ek talimat gövdesi önizlemede eksiksiz; yetkiyi belirleyen kontrol komut metnine bırakılmaz | U,S | IN_PROGRESS |
+| T05-03 | Önizleme, kayıt, kullanma | AC-T05-03 | Son metin gösterilir ve T04 doğrulaması uygulanır; kişisel komut olarak kaydedilir veya açık seçimle kullanılır; reset varsayılanlara döner; aktif oturum sabit kalır; oluşturucu zorunlu değil | U,I | IN_PROGRESS |
 
 ### T06 — Oturum çekirdeği ve güvenlik
 
@@ -296,7 +296,8 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T03 kabulü: kaynak d2c0e26247a65c138655f6727d9c3691fcb8323d, Foundation CI #4 (run 53179239605, job 164678897411), 11/11 Node test PASS, fail 0, skip 0; önceki temel test grubunda 10 alt senaryo, T03 için 9 test grubu. İki hedefli düzeltme: alan sırasından bağımsız yazım doğrulaması ve belirsiz yazım/geçişte önceki ya da daha yeni geçerli şemanın korunması. T03 6/6 PASS (yerel hizmet/mesaj fixture kabulü; gerçek UI T08, gerçek Edge T12). 15/55 AC, 3/12 paket PASS. T07-03/04 blokajı sürüyor. RELEASE_READY=false.
 - T04: TR/EN katalog, kişisel komut kütüphanesi, revizyonlu düzenleme/geri alma ve önizleme/hazırlama mesajları eklendi. CI kabulü bekliyor. RELEASE_READY=false.
 - T04 kabulü: kaynak 5878a4852f960c244b4b1eb54d353130584c30b0, Foundation CI #5 (run 53180065399, job 164681524176), 16/16 Node test PASS, fail 0, skip 0; T04 beş test grubu. 10 çift dilli şablon, kişisel CRUD, favori/recent/varsayılan, açık kapanış seçimi, revizyonlu önizleme ve hazırlama. Yerel hizmet/mesaj kabulü, gerçek UI T08, aktif oturum metin görüntüsü T06. T04 4/4 PASS; 19/55 AC, 4/12 paket PASS. T07-03/04 blokajı değişmedi. RELEASE_READY=false.
-- Sonraki: T05-01 — deterministik dinamik komut oluşturucu.
+- T05: deterministik oluşturucu, salt okunur ilke filtreleme, açık önizleme/hazırlama/kayıt sözleşmesi ve testler eklendi. CI kabulü bekliyor. RELEASE_READY=false.
+- Sonraki: T05 CI kabulü, gerekli düzeltme, T06.
 
 ## 8. Beş aşamalı plan incelemesi (2027-01-01)
 
