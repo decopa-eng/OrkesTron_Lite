@@ -45,11 +45,51 @@ P1 — düşük karmaşıklıklı kullanılabilirlik: favori sohbetler, kompakt 
 
 İşlem sayısı tanımlı başlangıç durumundan sayılır; özel metin yazma, isteğe bağlı düzenleme ve gerekli güvenlik onayı ayrı ölçülür. Bu hedefler henüz ölçülmüş sonuç değildir. Yalnız desteklenen işlemler için geçerlidir; kullanıcı kontrolü ve açık onay azaltılmaz. UX kabul kimlikleri T01 matrisine eklenir, T10'da arayüz senaryolarıyla ve T12'de gerçek Edge ortamında doğrulanır.
 
+### OLP-POL-001 — Kapsam dışı özellikler ve ürün sadeliği (zorunlu)
+
+Aşağıdaki özellikler 1.0.0 kapsamı dışındadır; varsayılan olarak geliştirilmez, bağımlılıkları eklenmez ve UI'da yer tutucu olarak sunulmaz. Mevcut onaylı işlevler ve zorunlu güvenlik kontrolleri bu yasaklarla kaldırılmaz.
+
+| Kimlik | Alan | Eklenmeyecek özellikler |
+|---|---|---|
+| NEG-01 | İlk kullanım | Zorunlu kurulum sihirbazı, eğitim veya tanıtım ekranı, kullanıcı hesabı |
+| NEG-02 | Bildirim ve onay | Sürekli açılan bildirimler, başarı popup'ları, gereksiz onay pencereleri, okunmadan kendiliğinden kaybolan hata mesajları. Gerekli güvenlik onayı ve açık hata durumu korunur. |
+| NEG-03 | Navigasyon ve ayarlar | Karmaşık menü hiyerarşisi, aynı işlem için farklı ayar ekranları, manuel ayar kaydetme zorunluluğu, gereksiz sürükle-bırak, ayrı basit/profesyonel çalışma modları, klavye kısayolları |
+| NEG-04 | Görsel arayüz | ChatGPT öğelerini örten panel, gereksiz animasyon, belirsiz yalnız-simge kontrolleri, çok sayıda hazır tema. Standart açık/koyu tema ve onaylı akıllı tarayıcı simgesi korunur. |
+| NEG-05 | Komut kütüphanesi | Yüzlerce mükerrer hazır komut, karmaşık kategori ağacı, komut mağazası/paylaşım platformu, komut betik dili, zorunlu dinamik oluşturucu, harici AI ile komut üretme |
+| NEG-06 | Komut ve ayar kontrolü | Kullanıcıdan habersiz komut veya ayar değiştirme, otomatik komut seçimi/değişimi, komut performans puanlama/sıralama, görünür ayrıntılı komut sürüm geçmişi ve token analiz ekranı. Temel bütünlük kontrolü, deterministik oluşturucu ve dahili şema sürümü korunur. |
+| NEG-07 | Çalışma zamanı | React/Angular/Vue, harici sunucu, bulut senkronizasyonu, harici API/CDN/yazı tipi/simge servisi, gereksiz izinler veya harici çalışma zamanı bağımlılığı |
+| NEG-08 | Kaynak kullanımı | Telemetri, kullanıcı davranışı takibi, sürekli arka plan veri toplama, sürekli arayüz yenileme, uzun süreli ayrıntılı işlem kayıtları ve gereksiz önbellek sistemleri. Yalnız gerekli, sınırlı yerel hata tanılama ve görünür sayaç güncellemesi korunur. |
+| NEG-09 | Mimari | Aşırı modülerleştirme, gereksiz soyutlama ve kullanılmayan geleceğe dönük altyapı. Onaylı bağımsız modüller ve kararlı sözleşmeler korunur. |
+| NEG-10 | Sohbet kapsamı | Sohbet geçmişini arşivleme, sohbet mesajlarını kopyalayıp yerel olarak saklama, proje/görev yönetimi, AI ajanları, ChatGPT işlevlerinin yeniden geliştirilmesi, diğer AI sağlayıcıları. Kullanıcının kendi komut metni ve gerekli oturum ayarları yerel olarak saklanabilir. |
+| NEG-11 | Kullanıcı kontrolü | Otomatik model değiştirme, otomatik yeni sohbet oluşturma veya sohbet kapatma, tarayıcı açılışında izinsiz oturum/gönderim başlatma, kullanım sınırlarını aşma veya güvenlik kontrollerini gevşetme |
+| NEG-12 | Ticari/sosyal özellikler | Reklamlar, premium özellik kilitleri, üyelik ve abonelik, lisans sunucusu, değerlendirme isteyen popup'lar, sosyal medya, istatistik/puanlama ekranı, ödül ve başarı rozeti. İşlevsel tarayıcı durum rozeti kapsamda kalır. |
+
+### OLP-POL-002 — Yeni özellik kabul filtresi (Feature Gate)
+
+Her yeni özellik veya kapsam genişletmesi için aşağıdaki sekiz sorunun cevabı belgelenir. Mevcut onaylı gereksinimler uygulanırken yeniden kapsam onayı gerekmez.
+
+1. Kullanıcıya somut fayda sağlıyor mu?
+2. İş kalitesi veya güvenilirliği artırıyor mu?
+3. Kullanımı kolaylaştırıyor ya da gerekli bir sorunu çözüyor mu?
+4. Mevcut bir özellik aynı ihtiyacı zaten karşılamıyor mu?
+5. Modüler mimariyi ve veri/işlem sözleşmelerini koruyor mu?
+6. Kaynak tüketimi ve bakım maliyeti faydasına göre kabul edilebilir mi?
+7. Harici çalışma zamanı bağımlılığı olmadan uygulanabiliyor mu?
+8. Ürünün onaylı temel kapsamına uygun mu?
+
+Yeni isteğe bağlı özellik ancak tüm kriterler karşılanıyor ve kullanıcı kapsam değişikliğini onaylıyorsa eklenir. Zorunlu güvenlik/güvenilirlik düzeltmeleri isteğe bağlı özellik sayılmaz; gerekçesi ve etkisi kaydedilir, kapsam dışına taşan çözüm sessizce uygulanmaz. Hiçbir istisna kullanıcı güvenliği, veri gizliliği, hizmet kuralları veya mevcut yasakları geçersiz kılmaz. Onaylı gereksinimi kaldırmak veya değiştirmek de kapsam değişikliğidir.
+
+### OLP-POL-003 — Mühendislik ilkeleri
+
+KISS (en basit doğru çözüm), YAGNI (gereksiz geliştirme yok), SRP (tek temel sorumluluk), DRY (anlamlı tekrarları azalt), Fail-safe (belirsizlikte güvenli duruş), Least Privilege (minimum izin), Privacy by Design (veri gizliliği) ve Progressive Disclosure (gelişmiş seçenekler gerektiğinde görünür). Bu ilkeler performans, bakım kolaylığı, modülerlik ve kullanıcı deneyimiyle birlikte değerlendirilir; sayısal hedef veya kusursuzluk iddiası kanıt olmadan üretilmez.
+
+NEG-01–NEG-12 T01 kabul matrisinde izlenir. İlgili paketlerin kapsam incelemesinde uygulanır; T10'da tek toplu kapsam denetimi ve T11'de paket içeriği kontrolü yapılır. T12 yalnız gerçek saha gerektiren davranışları doğrular. Feature Gate için ayrı UI, puanlama sistemi veya çalışma zamanı modülü oluşturulmaz; bu bir geliştirme politikasıdır.
+
 ## 2. Uygulama sözleşmesi
 
 Her tur bir kapsam paketi; 12 paket öngörülür, süre veya tek konuşmada bitirme garantisi değildir. Bir paketin tamamlanması birden fazla konuşma turu gerektirebilir; gerekirse bölünür ve neden kaydedilir. Her yeni tur başında HEAD, WORK_PLAN.md ve önceki kanıtlar okunur. Mevcut geçerli sonucu tekrar üretmek yerine yeni değişiklik ve risk esas alınır. Çözülebilen kusurlar aynı turda giderilir; kaynak/araç/izin/saha engeli gerçek durumuyla kaydedilir, kanıt üretilmiş gibi gösterilmez.
 
-Durumlar: OPEN / IN_PROGRESS / BLOCKED / PASS. PASS yalnız teslimat mevcut, kabul kriterleri karşılanmış ve kanıt okunabiliyorsa verilir. BLOCKED, PASS değildir. Bağımsız işler engellenmiş bağımlılığa dokunmadan ilerleyebilir. Zorunlu kapı atlanmaz; kapsam değişikliği kullanıcı onayıyla revize edilir. Uygulama turu yüzdesi = PASS paket sayısı / 12; bu efor, kalite veya yayın hazır olma yüzdesi değildir. Ürün gereksinimleri ayrıca kabul matrisiyle takip edilir.
+Durumlar: OPEN / IN_PROGRESS / BLOCKED / PASS. PASS yalnız teslimat mevcut, kabul kriterleri karşılanmış ve kanıt okunabiliyorsa verilir. BLOCKED, PASS değildir. Bağımsız işler engellenmiş bağımlılığa dokunmadan ilerleyebilir. Zorunlu kapı atlanmaz; kapsam değişikliği OLP-POL-002 Feature Gate ve kullanıcı onayıyla revize edilir. Uygulama turu yüzdesi = PASS paket sayısı / 12; bu efor, kalite veya yayın hazır olma yüzdesi değildir. Ürün gereksinimleri ayrıca kabul matrisiyle takip edilir.
 
 Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, kaynak incelemesi, gerekli regresyon, düzeltme, etkilenen doğrulamanın tekrarı, commit/readback, durum ve sonraki adım. Gereksiz tekrar testleri, salt kozmetik revizyon ve ölçümsüz optimizasyon yok. Üretim dosyalarıyla ilgili her değişiklik izlenebilir commit'te olmalı; eşzamanlı başka değişiklik varsa ezilmez. Tam yerel test yalnız entegrasyon/RC kapılarında veya risk gerektirirse. Gerçek cihaz ve Edge saha kabulü en sonda; kullanıcıdan aynı geçerli kanıt tekrar istenmez. Test aracına erişim yoksa NOT TESTED/BLOCKED olarak kaydedilir. CI, ücretli hizmet veya yeni bağımlılık kullanıcıya dayatılmaz.
 
@@ -57,7 +97,7 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 
 | Tur | Durum | Önkoşul | Teslimat | Zorunlu kabul |
 |---|---|---|---|---|
-| T01 | OPEN | Plan onayı | Sabit 5.3.0 referans envanteri, yeniden kullanım/yayın yetkisi, ürün gereksinim matrisi ve kapsam dışı liste; uygun mekanizma kararı | Referans kimliği ve mevcut çalışma kanıtı ayrılmış; özel kaynaklar açık depoya izinsiz taşınmamış; otomatik devam için izinli/desteklenen yolun kanıtı veya açık blokaj kaydı; her gereksinim benzersiz kabul kimliğine bağlı |
+| T01 | OPEN | Plan onayı | Sabit 5.3.0 referans envanteri, yeniden kullanım/yayın yetkisi, ürün gereksinim matrisi ve kapsam dışı liste; uygun mekanizma kararı | Referans kimliği ve mevcut çalışma kanıtı ayrılmış; özel kaynaklar açık depoya izinsiz taşınmamış; otomatik devam için izinli/desteklenen yolun kanıtı veya açık blokaj kaydı; her gereksinim benzersiz kabul kimliğine bağlı; NEG-01–NEG-12 ve OLP-POL-001–003 izlenebilir |
 | T02 | OPEN | T01 mimari girdileri | MV3 iskeleti, modül sınırları, tek yönlü bağımlılıklar, mesaj/veri sözleşmeleri, test altyapısı | Manifest/başvuru yolları geçerli; üretim bağımlılığı yok; ChatGPT dışı host yok; modül döngüsü yok; yetki gerekçeleri belgeli; iskelet yüklenebilirlik kontrolü mevcut ortamda doğrulanmış |
 | T03 | OPEN | T02 | Yerel depolama, tipli varsayılanlar, otomatik ayar kaydı, sohbet bazlı ayarlar ve ayar kopyalama, son oturum kaydı, UI tercihleri, sınırlı JSON yedek/geri yükleme | Geçerli/geçersiz veri, çakışma, bozuk içe aktarma, sürüm uyumu ve iki sohbet izolasyonu; 49/50/51 ve daha yüksek geçerli devam sayıları kaydetme/yükleme, geçersiz değer reddi; hatada veri korunur; yeniden açılışta geçerli ayar/sayaç/tercih kalıcılığı; hedefli ayar kopyalama kimlik, sayaç, aktif durum ve gönderim iznini taşımaz; geri yükleme yeni gönderim başlatmaz |
 | T04 | OPEN | T03 | 10 profesyonel komut, TR/EN, kişisel komutlar, favoriler, son kullanılan komutlar, varsayılan, düzenleme, sohbet bazlı seçme | Hazır/kişisel komut ayrımı; Unicode, boş ve sınır uzunlukları; sessiz kesme yok; kullanıcı verisi ezilmez; son kullanılan ve favori komutlar doğru ve yerel olarak saklanır; önizlenen ve hazırlanan içerik eşit |
@@ -66,8 +106,8 @@ Her paket için: önce hedef/sınır, ardından minimal ama eksiksiz uygulama, k
 | T07 | OPEN | T06, T01 mekanizma kararı | ChatGPT adaptör sınırı ve desteklenen kullanıcı kontrollü devam akışı; izinli yol bulunmuşsa ilgili entegrasyon, aksi halde otomatik yol BLOCKED | Normal/proje sohbeti ayrımı, doğru hedef, açık onay ve geri bildirim; manuel kopyalama/hedef geçişi; sentetik entegrasyon; yetki/limit atlatma yok; Onaylı ve Otomatik için ayrı sonuç ve açık blokajlar. Tam otomatik akış desteklenmiyorsa otomatik ürün kriteri kapanmaz |
 | T08 | OPEN | T03–T06; T07'nin mevcut sözleşmesi | Sade ana kontrol merkezi, sohbet keşfi/arama/sıralama/favori, tek işlemle sekmeye geçiş, durum/sayaç/kalan bekleme, seçili ve toplu kontroller/ayar kopyalama, hazır ve son kullanılan komutlar, isteğe bağlı oluşturucu, katlanabilir gelişmiş ayarlar | Yeni kullanıcı en fazla üç temel işlemle hazır komutu seçip kullanıcı kontrollü oturum başlatabilir; tekrar kullanımda kayıtlı ayarlarla tek açık işlem; 50 üzeri geçerli devam sayısı girilebilir, önizleme ve sayaç tutarlı; bozuk/eksik ayar anlaşılır; P0/P1 UX senaryoları ve işlem hedefleri karşılanır; seçim ve kopyalama hedefleri açık, gizli seçim riski yok; durum ve hata açıklaması doğrulanabilir; devre dışı modlar hazır gösterilmez; gerçek desteklenmeyen işlem uygulanmaz |
 | T09 | OPEN | T08 | Edge yerel yan panel, popup, araç çubuğu rozeti, yerel bildirim; ortak UI bileşenleri, kompakt görünüm, yazı boyutu, sistem teması ve TR/EN arayüz | ChatGPT içeriği örtülmez; dar ekranda güvenli alternatif; panel/ana merkez aynı durum sözleşmesini kullanır; hata öncelikli rozet, kapalı panelde durum tutarlılığı; renk dışında metin göstergesi; dil/tema/yazı boyutu kalıcılığı, dar ekran ve ortak kontroller, yalnız anlamlı bildirimler |
-| T10 | OPEN | T02–T09'un uygulanmış kısımları | Entegrasyon, güvenlik ve kullanılabilirlik denetimi; kaynak ölçüm altyapısı ve anlamlı optimizasyonlar | Kapsam dışı Gemini/API/telemetri/klavye kısayolu yok; minimum izin, veri koruma, sentetik uçtan uca, erişilebilirlik, ortak veri sözleşmeleri; UX işlem hedefleri ve veri kalıcılığı, toplu seçim güvenliği, durum/uyarı doğruluğu ve dar ekran senaryoları; ölçülmemiş kazanç yok; açık P0/P1 ayrı kaydedilir |
-| T11 | OPEN | T10 | Sürüm adayı, gerekli tam offline/sentetik regresyon, bağımlılık envanteri, deterministik ZIP, kurulum ve geri dönüş talimatı | Paket kaynak commit'iyle eşleşir; manifest kökte, eksik dosya/özel veri yok; ZIP bütünlüğü ve SHA-256 doğrulanır; test sonuçları gerçek kaynak kimliğine bağlı. Araç/binary aktarım yoksa ZIP doğrulanmış sayılmaz; eksik saha varken RC olarak kalır |
+| T10 | OPEN | T02–T09'un uygulanmış kısımları | Entegrasyon, güvenlik ve kullanılabilirlik denetimi; kaynak ölçüm altyapısı ve anlamlı optimizasyonlar | NEG-01–NEG-12 toplu kapsam denetimi ve OLP-POL-001–003 uyumu; minimum izin, veri koruma, sentetik uçtan uca, erişilebilirlik, ortak veri sözleşmeleri; UX işlem hedefleri ve veri kalıcılığı, toplu seçim güvenliği, durum/uyarı doğruluğu ve dar ekran senaryoları; ölçülmemiş kazanç yok; açık P0/P1 ayrı kaydedilir |
+| T11 | OPEN | T10 | Sürüm adayı, gerekli tam offline/sentetik regresyon, bağımlılık envanteri, deterministik ZIP, kurulum ve geri dönüş talimatı | Paket kaynak commit'iyle eşleşir; manifest kökte, eksik dosya/özel veri veya kapsam dışı çalışma zamanı bileşeni yok; ZIP bütünlüğü ve SHA-256 doğrulanır; test sonuçları gerçek kaynak kimliğine bağlı. Araç/binary aktarım yoksa ZIP doğrulanmış sayılmaz; eksik saha varken RC olarak kalır |
 | T12 | OPEN | T11, T07 zorunlu kabulü | Tek planlı gerçek Edge saha oturumu, geri bildirim ve gerekiyorsa hedefli düzeltme; 1.0.0 nihai kabul | Kullanıcının normal/proje sohbetleri ve çoklu sekmede örtmeyen panel, komut seçimi, ayar/sayaç kalıcılığı, arama/sıralama, toplu ayar ve kontrol, tek işlem hedefleri, dar ekran, tema/dil ve rozet kabulü; izinli Onaylı/Otomatik modların ayrı canlı kanıtı; kritik açık kusur yok; gereken hedefli regresyon ve nihai ZIP doğrulaması; BUILD/RELEASE_READY yalnız bütün zorunlu kriterler PASS ve yayın yetkisi varsa true |
 
 T01 önkoşulu onaydır; burada yalnız plan yazılmıştır. T07 otomatik devam blokajı diğer modülleri engellemez, ancak T12 yayın kabulünü engeller. 1.0.0 kapsamını manuel moda düşürmek kullanıcı onayı olmadan yapılmaz. T12 için yerel kullanıcı Edge erişimi gerekecektir; bu ortamdan gerçek kullanıcı profilinin test edildiği iddia edilmez.
@@ -99,6 +139,7 @@ Her tur için kısa durum: Tur / PASS paket sayısı ve yüzdesi / commit veya d
 - T01–T12: 0/12 PASS, %0 uygulama paket ilerlemesi.
 - Kapsam güncellemesi: 5.3.0 sabit 50 tur üst sınırı kaldırılacak; T03, T06 ve T08 kabulü güncellendi. Uygulama henüz yapılmadı.
 - Kapsam güncellemesi: kullanıcı onaylı sade UX politikası ve ölçülebilir kabul hedefleri eklendi; T01 matrisine aktarılacak, T03/T04/T06/T08/T09 uygulama ve T10/T12 doğrulama kapsamı genişletildi. Paket sayısı değişmedi. Uygulama henüz yapılmadı.
+- Kapsam güncellemesi: kullanıcı onaylı kapsam dışı özellikler NEG-01–NEG-12, Feature Gate ve mühendislik ilkeleri OLP-POL-001–003 olarak eklendi; T01/T10/T11 ve uygulama sözleşmesine bağlandı. Mevcut işlevler ve 12 paket korundu. Uygulama henüz yapılmadı.
 - Sonraki: T01 (plan onayıyla). RELEASE_READY=false.
 
 ## 8. Referanslar
