@@ -85,3 +85,13 @@ test("T07 integration: scoped message routes, selected copy/reset and no forged 
  assert.equal((await send("provider.complete",{verified:true})).error,"INVALID_REQUEST");
  assert.equal((await send("ui.targets.prepare",{tabId:1,chatKey:ak,id:"x",confirmed:true,send:true})).error,"INVALID_REQUEST");
 });
+
+test("T07 direct target registration and pending navigation fail closed without initial listing",async()=>{
+ const f=fixture(),a=await f.start(2,bk);
+ f.rows.delete(2);await f.targets.onTabChanged(2);
+ assert.equal((await f.sessions.list()).find(x=>x.id===a.id).reason,"TAB_CLOSED");
+ const g=fixture(),b=await g.start(2,bk);
+ g.rows.get(2).pendingUrl=normal(A);await g.targets.onTabChanged(2,{pendingUrl:normal(A)});
+ assert.equal((await g.sessions.list()).find(x=>x.id===b.id).reason,"UNKNOWN_STATE");
+ await assert.rejects(g.targets.prepare(2,bk,b.id,true),/UNKNOWN_STATE/);
+});

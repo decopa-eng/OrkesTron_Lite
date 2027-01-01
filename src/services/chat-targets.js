@@ -16,8 +16,9 @@ export function createChatTargets({adapter,store,sessions,library}){
   for(const session of current){
    if(!session.id||!ACTIVE.has(session.phase)||open.has(session.chatKey))continue;
    const previous=[...known.values()].filter(x=>x.chatKey===session.chatKey);
-   const moved=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey!==x.chatKey));
-   await sessions.disrupt(identityForKey(session.chatKey),session.id,reason??(moved?"IDENTITY_CHANGED":"TAB_CLOSED"));
+   const moved=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey!==null&&r.chatKey!==x.chatKey));
+   const unknown=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey===null));
+   await sessions.disrupt(identityForKey(session.chatKey),session.id,reason??(moved?"IDENTITY_CHANGED":unknown?"UNKNOWN_STATE":"TAB_CLOSED"));
   }
  }
  async function scan(){
@@ -29,7 +30,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   return rows;
  }
  async function target(tabId,key){
-  try{return await adapter.resolve(tabId,key)}catch(e){
+  try{const row=await adapter.resolve(tabId,key);known.set(row.tabId,row);return row}catch(e){
    // Reconcile all remaining views before stopping a shared conversation.
    try{await scan()}catch{/* Preserve the original target error. */}
    throw e;
@@ -46,7 +47,10 @@ export function createChatTargets({adapter,store,sessions,library}){
  }
  async function start(tabId,key,config){
   const row=await target(tabId,key);
-  return sessions.start(row.identity,config);
+  const result=await sessions.start(row.identity,config);
+  // Navigation/closure during the durable write must not leave a falsely ready target.
+  await target(tabId,key);
+  return result;
  }
  async function prepare(tabId,key,id,confirmed){
   const row=await target(tabId,key);
@@ -82,7 +86,7 @@ export function createChatTargets({adapter,store,sessions,library}){
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
   copySettings:(source,targets)=>serial(()=>copySettings(source,targets)),
   stopSelected:keys=>serial(()=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)fail("INVALID_TARGETS");return sessions.stopSelected(keys.map(identityForKey))}),
-  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change))return;await scan()}),
+  onTabChanged:(id,change)=>serial(async()=>{if(!known.has(id)&&!(change?.url&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(change.url)))return;if(change&&!("url" in change)&&!("pendingUrl" in change)&&!("status" in change)&&!("title" in change)&&!("discarded" in change))return;await scan()}),
   onPermissionRemoved:()=>serial(scan)
  };
 }
