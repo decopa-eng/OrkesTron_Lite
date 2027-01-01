@@ -22,7 +22,7 @@ const numericFields=["turn-limit","delay","rollover-interval","rollover-seconds"
 function clearNumericErrors(){for(const id of numericFields)$(id).removeAttribute("aria-invalid")}
 function clearHandoffChecks(){for(const id of ["handoff-new","handoff-context","handoff-safe"])$(id).checked=false}
 function renderHandoffCandidates(){const h=handoff();options("handoff-candidate",[["",t("Yeni hedef seçin")],...(h?.candidates??[]).map(c=>[String(c.tabId),(c.title||t("Başlıksız sohbet"))+" · "+c.chatKey.slice(-12)])],"");clearHandoffChecks();}
-function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
+function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)+(x.reason&&x.reason!=="NONE"?" · "+t(errors[x.reason]??x.reason):"")])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
 const visible=()=>filterRows(rows,$("search").value);
 function say(s){$("status").textContent=s}
 function problem(e){const code=e?.message??"UNKNOWN_STATE";$("error-text").textContent=t(errors[code]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.");$("error-code").textContent=code;$("error").hidden=false}
@@ -95,7 +95,8 @@ function renderTarget(){
  $("turn-limit").value=String(settings.turnLimit);$("delay").value=String(settings.delaySeconds);$("session-mode").value=settings.mode;$("sound").checked=settings.sound;$("favorite-chat").checked=r.favorite;
  const rp=settings.rollover;
  $("rollover-enabled").checked=rp.enabled;$("rollover-length").checked=rp.length;$("rollover-turns").checked=rp.turns;$("rollover-interval").value=String(rp.turnInterval);$("rollover-time").checked=rp.time;$("rollover-seconds").value=String(rp.seconds);$("rollover-method").value=rp.method;
- $("rollover-summary").textContent=rp.enabled&&rp.turns?t("Yalnız tur bazlı tahmin: ")+rolloverEstimate(settings.turnLimit,rp.turnInterval).chats+t(" sohbet; otomatik tetikleme henüz yok."):"";
+ const estimate=rp.enabled&&rp.turns?rolloverEstimate(settings.turnLimit,rp.turnInterval):null;
+ $("rollover-summary").textContent=estimate?t("Yalnız tur bazlı tahmin: ")+estimate.chats+t(" sohbet, ")+estimate.rollovers+t(" devir; otomatik tetikleme henüz yok."):"";
  $("rollover-session").textContent=s?.settings?.rollover?.enabled?t("Segment: ")+s.segmentIndex+" · "+s.segmentCount+t(" tur")+" · "+t("Kalan: ")+s.remainingTurns:"";
  displayedText=s&&!["STOPPED","COMPLETE"].includes(s.phase)&&s.text?s.text:preview?.text??"";
  $("preview").value=displayedText;
@@ -127,7 +128,7 @@ async function refresh(){
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
  let data;
- try{data=await api("ui.targets.list")}catch(e){problem(e);data={revision:null,rows:[],sessions:[],handoffs:[]};try{const local=await api("ui.sessions.list");data.handoffs=local.filter(s=>s.rolloverPending).map(s=>({sourceKey:s.chatKey,masterId:s.id,operationId:s.rolloverPending.id,phase:s.phase,count:s.count,turnLimit:s.turnLimit,candidates:[]}))}catch{}}
+ try{data=await api("ui.targets.list")}catch(e){problem(e);data={revision:null,rows:[],sessions:[],handoffs:[]};try{const local=await api("ui.sessions.list");data.handoffs=local.filter(s=>s.rolloverPending).map(s=>({sourceKey:s.chatKey,masterId:s.id,operationId:s.rolloverPending.id,phase:s.phase,reason:s.reason,count:s.count,turnLimit:s.turnLimit,candidates:[]}))}catch{}}
  view=data;renderHandoffs();$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";library=await api("ui.commands.list",{language});
  rows=groupRows(view);
  if(!rows.some(r=>r.key===primary&&r.chatKey)){primary=rows.find(r=>r.chatKey)?.key??null;preview=null}

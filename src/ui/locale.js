@@ -1,4 +1,6 @@
 const EN=Object.freeze({
+  " sohbet, ":" chats, ",
+  " devir; otomatik tetikleme henüz yok.":" rollovers; automatic triggers unavailable.",
   "Limit nedeniyle durdur":"Stop due to limit",
   "Seçili devir yöntemi kullanılamıyor. Aktif oturumun ayarı değişmez.":"Selected rollover method unavailable. Active settings are unchanged.",
   "Akıllı sohbet devri":"Smart conversation rollover",

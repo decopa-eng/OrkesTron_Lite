@@ -11,7 +11,7 @@ function identityForKey(key){
 export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false}){
  let known=new Map(),tail=Promise.resolve(),stopEpoch=0;const batches=new Set(),handoffs=new Set();
  const cancelHandoffs=keys=>{for(const h of handoffs)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
- const queueHandoff=(source,dest,fn)=>{const h={source,dest,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
+ const queueHandoff=(source,dest,fn,ids={})=>{const h={source,dest,...ids,canceled:false,epoch:stopEpoch};handoffs.add(h);return serial(()=>fn(h)).finally(()=>handoffs.delete(h))};
  const canceled=h=>h.canceled||h.epoch!==stopEpoch;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  async function reconcile(rows,reason){
@@ -48,7 +48,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
-  const handoffs=manualRollover?Object.values(r.data.checkpoints).filter(cp=>cp.transfer?.pending).map(cp=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
+  const handoffs=manualRollover?Object.values(r.data.checkpoints).filter(cp=>cp.transfer?.pending).map(cp=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
   return {revision:r.revision,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:"BLOCKED",automatic:"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
@@ -58,9 +58,10 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  async function start(tabId,key,config){
   const row=await target(tabId,key);
-  const result=await sessions.start(row.identity,config);
+  const result=await sessions.start(row.identity,config,row.scope);
   // Navigation/closure during the durable write must not leave a falsely ready target.
   const fresh=await target(tabId,key);
+  if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,result.id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
   return result;
  }
@@ -136,13 +137,13 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   batchStart:items=>{const epoch=stopEpoch;return batchStart(items,epoch)},
   emergencyStop:()=>{stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
   prepare:(tabId,key,id,confirmed)=>{const epoch=stopEpoch;return serial(async()=>{if(epoch!==stopEpoch)fail("SESSION_HALTED");const result=await prepare(tabId,key,id,confirmed);if(epoch!==stopEpoch)fail("SESSION_HALTED");return result})},
-  change:(tabId,key,id,action,confirmed)=>{if(action==="stop")cancelHandoffs([key]);const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
+  change:(tabId,key,id,action,confirmed)=>{if(action==="stop")for(const h of handoffs)if((h.source===key||h.dest===key)&&h.masterId===id)h.canceled=true;const epoch=stopEpoch;return serial(()=>{if(action==="resume"&&epoch!==stopEpoch)fail("SESSION_HALTED");return change(tabId,key,id,action,confirmed)})},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),
-  reserveRollover:(tabId,key,id,config)=>queueHandoff(key,key,h=>reserveRollover(tabId,key,id,config,h)),
-  transferRollover:(sourceKey,id,tabId,key,config)=>queueHandoff(sourceKey,key,h=>{h.masterId=id;h.operationId=config.operationId;return transferRollover(sourceKey,id,tabId,key,config,h)}),
+  reserveRollover:(tabId,key,id,config)=>queueHandoff(key,key,h=>reserveRollover(tabId,key,id,config,h),{masterId:id}),
+  transferRollover:(sourceKey,id,tabId,key,config)=>queueHandoff(sourceKey,key,h=>transferRollover(sourceKey,id,tabId,key,config,h),{masterId:id,operationId:config.operationId}),
   cancelRollover:(sourceKey,id,operationId)=>{for(const h of handoffs)if(h.source===sourceKey&&h.masterId===id&&h.operationId===operationId)h.canceled=true;return serial(()=>sessions.cancelRollover(identityForKey(sourceKey),id,operationId).finally(()=>protection?.sync()))},
   copySettings:(source,targets,expectedSettings)=>serial(()=>copySettings(source,targets,expectedSettings)),
   stopSelected:keys=>{if(!Array.isArray(keys)||!keys.length||keys.length>500)return Promise.reject(Error("INVALID_TARGETS"));let identities;try{identities=keys.map(identityForKey)}catch(e){return Promise.reject(e)}for(const batch of batches)for(const key of keys)batch.add(key);cancelHandoffs(keys);return serial(()=>sessions.stopSelected(identities).finally(()=>protection?.sync()))},

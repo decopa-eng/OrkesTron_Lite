@@ -135,3 +135,20 @@ test("R07 runtime handoff requires authorized sender and exact attestations; sta
  assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
  const fresh=await f.start();assert.equal((await send("ui.targets.rolloverCancel",cancel)).error,"SESSION_STALE");assert.equal((await f.s.status(identity(1),fresh.id)).phase,"READY");
 });
+
+test("R07 initial native scope is bound at start, before first handoff; queued exact cancellation fences transfer",async()=>{
+ const f=fixture(false),settings=defaultSettings();settings.rollover.enabled=true;
+ await f.store.saveChat(identity(1),settings,false);
+ const preview=await f.targets.preview(1,key(1),"tr","continue");
+ const a=await f.targets.start(1,key(1),{expectedText:preview.text,revision:preview.revision,confirmed:true,language:"tr"});
+ assert.equal(a.rolloverScope,"normal");
+ f.rows.set(1,f.tab(1,"g-p-other"));await assert.rejects(f.targets.prepare(1,key(1),a.id,true),/ROLLOVER_SCOPE_MISMATCH/);
+ f.rows.set(1,f.tab(1));const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));
+ const config={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ const transfer=f.targets.transferRollover(key(1),a.id,2,key(2),config);
+ const cancellation=f.targets.cancelRollover(key(1),a.id,b.rolloverPending.id);
+ await assert.rejects(transfer,/SESSION_HALTED/);await cancellation;
+ assert.equal((await f.s.status(identity(1),a.id)).phase,"STOPPED");
+ assert.equal((await f.s.list()).length,1);
+});

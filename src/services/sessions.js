@@ -59,7 +59,7 @@ export function createSessions(store,{
   });
   waits.delete(key);return {cp:next.data.checkpoints[key],remainingMs:0};
  }
- async function start(identity,{expectedText,revision,confirmed,variant="continue",language}){
+ async function start(identity,{expectedText,revision,confirmed,variant="continue",language},scope){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");
   assert(!stopFailed,"SESSION_HALTED");
   const key=verifiedChat(identity),id=makeId();assert(validToken(id),"INVALID_SESSION");
@@ -72,11 +72,12 @@ export function createSessions(store,{
    assert(!previous||previous.session||previous.count===0,"SESSION_REVIEW_REQUIRED");
    const snapshot=settings(d.chats[key]?.settings??d.preferences.defaults);
    assert(snapshot.mode==="manual"||(syntheticEvidence&&syntheticContinuation),"MODE_BLOCKED");
-   // The production devir controller is not yet connected. Do not arm unsupported enabled settings.
+   // Only explicit local manual rollover is available in production; live modes remain blocked.
    assert(canRollover({settings:snapshot}),"ROLLOVER_UNAVAILABLE");
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
    const cp={chatKey:key,count:0,settings:snapshot,segment:firstSegment(),session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
+   if(snapshot.rollover.enabled&&scope!==undefined)cp.transfer={scope,history:[],pending:null};
    return replace(d,key,cp);
   });
   // Explicit fresh start clears emergency latch only after successful durable commit.
@@ -301,7 +302,7 @@ export function createSessions(store,{
  }
  return {
   nextLocalDeadline:()=>serial(()=>command(nextLocalDeadline)),
-  start:(identity,config)=>serial(()=>command(()=>start(identity,config))),
+  start:(identity,config,scope)=>serial(()=>command(()=>start(identity,config,scope))),
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),
   resume:(identity,id,confirmed,scope)=>serial(()=>command(()=>change(identity,id,"resume",confirmed,scope))),
   stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"))),
