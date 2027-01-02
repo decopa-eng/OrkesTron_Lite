@@ -1,5 +1,7 @@
 # Precision Graphite V2.0 — Onaylı UI/UX standardı
 
+> **R10 geçiş notu (2027-01-02):** Bu R09 belgesi tarihsel görsel plan/kanıttır. Aktif ORBIT planı [ORBIT-UI-WORK-PLAN.md](ORBIT-UI-WORK-PLAN.md), tasarım [ORBIT-SIGNATURE-R12.md](ORBIT-SIGNATURE-R12.md). R09 işlevsel ve güvenlik/erişilebilirlik gereksinimleri korunur; çelişen görsel standartlar ORBIT ile değişir. Kanonik AC WORK_PLAN.md.
+
 2027-01-02 · OLP-001-R09 · Tasarım/gereksinim; uygulanmış ürün değil.
 
 ## Amaç ve kapsam

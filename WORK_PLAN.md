@@ -2,9 +2,9 @@
 
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
-Revizyon: OLP-001-R09 · Precision Graphite V2.0 kullanıcı onaylı UI/UX yeniden tasarımı (R08 ve önceki kapsam korunur)  
-Durum: **R09 PLAN ONAYLI / UYGULAMA AÇIK** · 35/73 kesin AC (%47,95) · 7/12 paket · RELEASE_READY=false  
-Güncel başlangıç: RC.3 mevcut doğrulanmış dağıtım, kaynak db8472c7c2752e3c739a85e3cfd8a718f6d5d29f; R08 son doğrulanmış kaynak 45469ecce8acacebbff940fa1d98a665b3ecf054 (194/194, CI 53233749025). R08 tarihsel kabul 39/73, 7/12. R09 yeni UI kapsamı için etkilenen 10 AC yeniden açıldı; önceki kanıtlar silinmedi. R09 çalışma sırası ve tasarım: [uygulama planı](docs/ui/R09-UI-WORK-PLAN.md), [tasarım standardı](docs/ui/PRECISION-GRAPHITE-V2.md). Bu dosya güncel ürün kabul durumunun tek kanonik kaynağıdır.
+Revizyon: OLP-001-R10 · ORBIT Signature R12 / Obsidian Sapphire (kullanıcı onaylı tasarım yönü; R09 işlev/güvenlik sözleşmesi ve önceki kapsam korunur)  
+Durum: **R10 PLAN ONAYLI / UYGULAMA BAŞLAMADI** · önceki kaynak 35/73 kesin AC (%47,95) · 7/12 paket · ORBIT UI %0 · RELEASE_READY=false  
+Güncel başlangıç: `3ea6d609195bb06466d06af17c5ec736aec7e1f0` CI 53316547129 (259/259, tüm yerel kapılar PASS); RC.7 ayrı sabit dağıtım d00bc71a34c701060f69fb469b9cde7743453604. Aktif R10 [iş planı](docs/ui/ORBIT-UI-WORK-PLAN.md), [tasarım](docs/ui/ORBIT-SIGNATURE-R12.md), [7 tur denetim](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 Precision Graphite görsel hedefleri tarihsel, işlev/güvenlik/erişilebilirlik sözleşmesi korunur. Kanonik AC yalnız bu dosyada. Plan commit'i kaynak değiştirmez; mevcut 35/73 önceki kaynak kanıtıdır.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -29,7 +29,7 @@ Eski 50 tur üst sınırı ürün gereksinimi değildir. Kullanıcı 50'nin üze
 
 ### Kullanım deneyimi politikası (onaylı UX kapsamı)
 
-R09 geçerli yorumu: tek kontrol merkezi = tek ortak uzantı kabuğu; Oturumlar, Komutlar ve Ayarlar üç çalışma alanıdır. Dar panelde listeden ayrıntıya geçiş, geniş görünümde liste+ayrıntı; eski tek görünümde tüm alanları gösterme şartı artık uygulanmaz. Aşağıdaki günlük işlem hedefleri güvenli başlangıç koşuluyla korunur. Ayrıntılı bağlayıcı UI kuralları bölüm 8D ve docs/ui/ altındadır.
+R10 geçerli yorumu (R09 işlevsel düzen korunur): tek kontrol merkezi = tek ortak uzantı kabuğu; Oturumlar, Komutlar ve Ayarlar üç çalışma alanıdır. Dar panelde listeden ayrıntıya geçiş, geniş görünümde liste+ayrıntı; eski tek görünümde tüm alanları gösterme şartı artık uygulanmaz. Aşağıdaki günlük işlem hedefleri güvenli başlangıç koşuluyla korunur. Ayrıntılı bağlayıcı UI kuralları bölüm 8D ve docs/ui/ altındadır.
 
 P0 — zorunlu günlük kullanım:
 - Tek ana kontrol merkezi: açık ChatGPT sekmelerinin listesi, sohbet arama, seçim ve toplu kontrol; müdahale > aktif > duraklatılmış > favori > hazır > tamamlanmış, bilinmeyen ayrı; kararlı eşitlik sırası. İlgili sekmeye tek işlemle geçiş. Seçili sohbetler açıkça gösterilir; filtreli/gizli seçimler yanlış toplu işlem oluşturmaz. Tümünü durdur her zaman görünür ve tek işlem.
@@ -617,6 +617,10 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 - Kullanıcı FIELD-RC7 gerçek yan panelde yinelenen açma eylemi bildirdi. [5 geçişli bağlam/UI denetimi](docs/audit/FIELD-RC7-UI-CONTEXT-01.md): yüzey alternatifleri, seçim uygunluğu, tekrar eden durum, sabit komut ve favori eylemi düzeltildi. İzole 8/8 yüzey matrisi ve sözdizimi PASS, yeni CI açık. Yalnız UI/test/doc; manifest/izin/yürütme değişmedi. RC.7 yeni değişiklikleri içermez. 35/73 AC, 7/12 paket, RELEASE_READY=false.
 
 - FIELD-RC7 son çapraz kontrol: aktif komutun sabitliği ile sonraki başlangıç talimatı farklı etiketler alır; mevcut toplu başlangıç önizleme tercihi gizlenmez. Fixture sabit metin eşitliği ve geri dönüşü doğrular; CI açık.
+
+## 8E. R10 — ORBIT Signature premium tasarım
+
+Kullanıcı onayı 02.01.2027. [ORBIT Signature R12](docs/ui/ORBIT-SIGNATURE-R12.md) aktif görsel standart; [OLP-UI-ORBIT-001-R07](docs/ui/ORBIT-UI-WORK-PLAN.md) 12 alt paket (0%); [7 tur plan denetimi](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 ve 5.3.0 tarihsel kaynak referansı; mevcut işlev/izin/depolama/IPC/koruma/stop sözleşmeleri korunur. Güncel baseline 3ea6d609195bb06466d06af17c5ec736aec7e1f0, CI 53316547129 259/259 PASS; RC.7 yeni UI değil. Kanonik 73 AC, 35 PASS, 7/12 paket değişmedi. İlk üretim UI değişikliği ile T10-01/02/03 ve T11-01/02/03 yeniden IN_PROGRESS; kaynak bazlı yeni CI ve paket kanıtlarıyla yeniden kapatılır. T12 gerçek Edge ve sağlayıcı uygunluğu ayrı açık. 102/102 tasarım token kontrast hesabı PASS; gerçek UI/erişilebilirlik/görsel kabul henüz yok. Plan dışında değişiklik yapılmadı. RELEASE_READY=false.
 
 ## 9. Referanslar
 
