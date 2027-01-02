@@ -2,6 +2,7 @@
 <html lang="tr">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrkesTron Lite</title><link rel="stylesheet" href="popup.css"></head>
 <body><main>
+<a class="skip-link" href="#workspace-content">Çalışma alanına geç</a>
 <header class="app-header">
 <div class="brand-row"><div class="brand"><h1>OrkesTron <span>Lite</span></h1><small>Yerel kontrol merkezi</small></div><button id="emergency" class="danger" type="button">Tümünü durdur</button></div>
 <nav class="workspace-nav" aria-label="Çalışma alanları">
@@ -17,6 +18,7 @@
 <p id="stop-state" role="status" aria-live="polite" hidden></p>
 <div id="error" role="alert" hidden><span id="error-text"></span> <button id="clear-error" type="button">Kapat</button><details><summary>Teknik ayrıntı</summary><code id="error-code"></code></details></div>
 <button id="pending-handoff" class="attention" type="button" hidden>Bekleyen sohbet devrini incele</button>
+<div id="workspace-content" tabindex="-1"></div>
 <div id="sessions-view" class="workspace" role="region" aria-labelledby="nav-sessions">
 <div class="heading session-toolbar"><h2 id="chat-heading">Sohbetler <span id="chat-count"></span></h2><button id="refresh" type="button">Yenile</button></div>
 <div class="session-grid">
@@ -24,7 +26,7 @@
 <label for="search">Sohbet ara</label><input id="search" type="search" placeholder="Sohbet başlığı">
 <label class="filter-label">Durum filtresi<select id="chat-filter"><option value="all">Tümü</option><option value="active">Etkin oturumlar</option><option value="attention">Müdahale</option><option value="favorites">Favoriler</option></select></label>
 <div class="actions selection-tools"><button id="selection-mode" type="button" aria-pressed="false">Seç</button><button id="select-all" type="button">Görünenleri seç</button><button id="clear-selection" type="button" hidden>Seçimi temizle</button><small id="selection-count" hidden></small></div>
-<div id="chats" class="chat-list" aria-label="Sohbet listesi"></div><p id="empty" hidden>Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.</p>
+<div id="chats" class="chat-list" role="group" aria-label="Sohbet listesi"></div><p id="empty" hidden>Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.</p>
 <div id="batch-toolbar" class="actions" hidden><button id="batch-review" type="button">Seçili başlatma önizlemesi</button><button id="batch-pause" type="button">Seçili duraklat</button><button id="batch-stop" type="button">Seçili durdur</button><button id="batch-copy" type="button">Ayarı seçililere kopyala</button></div>
 <small id="batch-copy-note"></small><div id="batch-panel" hidden><p id="batch-description"></p><div id="batch-items"></div><button id="batch-start" type="button">Önizlenenleri başlat</button><button id="batch-cancel" type="button">İptal</button></div>
 <div id="batch-results" aria-live="polite"></div>
@@ -61,13 +63,13 @@
 <p id="library-count" class="subtle" role="status"></p>
 <label>Komut<select id="library-command" size="6"></select></label>
 <p id="command-editor-status" class="subtle" role="status"></p>
-<label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="7"></textarea></label><small id="command-length"></small>
+<label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="7" aria-describedby="command-editor-status command-length"></textarea></label><small id="command-length"></small>
 <div class="actions"><button id="command-new" class="primary" type="button">Yeni / kopya kaydet</button><button id="command-reload" type="button">Kayıtlı metni yükle</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriyi değiştir</button><button id="command-default" type="button">Varsayılan yap</button></div>
 </details>
 <details id="builder-panel" open hidden><summary>Dinamik komut oluşturucu</summary>
 <div class="form-grid"><label>Görev<select id="builder-task"></select></label><label>Derinlik<select id="builder-depth"></select></label><label>Rapor<select id="builder-report"></select></label></div>
 <fieldset><legend>İlkeler</legend><div id="builder-principles"></div></fieldset><label>Ek talimat<textarea id="builder-extra" rows="3"></textarea></label>
-<p id="builder-warnings" role="status"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="7"></textarea></label><small id="builder-length" role="status"></small>
+<p id="builder-warnings" role="status"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="7" aria-describedby="builder-warnings builder-length"></textarea></label><small id="builder-length" role="status"></small>
 <label>Kişisel komut adı<input id="builder-name" maxlength="100"></label><div class="actions"><button id="builder-reset" type="button">Sıfırla</button><button id="builder-copy" type="button">Metni kopyala</button><button id="builder-save" class="primary" type="button">Kişisel komut kaydet</button></div>
 </details>
 </div>
@@ -95,7 +97,7 @@
 <details id="backup-panel" hidden><summary>Yerel yedekleme ve geri yükleme</summary>
 <p>Ayar ve komutlar yedeklenir; oturum sayacı ve gönderim izni aktarılmaz.</p>
 <div class="actions"><button id="backup-export" type="button">JSON dışa aktar</button><label>JSON dosyası<input id="backup-file" type="file" accept=".json,application/json"></label></div>
-<label>JSON<textarea id="backup-text" rows="3"></textarea></label><button id="backup-preview" type="button">Geri yükleme önizlemesi</button><p id="backup-summary" role="status"></p><button id="backup-apply" type="button" disabled>Onayla ve geri yükle</button>
+<label>JSON<textarea id="backup-text" rows="3"></textarea></label><button id="backup-preview" type="button">Geri yükleme önizlemesi</button><p id="backup-summary" role="status"></p><button id="backup-apply" type="button" aria-describedby="backup-summary" disabled>Onayla ve geri yükle</button>
 </details>
 </div>
 </main><script type="module" src="popup.js"></script></body></html>

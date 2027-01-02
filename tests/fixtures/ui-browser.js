@@ -276,18 +276,58 @@ try{
  tabs.delete(6);tabs.set(1,tab(1,A,"Alpha",true));tabs.set(3,tab(3,A,"Alpha duplicate"));click("refresh");
  await until(()=>!$("start").disabled&&$("target-heading").textContent==="Alpha","R07 restore original fixture view");
  const saved=(await store.read()).data.preferences;check(saved.fontScale===1.5&&saved.theme==="dark"&&saved.compact===true,"durable appearance");
- // Isolated CSS viewport, no duplicate application execution.
+ // Isolated CSS viewport: exercise every real workspace/subview without executing the application twice.
  const iframe=document.createElement("iframe");iframe.style.cssText="width:320px;height:900px;border:0;position:absolute;left:-10000px";document.body.append(iframe);
  const clone=document.documentElement.cloneNode(true);clone.querySelectorAll("script,#fixture-result").forEach(n=>n.remove());clone.querySelectorAll("details").forEach(n=>n.open=true);
  iframe.srcdoc="<!doctype html>"+clone.outerHTML;
- await until(()=>iframe.contentDocument?.readyState==="complete"&&iframe.contentDocument.querySelector("main")&&getComputedStyle(iframe.contentDocument.querySelector("main")).display==="grid","320px layout ready");
- const doc=iframe.contentDocument;const sv=doc.getElementById("sessions-view");sv.dataset.detail="false";for(const name of ["sessions","commands","settings"]){for(const other of ["sessions","commands","settings"])doc.getElementById(other+"-view").hidden=name!==other;check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"320px layout overflows "+name)}doc.getElementById("settings-view").hidden=true;doc.getElementById("sessions-view").hidden=false;
- check(getComputedStyle(doc.getElementById("target-panel")).display==="none"&&getComputedStyle(doc.getElementById("list-panel")).display!=="none","narrow list");
- sv.dataset.detail="true";check(getComputedStyle(doc.getElementById("list-panel")).display==="none"&&getComputedStyle(doc.getElementById("target-panel")).display!=="none","narrow detail");
- check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"320px detail overflows");
- check(doc.querySelector("#emergency").getBoundingClientRect().width>0,"emergency visible at narrow width");
- iframe.style.width="640px";await new Promise(r=>setTimeout(r,50));check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"640px layout overflows");iframe.style.width="900px";await new Promise(r=>setTimeout(r,50));check(getComputedStyle(doc.getElementById("list-panel")).display!=="none"&&getComputedStyle(doc.getElementById("target-panel")).display!=="none"&&doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"wide master detail");iframe.remove();
- tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
+ await until(()=>iframe.contentDocument?.readyState==="complete"&&iframe.contentDocument.querySelector("main")&&getComputedStyle(iframe.contentDocument.querySelector("main")).display==="grid","responsive stylesheet ready");
+ const doc=iframe.contentDocument,win=iframe.contentWindow,root=doc.documentElement,el=id=>doc.getElementById(id);
+ const views=["sessions","commands","settings"],categories=["defaults","appearance","protection","feature","backup","diagnostic"];
+ const visibleNode=n=>n.getClientRects().length>0;
+ const scene=(view,detail)=>{
+  for(const v of views)el(v+"-view").hidden=v!==view;
+  el("sessions-view").dataset.detail=String(detail==="detail");
+  el("target-panel").hidden=false;
+  el("commands-panel").hidden=detail==="builder";el("builder-panel").hidden=detail!=="builder";
+  el("settings-index").hidden=detail!=="index";el("settings-back").hidden=detail==="index";
+  for(const c of categories)el(c+"-panel").hidden=c!==detail;
+ };
+ const cases=[["sessions","list"],["sessions","detail"],["commands","library"],["commands","builder"],["settings","index"],...categories.map(c=>["settings",c])];
+ const layoutEvidence=[];
+ const layouts=[{width:280,height:440,scale:1,theme:"light",compact:false},{width:320,height:440,scale:2,theme:"dark",compact:true},{width:360,height:900,scale:1.5,theme:"light",compact:true},{width:480,height:900,scale:1,theme:"system",compact:false},{width:768,height:900,scale:1.5,theme:"dark",compact:false},{width:1200,height:900,scale:1,theme:"light",compact:false}];
+ for(const c of layouts){
+  iframe.style.width=c.width+"px";iframe.style.height=c.height+"px";
+  root.style.setProperty("--font-scale",String(c.scale));root.dataset.theme=c.theme;root.dataset.compact=String(c.compact);
+  await new Promise(r=>setTimeout(r,40));
+  for(const [v,d] of cases){
+   scene(v,d);
+   const w=root.clientWidth,sw=root.scrollWidth;
+   check(sw<=w+1,"layout overflow "+c.width+" "+c.scale+" "+v+"/"+d+" "+sw+"/"+w);
+   check(visibleNode(el("emergency")),"global stop visible "+c.width+" "+v+"/"+d);
+   check(el("emergency").getBoundingClientRect().height>=36,"global stop target size");
+   if(v==="sessions"){
+    check(visibleNode(el("list-panel"))===(c.width>=768||d==="list"),"list visibility");
+    check(visibleNode(el("target-panel"))===(c.width>=768||d==="detail"),"detail visibility");
+   }
+   for(const n of doc.querySelectorAll("button,input,select,textarea,summary")){
+    if(!visibleNode(n))continue;
+    const rect=n.getBoundingClientRect();
+    check(rect.width>=24&&rect.height>=24,"target size "+(n.id||n.tagName)+" "+c.width+" "+v+"/"+d);
+    check(rect.left>=-1&&rect.right<=w+1,"control clipped "+(n.id||n.tagName)+" "+c.width+" "+v+"/"+d);
+   }
+  }
+  layoutEvidence.push({width:c.width,height:c.height,scale:c.scale,theme:c.theme,compact:c.compact,scenes:cases.length});
+ }
+ // Check actual focus navigation on the live DOM (native click/keyboard semantics).
+ navigate("settings");click("settings-appearance");
+ check(document.activeElement===$("appearance-panel").querySelector("summary"),"category focus");
+ click("settings-back");check(document.activeElement===$("settings-appearance"),"category return focus");
+ navigate("sessions");
+ const skip=document.querySelector(".skip-link");skip.focus();check(document.activeElement===skip,"skip link focus");skip.click();
+ check(document.activeElement===$("workspace-content"),"skip link destination focus");
+ document.documentElement.dataset.layout=JSON.stringify(layoutEvidence);
+ iframe.remove();
+  tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
  click("start");await until(()=>!$("copy").disabled,"R07 second ready");$("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");await until(()=>!$("handoff-panel").hidden&&!$("handoff-cancel").disabled,"R07 second pending");
  allowed=false;chrome.permissions.onRemoved.emit({origins:["https://chatgpt.com/*"]});await until(()=>$("target-panel").hidden&&!$("builder-save").disabled,"permission loss");check(!$("error").hidden,"permission error");

@@ -1,4 +1,5 @@
 const EN=Object.freeze({
+  "Çalışma alanına geç":"Skip to workspace",
   "Durdurma doğrulanıyor…":"Verifying stop…",
   "Durdurma doğrulanamadı. Tümünü durdurmayı yeniden deneyin.":"Stop could not be verified. Try Stop all again.",
   "Son toplu durdurma doğrulandı.":"Last stop-all request was verified.",

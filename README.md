@@ -6,7 +6,7 @@ ChatGPT için yerel, modüler Edge uzantısı. Geliştirme sürümü 0.0.1-dev-r
 
 [Geliştirme ZIP artefaktı](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53232001340/artifacts/18437957993) · [Kurulum/geri dönüş](docs/INSTALL-DEV-RC3.md) · [T11 kabul kanıtı](docs/acceptance/T11-dev-rc3.md).
 
-**Aktif geliştirme R09:** kullanıcı onaylı [Precision Graphite V2.0](docs/ui/PRECISION-GRAPHITE-V2.md) ve [UI iş planı](docs/ui/R09-UI-WORK-PLAN.md). Yeni tasarım uygulanıyor. Son doğrulanmış UI kaynak f9c96ab (196/196 + Chromium DOM/UX/perf/ZIP); UI-09 güvenlik/geri bildirim ilk dilimi doğrulama bekliyor. RC.3 ayrı sabit dağıtım. 29/73 kesin AC, 6/12 paket; önceki 39/73 R08 tarihsel. RELEASE_READY=false.
+**Aktif geliştirme R09:** kullanıcı onaylı [Precision Graphite V2.0](docs/ui/PRECISION-GRAPHITE-V2.md) ve [UI iş planı](docs/ui/R09-UI-WORK-PLAN.md). Yeni tasarım uygulanıyor. Son doğrulanmış UI kaynak bb893ef (196/196 + Chromium DOM/UX/perf/ZIP); UI-10 erişilebilirlik/uyarlanabilirlik ilk dilimi doğrulama bekliyor. RC.3 ayrı sabit dağıtım. 29/73 kesin AC, 6/12 paket; önceki 39/73 R08 tarihsel. RELEASE_READY=false.
 
 Plan: [WORK_PLAN.md](WORK_PLAN.md). Mimari: [docs/architecture.md](docs/architecture.md). Son canlı bağlantı yerel kanıtı: [T07 live confirmed](docs/acceptance/T07-live-confirmed.md).
 

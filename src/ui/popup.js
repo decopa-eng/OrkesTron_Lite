@@ -125,7 +125,7 @@ function renderList(){
   item.append(checkbox,choose,focus,info);list.append(item);
  }
  list.scrollTop=scroll;
- if(focused)for(const el of list.querySelectorAll("[data-focus-key]"))if(el.dataset.focusKey===focused){el.focus({preventScroll:true});break}
+ if(focused)for(const el of list.querySelectorAll("[data-focus-key]"))if(el.dataset.focusKey===focused&&!el.disabled&&el.getClientRects().length){el.focus({preventScroll:true});break}
 }
 function controls(){
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
@@ -304,7 +304,7 @@ async function run(fn,{reload=true}={}){
  busy=true;controls();renderList();
  try{await fn();if(reload&&!stopping){refreshQueued=false;await refresh()}}
  catch(e){problem(e)}
- finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
+ finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled&&restore.getClientRects().length)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
 function chooseTarget(key){if(isBusy())return;setDetail(!selectionMode);$("live-probe-result").textContent="";$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false}).then(()=>{if(activeArea==="sessions"&&primary===key&&!selectionMode&&narrow())$("target-heading").focus()})}
 function saveTarget(){
@@ -491,6 +491,11 @@ chrome.tabs?.onRemoved?.addListener(id=>{if(knownTab(id))requestRefresh()});
 chrome.tabs?.onReplaced?.addListener((added,removed)=>{if(knownTab(removed))requestRefresh()});
 chrome.permissions?.onRemoved?.addListener(requestRefresh);
 chrome.permissions?.onAdded?.addListener(requestRefresh);
+// Measure the actual sticky header, not a guessed fixed height. No polling.
+const header=document.querySelector(".app-header");
+const syncHeaderClearance=()=>{const sticky=getComputedStyle(header).position==="sticky";document.documentElement.style.setProperty("--header-clearance",sticky?Math.ceil(header.getBoundingClientRect().height+8)+"px":"0px")};
+if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncHeaderClearance);observer.observe(header)}
+globalThis.addEventListener("resize",syncHeaderClearance);syncHeaderClearance();
 await run(async()=>{await refresh();loadLibraryForm();await resetBuilder()},{reload:false});
 
 // Connectivity changes invalidate the local view and user attestations, never resume.
