@@ -57,6 +57,8 @@ try{
  console.log("UI_BROWSER_STARTUP_MS "+Math.round(performance.now()-startup));
  const client=cdp(page.webSocketDebuggerUrl);await client.ready;
  await client.call("Page.enable");
+ // The fixture exercises real focus transitions; use its own foreground page.
+ await client.call("Page.bringToFront");
  const url="http://127.0.0.1:"+server.address().port+"/fixture";
  const navigation=await client.call("Page.navigate",{url});
  assert.ok(!navigation.errorText,"fixture navigation failed: "+navigation.errorText);

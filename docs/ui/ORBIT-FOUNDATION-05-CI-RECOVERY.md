@@ -13,3 +13,9 @@ UI-01/02/03 önceki kaynak kabulü 23%; UI-04 IN_PROGRESS, UI-05 başlamadı. 29
 CI 53325862211/job 165144912461 FAILURE; Node 261/261 PASS; Chromium did not reach fixture: debugging port unavailable after 10s, first DBus stderr near deadline; perf/package/R09 skipped.
 
 10s startup deadline proved insufficient in this run; actual underlying Chromium startup delay is not established. Startup now polls the per-profile port and actual page endpoint for up to 30s, validates port and HTTP response, checks process exit, logs startup elapsed time and last error. 45s real fixture deadline, exact native File.text/backup assertions, all other production and test assertions unchanged. No retry of failed fixture, no skip, no local policy bypass. Syntax PASS; new CI required; original backup failure remains unverified.
+
+## Recovery 03 — synthetic focus safety regression
+
+CI 53326342843/job 165146418112 FAILURE: Node 261/261 PASS, Chromium startup 817ms PASS; fixture `focus-time draft preserved` FAIL, later backup/perf/package/R09 not reached.
+
+The failing scenario is the existing synthetic iframe draft-protection check, not the command library. Missing explicit focus-transition precondition is a fixture defect; the cause of this specific failed assertion is not established because old assertion combined three outcomes without diagnostic metadata. The test now uses the fixture foreground page, explicitly focuses an existing synthetic button, requires iframe document focus and the correct active element, requires empty initial draft, counts the real focus event, and retains UNKNOWN, unchanged new draft and unchanged click count assertions. Failure metadata only, no draft contents. No production adapter, permission, gate, storage or behavior change. Backup assertion unchanged. Syntax PASS; actual Chromium CI still required.

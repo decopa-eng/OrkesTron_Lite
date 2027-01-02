@@ -188,8 +188,17 @@ if(benchmark.has("records")){
   check(obs.started?.turn==="new-assistant"&&obs.started?.user==="new-user"&&obs.started.age>=0,"short generation captured in real DOM");
   await livePageAction(exp,"cleanup","","","operation",d,l);
   // A focus handler that creates a new draft must never be overwritten.
-  user.remove();reply.remove();editor.addEventListener("focus",()=>{editor.value="new draft"},{once:true});editor.blur();
-  check((await livePageAction(exp,"submit","approved","old-assistant","operation-2",d,l)).status==="UNKNOWN"&&editor.value==="new draft"&&clicks===1,"focus-time draft preserved");
+  user.remove();reply.remove();
+  // A real focus transition is a precondition of this safety regression.
+  // Blur alone can leave an iframe's focus context indeterminate.
+  oldFinish.focus();
+  await until(()=>d.hasFocus()&&d.activeElement===oldFinish,"focus-time draft fixture precondition");
+  check(editor.value===""&&clicks===1,"focus-time fixture starts empty and unchanged");
+  let focusDraftEvents=0;
+  editor.addEventListener("focus",()=>{focusDraftEvents++;editor.value="new draft"},{once:true});
+  const focusOutcome=await livePageAction(exp,"submit","approved","old-assistant","operation-2",d,l);
+  check(focusDraftEvents===1&&focusOutcome.status==="UNKNOWN"&&editor.value==="new draft"&&clicks===1,
+   "focus-time draft preserved "+JSON.stringify({focusDraftEvents,status:focusOutcome.status,draftPreserved:editor.value==="new draft",clicks,documentFocused:d.hasFocus(),editorFocused:d.activeElement===editor}));
   // ChatGPT typically uses a contenteditable composer, not a textarea.
   const rich=d.createElement("div");rich.id="prompt-textarea";rich.contentEditable="true";rich.style.cssText="min-height:24px;width:200px";rich.setAttribute("role","textbox");editor.replaceWith(rich);
   let inputSeen=false;
