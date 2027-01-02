@@ -249,3 +249,32 @@ test("production target path requires enabled gate, explicit single start and ex
  enabled=false;await assert.rejects(f.targets.change(1,ak,state.id,"resume",true),/MODE_BLOCKED/);
  assert.equal(armed.length,1);
 });
+
+test("R08 selected activation target must survive the durable start or resume even with a duplicate view",async()=>{
+ const identity={provider:"chatgpt",conversationId:A,verified:true};
+ for(const action of ["start","resume"]){
+  const f=fixture();let session;
+  if(action==="resume"){
+   session=await f.start();
+   await f.targets.change(1,ak,session.id,"pause",false);
+  }
+  const preview=await f.targets.preview(1,ak,"tr","continue");
+  const original=f.adapter.resolve;let checks=0;
+  f.adapter.resolve=async(id,k)=>{
+   if(id===1&&++checks===2)f.rows.delete(1);
+   return original(id,k);
+  };
+  if(action==="start"){
+   await assert.rejects(f.targets.start(1,ak,{expectedText:preview.text,revision:preview.revision,confirmed:true,language:"tr",variant:"continue"}),/TAB_CLOSED/);
+  }else{
+   await assert.rejects(f.targets.change(1,ak,session.id,"resume",true),/TAB_CLOSED/);
+  }
+  assert.ok(f.rows.has(3));
+  const state=(await f.sessions.list()).find(v=>v.chatKey===ak);
+  assert.equal(state.phase,"INTERVENTION_REQUIRED");
+  assert.equal(state.reason,"TAB_CLOSED");
+  assert.equal(state.count,0);
+  assert.equal(f.focuses(),0);
+  if(session)assert.equal(state.id,session.id);
+ }
+});

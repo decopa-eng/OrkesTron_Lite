@@ -108,12 +108,23 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
    guard(h);kick();
   }catch(e){automatic?.cancel(row.chatKey,result.id);await sessions.disrupt(row.identity,result.id,"UNKNOWN_STATE");await protection?.sync();throw e}
  }
+ async function revalidateActivation(tabId,key,identity,id){
+  try{return await target(tabId,key)}catch(error){
+   // A duplicate view can keep a conversation discoverable, but it cannot
+   // validate the selected target of a just-committed activation.
+   try{
+    if(error?.message==="TAB_SUSPENDED")await sessions.suspend(identity,id);
+    else await sessions.disrupt(identity,id,error?.message==="PERMISSION_DENIED"?"CONNECTION_LOST":DISRUPT.has(error?.message)?error.message:"UNKNOWN_STATE");
+   }finally{if(protection)await protection.sync()}
+   throw error;
+  }
+ }
  async function start(tabId,key,config,h){
   guard(h);const row=await target(tabId,key);guard(h);
   const result=await sessions.start(row.identity,config,row.scope);
   guard(h);
   // Navigation/closure during the durable write must not leave a falsely ready target.
-  const fresh=await target(tabId,key);
+  const fresh=await revalidateActivation(tabId,key,row.identity,result.id);
   guard(h);
   if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,result.id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
@@ -153,7 +164,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   }
   if(action!=="resume")fail("INVALID_TRANSITION");
   guard(h);const row=await target(tabId,key);guard(h);const result=await sessions.resume(row.identity,id,confirmed,row.scope);
-  guard(h);const fresh=await target(tabId,key);guard(h);
+  guard(h);const fresh=await revalidateActivation(tabId,key,row.identity,result.id);guard(h);
   if(result.rolloverScope&&fresh.scope!==result.rolloverScope){await sessions.disrupt(row.identity,id,"IDENTITY_CHANGED");if(protection)await protection.sync();fail("ROLLOVER_SCOPE_MISMATCH")}
   if(protection)await protection.bind(fresh,result);
   await armAutomatic(fresh,result,h);guard(h);return result;
