@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -31,3 +31,13 @@ test("R08 matching session scope takes priority over active duplicate",()=>{
  }
  assert.equal(groupRows({rows:[foreign],sessions:[{chatKey:"a",phase:"PAUSED"}]})[0].scopeMatchesSession,false);
 });
+
+ test("R09 status filters distinguish local activity, attention and favorites without leaking hidden selection",()=>{
+ const rows=groupRows({rows:[row(1,"ready","Alpha"),row(2,"foreign","Alpha project",{scopeMatchesSession:false,active:true}),row(3,"halted","Halted"),row(4,"paused","Paused",{favorite:true}),row(5,null,"Unknown"),row(6,"sleep","Sleeping",{status:"TAB_SUSPENDED"})],sessions:[{chatKey:"ready",phase:"READY"},{chatKey:"foreign",phase:"READY"},{chatKey:"halted",phase:"WAITING",halted:true},{chatKey:"paused",phase:"PAUSED"}]});
+ assert.deepEqual(filterRows(rows,"","active").map(r=>r.key),["ready"]);
+ assert.deepEqual(filterRows(rows,"","attention").map(r=>r.key),["foreign","halted","sleep","tab:5"]);
+ assert.deepEqual(filterRows(rows,"alpha","attention").map(r=>r.key),["foreign"]);
+ assert.deepEqual(filterRows(rows,"","favorites").map(r=>r.key),["paused"]);
+ assert.equal(needsAttention(rows.find(r=>r.key==="ready")),false);
+ assert.deepEqual([...pruneSelection(new Set(["ready","foreign","halted"]),filterRows(rows,"","active"))],["ready"]);
+ });

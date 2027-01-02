@@ -17,17 +17,20 @@
 <div id="error" role="alert" hidden><span id="error-text"></span> <button id="clear-error" type="button">Kapat</button><details><summary>Teknik ayrıntı</summary><code id="error-code"></code></details></div>
 <button id="pending-handoff" class="attention" type="button" hidden>Bekleyen sohbet devrini incele</button>
 <div id="sessions-view" class="workspace" role="region" aria-labelledby="nav-sessions">
-<section aria-labelledby="chat-heading">
-<div class="heading"><h2 id="chat-heading">Sohbetler <span id="chat-count"></span></h2><button id="refresh" type="button">Yenile</button></div>
+<div class="heading session-toolbar"><h2 id="chat-heading">Sohbetler <span id="chat-count"></span></h2><button id="refresh" type="button">Yenile</button></div>
+<div class="session-grid">
+<section id="list-panel" aria-labelledby="chat-heading">
 <label for="search">Sohbet ara</label><input id="search" type="search" placeholder="Sohbet başlığı">
-<div class="actions"><button id="select-all" type="button">Görünenleri seç</button><button id="clear-selection" type="button">Seçimi temizle</button><small id="selection-count"></small></div>
+<label class="filter-label">Durum filtresi<select id="chat-filter"><option value="all">Tümü</option><option value="active">Etkin oturumlar</option><option value="attention">Müdahale</option><option value="favorites">Favoriler</option></select></label>
+<div class="actions selection-tools"><button id="selection-mode" type="button" aria-pressed="false">Seç</button><button id="select-all" type="button">Görünenleri seç</button><button id="clear-selection" type="button" hidden>Seçimi temizle</button><small id="selection-count" hidden></small></div>
 <div id="chats" class="chat-list" aria-label="Sohbet listesi"></div><p id="empty" hidden>Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.</p>
-<div class="actions"><button id="batch-review" type="button">Seçili başlatma önizlemesi</button><button id="batch-pause" type="button">Seçili duraklat</button><button id="batch-stop" type="button">Seçili durdur</button><button id="batch-copy" type="button">Ayarı seçililere kopyala</button></div>
+<div id="batch-toolbar" class="actions" hidden><button id="batch-review" type="button">Seçili başlatma önizlemesi</button><button id="batch-pause" type="button">Seçili duraklat</button><button id="batch-stop" type="button">Seçili durdur</button><button id="batch-copy" type="button">Ayarı seçililere kopyala</button></div>
 <small id="batch-copy-note"></small><div id="batch-panel" hidden><p id="batch-description"></p><div id="batch-items"></div><button id="batch-start" type="button">Önizlenenleri başlat</button><button id="batch-cancel" type="button">İptal</button></div>
 <div id="batch-results" aria-live="polite"></div>
 </section>
 <section id="target-panel" aria-labelledby="target-heading" hidden>
-<div class="heading"><h2 id="target-heading">Seçili sohbet</h2><button id="focus" type="button">Sekmeye geç</button></div>
+<button id="back-to-list" class="back-button" type="button">Sohbetlere dön</button>
+<div class="heading"><h2 id="target-heading" tabindex="-1">Seçili sohbet</h2><button id="focus" type="button">Sekmeye geç</button></div>
 <p id="target-status"></p>
 <div class="actions"><button id="live-probe" type="button">Canlı kontrolü oku</button><small id="live-probe-result" role="status"></small></div>
 <p id="rollover-unavailable" hidden>Seçili devir yöntemi kullanılamıyor. Aktif oturumun ayarı değişmez.</p><p id="rollover-session"></p>
@@ -37,7 +40,7 @@
 <label for="preview">Tam komut önizlemesi</label><textarea id="preview" readonly rows="3"></textarea>
 <div class="actions"><button id="start" class="primary" type="button">Başlat</button><button id="pause" type="button">Duraklat</button><button id="resume" type="button">Sürdür</button><button id="stop" type="button">Durdur</button><button id="dismiss" type="button">Belirsiz oturumu terk et</button></div>
 <div id="live-send-panel" hidden><button id="live-send" class="primary" type="button">Bu komutu onayla ve gönder</button><small>Seçili açık sohbet, boş taslak ve tek girişim. Belirsiz sonuçta yeniden gönderilmez.</small></div>
-<div class="actions"><button id="copy" class="primary" type="button">Komutu kopyala</button><small>ChatGPT'ye kendiniz yapıştırıp gönderin.</small></div>
+<div id="copy-panel" class="actions"><button id="copy" class="primary" type="button">Komutu kopyala</button><small>ChatGPT'ye kendiniz yapıştırıp gönderin.</small></div>
 <details id="advanced-chat"><summary>Gelişmiş sohbet ayarları</summary><div class="form-grid"><label>Bekleme (saniye)<input id="delay" type="text" inputmode="numeric"></label><label>Mod<select id="session-mode"><option value="manual">Manuel</option><option value="confirm" disabled>Onaylı — kullanılamıyor</option><option value="auto" disabled>Otomatik — kullanılamıyor</option></select></label></div><label><input id="sound" type="checkbox"> Sesli bildirim tercihi</label>
 <div><label><input id="rollover-enabled" type="checkbox"> Akıllı sohbet devri</label>
 <label><input id="rollover-length" type="checkbox"> Sohbet uzunluğu koşulu</label>
@@ -47,6 +50,7 @@
 <small>Koşullar saklanır; canlı limit, tur ve süre tetikleme henüz kullanılamıyor. Manuel devir için yeni sohbeti ve bağlamı siz hazırlarsınız.</small><p id="rollover-summary"></p></div> <button id="reset" type="button">Sohbet ayarını sıfırla</button> <button id="set-defaults" type="button">Bu ayarları varsayılan yap</button></details>
 <div id="rollover-actions" hidden><label>Mevcut sohbet durumu<select id="rollover-limit-kind"><option value="none">Limit yok</option><option value="length">Sohbet uzunluk sınırı</option><option value="quota">Hesap/model kotası</option><option value="unknown">Bilinmeyen limit</option></select></label><label><input id="rollover-safe" type="checkbox"> Yanıt bitti, taslak boş, bağlantı ve durum güvenli.</label><button id="rollover-begin" type="button">Devir için duraklat</button></div>
 </section>
+</div>
 <section id="handoff-panel" hidden aria-labelledby="handoff-heading"><h2 id="handoff-heading" tabindex="-1">Bekleyen sohbet devri</h2><p>Yeni sohbeti aynı kapsamda kendiniz açın, bağlamı aktarın ve listeyi yenileyin. Eklenti sohbet içeriğini doğrulamaz.</p><label>Kaynak devir<select id="handoff-source"></select></label><label>Yeni hedef<select id="handoff-candidate"></select></label><label><input id="handoff-new" type="checkbox"> Yeni sohbeti ben açtım ve kapsamı kontrol ettim.</label><label><input id="handoff-context" type="checkbox"> Görev, açık işler, kararlar ve son çalışma noktası aktarıldı.</label><label><input id="handoff-safe" type="checkbox"> Taslak boş, yanıt bitmiş, bağlantı güvenli ve kullanım kotası yok.</label><div class="actions"><button id="handoff-commit" type="button">Yerel oturumu aktar</button><button id="handoff-cancel" type="button">Devri iptal et ve durdur</button></div><small>Aktarım sonrası açık sürdürme gerekir. Gönderim yapılmaz.</small></section>
 </div>
 <div id="commands-view" class="workspace" role="region" aria-labelledby="nav-commands" hidden>

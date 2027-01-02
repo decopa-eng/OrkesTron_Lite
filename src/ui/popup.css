@@ -65,7 +65,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 #error{border-color:var(--danger)}
 #error-code{overflow-wrap:anywhere}
 #status{font-size:.93rem}
-#chats{max-height:235px;overflow:auto;display:grid;gap:0;min-width:0}
+#chats{display:grid;gap:0;min-width:0}
+.session-grid{display:grid;gap:var(--space);align-items:start;min-width:0}
+.session-toolbar{padding-inline:2px}
+#list-panel{min-width:0}
+#list-panel:not([data-selecting=true]) .chat-row{grid-template-columns:minmax(0,1fr) auto}
+#list-panel:not([data-selecting=true]) .chat-info{grid-column:1/-1}
+.chat-row[data-attention=true] .chat-info{color:var(--danger)}
+.selection-tools button[aria-pressed=true]{background:var(--selected);color:var(--link);border-color:var(--link)}
+.back-button{justify-self:start;color:var(--link);border-color:transparent;background:transparent}
+#target-status{background:var(--canvas);padding:10px;border-radius:6px;line-height:1.5;font-variant-numeric:tabular-nums}
+#batch-toolbar{border-top:1px solid var(--divider);padding-top:8px}
+@media(min-width:768px){
+ .session-grid{grid-template-columns:minmax(270px,2fr) minmax(0,3fr)}
+ .back-button{display:none}
+}
+@media(max-width:767px){
+ #sessions-view:not([data-detail=true]) #target-panel{display:none}
+ #sessions-view[data-detail=true] #list-panel{display:none}
+}
 .chat-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--divider);min-width:0}
 .chat-row:last-child{border-bottom:0}
 .chat-row[aria-current=true]{background:var(--selected);border-inline-start:3px solid var(--link);border-radius:4px}
@@ -90,6 +108,7 @@ html[data-compact=true] .chat-row{padding-block:4px}
  .actions{gap:5px}
 }
 @media(max-height:480px){.app-header{position:static}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 @media(forced-colors:active){
  html{--canvas:Canvas;--surface:Canvas;--text:CanvasText;--muted:CanvasText;--primary:Highlight;--primary-text:HighlightText;--link:LinkText;--border:ButtonText;--divider:ButtonText;--selected:Canvas;--danger:CanvasText;--waiting:CanvasText;--focus:Highlight}
  .workspace-nav button[aria-current=page],.chat-row[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}

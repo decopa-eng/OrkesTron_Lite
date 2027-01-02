@@ -20,7 +20,7 @@ const server=createServer(async(req,res)=>{
 try{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const browser=process.env.CHROME_BIN||"google-chrome";
- const child=spawn(browser,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--dump-dom","--virtual-time-budget=20000","http://127.0.0.1:"+server.address().port+"/fixture"],{stdio:["ignore","pipe","pipe"]});
+ const child=spawn(browser,["--headless=new","--window-size=1000,900","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--dump-dom","--virtual-time-budget=20000","http://127.0.0.1:"+server.address().port+"/fixture"],{stdio:["ignore","pipe","pipe"]});
  let html="",err="";
  child.stdout.on("data",x=>html+=x);child.stderr.on("data",x=>err+=x);
  const timer=setTimeout(()=>child.kill("SIGKILL"),45000);

@@ -1,7 +1,7 @@
 import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
-import {supportsManual,supportsStart,groupRows,filterRows,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
 const t=text=>translate(language,text);
@@ -12,7 +12,10 @@ const names={IDLE:"Başlatılmadı",READY:"Yerel oturum hazır",WAITING:"Bekleme
 const errors={LIVE_PROBE_UNAVAILABLE:"Canlı kontrol okunamadı; sohbeti açıp yeniden kontrol edin.",SESSION_IDENTITY_CONFLICT:"Yerel sohbet kimliği uyuşmuyor; kayıt inceleme gerektiriyor.",SESSION_STALE:"Oturum değişti; listeyi yenileyin.",SESSION_NOT_FOUND:"Oturum bulunamadı; listeyi yenileyin.",SESSION_CONFIRMATION_REQUIRED:"İşlem için açık kullanıcı onayı gerekiyor.",WRITE_UNVERIFIED:"Yerel yazım doğrulanamadı; ilerlemeden önce kaydı kontrol edin.",WRITE_CONFLICT:"Yerel kayıt çakışması; mevcut veriyi kontrol edin.",SETTINGS_TOO_LARGE:"Yerel kayıt kapasitesi doldu; mevcut veriyi koruyarak ayarları inceleyin.",CONVERSATION_LENGTH_LIMIT:"Sohbet uzunluk sınırı; oturumu inceleyin.",UNKNOWN_LIMIT:"Limit türü bilinmiyor; oturum durdu.",ROLLOVER_PENDING:"Sohbet devri bekliyor.",ROLLOVER_UNCERTAIN:"Devir kesildi. Yeni hedefi yeniden doğrulayın.",ROLLOVER_STALE:"Devir kaydı değişti. Yenileyin.",ROLLOVER_SCOPE_MISMATCH:"Sohbet kapsamı farklı.",ROLLOVER_TARGET_CONFLICT:"Hedef yeni veya boş bir oturum değil.",ROLLOVER_CAPACITY:"Devir kayıt kapasitesi doldu; mevcut oturum korundu.",INVALID_ROLLOVER:"Devir kaydı geçersiz.",ROLLOVER_UNAVAILABLE:"Sohbet devri bu geliştirme sürümünde kullanılamıyor.",ROLLOVER_REQUIRED:"Devir eşiğine ulaşıldı; oturum inceleme gerektiriyor.",TAB_SUSPENDED:"Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.",PANEL_UNAVAILABLE:"Yerel yan panel açılamadı. Ayrı sayfayı kullanın.",INVALID_NUMBER:"Geçerli pozitif tam sayı girin.",INVALID_TEXT:"Metin veya ad boş ya da geçersiz.",EMPTY_PROMPT:"Komut boş olamaz.",PROMPT_TOO_LONG:"Komut 4.000 karakter sınırını aşıyor.",COMMAND_STALE:"Ayar değişti. Önizlemeyi yenileyin ve tekrar deneyin.",PREVIEW_MISMATCH:"Önizleme değişti. Yeniden kontrol edin.",MISSING_COMMAND:"Komut bulunamadı; yeni komut seçin.",MODE_BLOCKED:"Bu mod kullanılamıyor. Manuel modu seçin.",PERMISSION_DENIED:"ChatGPT sekme erişim iznini kontrol edin.",TAB_CLOSED:"Sekme kapandı. Listeyi yenileyin.",IDENTITY_CHANGED:"Sohbet kimliği değişti. Yeniden seçin.",CONNECTION_LOST:"Tarayıcı bağlantısı kesildi. Yenileyin.",UNKNOWN_STATE:"Hedef doğrulanamadı. Sohbeti açıp yenileyin.",SESSION_HALTED:"Güvenlik durdurması etkin. Tümünü durdurup açıkça yeniden başlatın.",SESSION_EXISTS:"Bu sohbet için açık oturum var.",SESSION_REVIEW_REQUIRED:"Önceki oturum inceleme gerektiriyor.",INVALID_TRANSITION:"İşlem bu oturum durumunda kullanılamıyor.",UNDO_UNAVAILABLE:"Geri alınabilir düzenleme yok.",IMPORT_STALE:"Yedek önizlemesi eskidi; yeniden önizleyin.",CLIPBOARD_UNAVAILABLE:"Pano yazılamadı. Seçili metni elle kopyalayın.",RESTART_REQUIRES_USER:"Yeniden başlatma sonrası açık sürdürme gerekli.",UNCERTAIN_OUTCOME:"Önceki sonuç belirsiz; kontrol edin.",STOPPED_UNCERTAIN:"Durduruldu; önceki sonuç belirsiz.",USAGE_LIMIT:"Kullanım sınırı; hizmeti kontrol edin.",CLOCK_CHANGED:"Saat değişti; oturumu inceleyin.",LEGACY_CHECKPOINT:"Eski kayıt; komut metni doğrulanamadı.",STORAGE_UNAVAILABLE:"Yerel kayıt doğrulanamadı."};
 const labels={general:"Genel",development:"Geliştirme",audit:"Denetim",debug:"Hata giderme",performance:"Performans",release:"Nihai ürün",research:"Araştırma",fast:"Hızlı",balanced:"Dengeli",deep:"Derin",minimal:"En kısa",short:"Kısa",detailed:"Ayrıntılı",rootCause:"Kök neden",finalProduct:"Nihai ürün",necessaryTests:"Gerekli testler",noRepetition:"Tekrar yok",preserveWorking:"Çalışanı koru",evidence:"Kanıt"};
 const areas=["sessions","commands","settings"];
-let activeArea="sessions";
+let activeArea="sessions",selectionMode=false,discoveryFailed=false;
+const narrow=()=>matchMedia("(max-width:767px)").matches;
+const setDetail=open=>{$("sessions-view").dataset.detail=String(open)};
+const focusList=()=>{const el=[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey==="choose:"+primary&&!x.disabled);(el??$("search")).focus()};
 let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,invalidSettings=false,epoch=0,previewEpoch=0;
 const row=()=>rows.find(r=>r.key===primary);
 const chatType=r=>t(r?.chatType==="normal"?"Normal sohbet":r?.chatType==="project"?"Proje sohbeti":"Tür bilinmiyor");
@@ -28,7 +31,8 @@ function clearNumericErrors(){for(const id of numericFields)$(id).removeAttribut
 function clearHandoffChecks(){for(const id of ["handoff-new","handoff-context","handoff-safe"])$(id).checked=false}
 function renderHandoffCandidates(){const h=handoff();options("handoff-candidate",[["",t("Yeni hedef seçin")],...(h?.candidates??[]).map(c=>[String(c.tabId),(c.title||t("Başlıksız sohbet"))+" · "+c.chatKey.slice(-12)])],"");clearHandoffChecks();}
 function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;$("pending-handoff").hidden=!h.length||activeArea==="sessions";options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)+(x.reason&&x.reason!=="NONE"?" · "+t(errors[x.reason]??x.reason):"")])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
-const visible=()=>filterRows(rows,$("search").value);
+const visible=()=>filterRows(rows,$("search").value,$("chat-filter").value);
+function rowStatus(r){return r.scopeMatchesSession===false?"Sohbet kapsamı farklı.":r.session?.halted?"Güvenlik durdurması etkin":r.status==="TAB_SUSPENDED"?"Sekme uykuya alındı":names[sessionPhase(r)]??"Bilinmiyor"}
 function say(s){$("status").textContent=s}
 function problem(e){const code=e?.message??"UNKNOWN_STATE";$("error-text").textContent=t(errors[code]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.");$("error-code").textContent=code;$("error").hidden=false}
 async function api(type,fields={}){const r=await chrome.runtime.sendMessage({version:1,type,...fields});if(!r?.ok)throw Error(r?.error??"CONNECTION_LOST");return r.data}
@@ -41,7 +45,7 @@ function closeBatch(){batch=null;$("batch-panel").hidden=true}
 // Navigation is presentation-only. Hidden selection and transaction previews are discarded.
 function showArea(area){
  if(busy||!areas.includes(area)||area===activeArea)return;
- if(activeArea==="sessions"){selected.clear();closeBatch();clearHandoffChecks();$("rollover-safe").checked=false;selectionChanged();renderList()}
+ if(activeArea==="sessions"){selectionMode=false;selected.clear();closeBatch();clearHandoffChecks();$("rollover-safe").checked=false;selectionChanged();renderList()}
  if(activeArea==="settings")invalidateBackup();
  activeArea=area;
  for(const name of areas){
@@ -57,14 +61,17 @@ function renderList(){
  const list=$("chats"),scroll=list.scrollTop,focused=document.activeElement?.dataset?.focusKey;
  const v=visible();selected=pruneSelection(selected,v);
  $("chat-count").textContent="("+rows.length+")";$("selection-count").textContent=selected.size+t(" seçili");
- $("empty").hidden=v.length>0;list.replaceChildren();
+ $("chat-count").textContent="("+v.length+(v.length!==rows.length?"/"+rows.length:"")+")";
+ $("empty").hidden=v.length>0;
+ $("empty").textContent=t(discoveryFailed||view?.offline?"Sohbet listesi doğrulanamadı. Yenileyin.":rows.length?"Eşleşen sohbet yok.":"Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.");
+ list.replaceChildren();
  for(const r of v){
-  const item=document.createElement("div");item.className="chat-row";item.setAttribute("aria-current",String(primary===r.key));
-  const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=selected.has(r.key);checkbox.disabled=!r.chatKey||busy;checkbox.setAttribute("aria-label",(r.title||t("Sohbet"))+t(" seç"));checkbox.dataset.focusKey="select:"+r.key;
+  const item=document.createElement("div");item.className="chat-row";item.dataset.attention=String(needsAttention(r));item.setAttribute("aria-current",String(primary===r.key));
+  const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.hidden=!selectionMode;checkbox.checked=selected.has(r.key);checkbox.disabled=!r.chatKey||busy;checkbox.setAttribute("aria-label",(r.title||t("Sohbet"))+t(" seç"));checkbox.dataset.focusKey="select:"+r.key;
   checkbox.addEventListener("change",()=>{if(checkbox.checked)selected.add(r.key);else selected.delete(r.key);selectionChanged()});
   const choose=btn((r.favorite?"★ ":"")+(r.title||t("Başlıksız sohbet")),()=>chooseTarget(r.key));choose.disabled=!r.chatKey||busy;choose.title=r.title;choose.dataset.focusKey="choose:"+r.key;
   const focus=btn(t("Sekme"),()=>run(()=>api("ui.targets.focus",targetOf(r))),"chat-focus");focus.disabled=!r.chatKey||busy;focus.dataset.focusKey="focus:"+r.key;
-  const s=r.session;const info=textNode("div",chatType(r)+" · "+(t(r.status==="TAB_SUSPENDED"?"Sekme uykuya alındı":names[sessionPhase(r)]??"Bilinmiyor"))+(s? " · "+s.count+"/"+s.turnLimit:"")+(r.views>1?" · "+r.views+t(" sekme"):""),"chat-info");
+  const s=r.session;const info=textNode("div",chatType(r)+" · "+t(rowStatus(r))+(s? " · "+s.count+"/"+s.turnLimit:"")+(r.views>1?" · "+r.views+t(" sekme"):""),"chat-info");
   item.append(checkbox,choose,focus,info);list.append(item);
  }
  list.scrollTop=scroll;
@@ -72,7 +79,11 @@ function renderList(){
 }
 function controls(){
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false;
- $("target-panel").hidden=!r;
+ $("target-panel").hidden=!r;if(!r)setDetail(false);
+ $("selection-mode").setAttribute("aria-pressed",String(selectionMode));
+ $("clear-selection").hidden=!selectionMode;$("selection-count").hidden=!selectionMode;$("batch-toolbar").hidden=!selected.size;
+ $("list-panel").dataset.selecting=String(selectionMode);
+ for(const id of ["selection-mode","chat-filter","back-to-list"])setDisabled(id,busy);
  setDisabled("live-probe",busy||offline||!r?.chatKey);
  $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
  setDisabled("live-send",busy||offline||halted||wrongScope||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
@@ -101,6 +112,16 @@ function controls(){
  setDisabled("stop",busy||!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)&&!r?.session?.rolloverPending);
  setDisabled("dismiss",busy||phase!=="INTERVENTION_REQUIRED"||!r?.session?.id);
  setDisabled("copy",busy||wrongScope||r?.session?.settings?.mode!=="manual"||offline||halted||phase!=="READY"||!r?.session?.id);
+ // Presentation follows phase; permission and transition checks remain unchanged above.
+ $("start").hidden=!["IDLE","STOPPED","COMPLETE"].includes(phase);
+ $("pause").hidden=!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase);
+ $("resume").hidden=phase!=="PAUSED";
+ $("stop").hidden=!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)&&!r?.session?.rolloverPending;
+ $("dismiss").hidden=phase!=="INTERVENTION_REQUIRED";
+ $("copy-panel").hidden=phase!=="READY"||r?.session?.settings?.mode!=="manual";
+ $("live-send-panel").hidden=$("live-send-panel").hidden||phase!=="READY";
+ const primaryAction=!$("start").hidden?"start":!$("resume").hidden?"resume":!$("copy-panel").hidden?"copy":!$("live-send-panel").hidden?"live-send":!$("pause").hidden?"pause":null;
+ for(const id of ["start","resume","copy","live-send","pause"])$(id).classList.toggle("primary",id===primaryAction);
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
  setDisabled("batch-copy",busy||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");
@@ -114,7 +135,7 @@ function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}
  const s=r.session,settings=r.settings;
  $("target-heading").textContent=r.title||t("Seçili sohbet");
- $("target-status").textContent=chatType(r)+" · "+(view?.offline?t("Çevrimdışı — "):"")+(s?.halted?t("Güvenlik durdurması — "):"")+(t(names[sessionPhase(r)]??"Bilinmiyor"))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"");
+ $("target-status").textContent=chatType(r)+" · "+(view?.offline?t("Çevrimdışı — "):"")+(s?.halted?t("Güvenlik durdurması — "):"")+t(rowStatus(r))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"");
  const items=library.items.map(c=>[c.id,(library.favorites.includes(c.id)?"★ ":"")+(library.recent.includes(c.id)?"↶ ":"")+(c.code?c.code+" — ":"")+c.name]);
  if(!items.some(([k])=>k===settings.commandId))items.unshift([settings.commandId,t("Eksik komut — yeniden seçin")]);
  options("command",items,settings.commandId);
@@ -155,11 +176,11 @@ async function refresh(){
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
- let data;
- try{data=await api("ui.targets.list")}catch(e){problem(e);data={revision:null,rows:[],sessions:[],handoffs:[]};try{const local=await api("ui.sessions.list");data.handoffs=local.filter(s=>s.rolloverPending).map(s=>({sourceKey:s.chatKey,masterId:s.id,operationId:s.rolloverPending.id,phase:s.phase,reason:s.reason,count:s.count,turnLimit:s.turnLimit,candidates:[]}))}catch{}}
+ let data;discoveryFailed=false;
+ try{data=await api("ui.targets.list")}catch(e){discoveryFailed=true;problem(e);data={revision:null,rows:[],sessions:[],handoffs:[]};try{const local=await api("ui.sessions.list");data.handoffs=local.filter(s=>s.rolloverPending).map(s=>({sourceKey:s.chatKey,masterId:s.id,operationId:s.rolloverPending.id,phase:s.phase,reason:s.reason,count:s.count,turnLimit:s.turnLimit,candidates:[]}))}catch{}}
  view=data;renderHandoffs();$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";library=await api("ui.commands.list",{language});
  rows=groupRows(view);
- if(!rows.some(r=>r.key===primary&&r.chatKey)){primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
+ if(!rows.some(r=>r.key===primary&&r.chatKey)){setDetail(false);primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
  invalidSettings=false;clearNumericErrors();renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);say(rows.length?rows.length+t(" sohbet görünümü · Manuel hazırlama"):t("Açık ChatGPT sohbeti bulunamadı."));
 }
 async function run(fn,{reload=true}={}){
@@ -170,7 +191,7 @@ async function run(fn,{reload=true}={}){
  catch(e){problem(e)}
  finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
-function chooseTarget(key){if(busy)return;$("live-probe-result").textContent="";$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false})}
+function chooseTarget(key){if(busy)return;setDetail(!selectionMode);$("live-probe-result").textContent="";$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false}).then(()=>{if(activeArea==="sessions"&&primary===key&&!selectionMode&&narrow())$("target-heading").focus()})}
 function saveTarget(){
  const r=row();if(!r)return;
  invalidSettings=true;preview=null;closeBatch();controls();
@@ -221,7 +242,10 @@ bind("live-probe","click",()=>{
  },{reload:false});
 });
 bind("search","input",()=>{selectionChanged();renderList()});
-bind("select-all","click",()=>{selected=new Set(visible().filter(r=>r.chatKey).map(r=>r.key));selectionChanged();renderList()});
+bind("chat-filter","change",()=>{selectionChanged();renderList()});
+bind("selection-mode","click",()=>{selectionMode=!selectionMode;if(!selectionMode)selected.clear();selectionChanged();renderList()});
+bind("back-to-list","click",()=>{setDetail(false);$("rollover-safe").checked=false;clearHandoffChecks();controls();focusList()});
+bind("select-all","click",()=>{selectionMode=true;selected=new Set(visible().filter(r=>r.chatKey).map(r=>r.key));selectionChanged();renderList()});
 bind("clear-selection","click",()=>{selected.clear();selectionChanged();renderList()});
 bind("emergency","click",async()=>{epoch++;closeBatch();try{await api("ui.sessions.emergencyStop");say(t("Tüm yerel oturumlar durduruldu."));if(busy)refreshQueued=true;else await run(async()=>{})}catch(e){problem(e)}});
 for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat",...rolloverFields])bind(id,"change",saveTarget);
@@ -237,7 +261,7 @@ bind("rollover-begin","click",()=>run(async()=>{const r=row(),e=epoch;if(!r?.ses
 bind("handoff-source","change",()=>{renderHandoffCandidates();controls()});
 bind("handoff-candidate","change",()=>{clearHandoffChecks();controls()});
 for(const id of ["handoff-new","handoff-context","handoff-safe"])bind(id,"change",controls);
-bind("handoff-commit","click",()=>run(async()=>{const h=handoff(),c=candidate(),e=epoch;if(!h||!c||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked))throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverCommit",{sourceKey:h.sourceKey,id:h.masterId,tabId:c.tabId,chatKey:c.chatKey,operationId:h.operationId,revision:view.revision,confirmed:true,newChat:true,contextReady:true,safeState:true});if(e!==epoch)throw Error("SESSION_HALTED");primary=c.chatKey}));
+bind("handoff-commit","click",()=>run(async()=>{const h=handoff(),c=candidate(),e=epoch;if(!h||!c||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked))throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverCommit",{sourceKey:h.sourceKey,id:h.masterId,tabId:c.tabId,chatKey:c.chatKey,operationId:h.operationId,revision:view.revision,confirmed:true,newChat:true,contextReady:true,safeState:true});if(e!==epoch)throw Error("SESSION_HALTED");primary=c.chatKey;setDetail(true)}));
 bind("handoff-cancel","click",()=>run(async()=>{const h=handoff();if(h)await api("ui.targets.rolloverCancel",{sourceKey:h.sourceKey,id:h.masterId,operationId:h.operationId})}));
 bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
 bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetOf(row()),expectedSettings:row().settings})));

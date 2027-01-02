@@ -14,12 +14,17 @@ export function groupRows(view){
   }
   groups.set(key,{...row,key,views:1,session:sessions.get(row.chatKey)});
  }
- const rank=r=>!r.chatKey?6:r.session&&["INTERVENTION_REQUIRED","READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(r.session.phase)?RANK[r.session.phase]:r.favorite?3:RANK[r.session?.phase]??4;
+ const rank=r=>!r.chatKey?6:needsAttention(r)?0:r.session&&["INTERVENTION_REQUIRED","READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(r.session.phase)?RANK[r.session.phase]:r.favorite?3:RANK[r.session?.phase]??4;
  return [...groups.values()].sort((a,b)=>rank(a)-rank(b)||a.tabId-b.tabId);
 }
-export function filterRows(rows,query){
+export function needsAttention(r){
+ return !r?.chatKey||r.scopeMatchesSession===false||r.session?.halted===true||r.status==="TAB_SUSPENDED"||r.session?.phase==="INTERVENTION_REQUIRED";
+}
+export function filterRows(rows,query,filter="all"){
  const q=query.trim().toLocaleLowerCase("tr");
- return rows.filter(r=>!q||(r.title??"").toLocaleLowerCase("tr").includes(q));
+ return rows.filter(r=>(!q||(r.title??"").toLocaleLowerCase("tr").includes(q))&&
+  (filter==="all"||filter==="active"&&!needsAttention(r)&&["READY","WAITING","AWAITING_EVIDENCE"].includes(sessionPhase(r))||
+   filter==="attention"&&needsAttention(r)||filter==="favorites"&&r.favorite===true));
 }
 export function pruneSelection(selected,visible){
  const keys=new Set(visible.filter(r=>r.chatKey).map(r=>r.key));
