@@ -399,7 +399,7 @@ export function createSessions(store,{
  }
  async function revokeLiveMode(mode){
   assert(["confirm","auto"].includes(mode),"INVALID_CHOICE");
-  const current=await store.read();
+  const current=await safetyWrite(()=>store.read());
   if(!Object.values(current.data.checkpoints).some(cp=>cp.settings.mode===mode&&ACTIVE.has(cp.session?.phase)))return;
   await safetyWrite(()=>update(d=>{
    const checkpoints={...d.checkpoints};

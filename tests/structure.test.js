@@ -65,3 +65,9 @@ test("automatic rollover local transaction has no production runtime message or 
  for(const path of ["src/background.js","src/services/messaging.js","src/services/chat-targets.js"])assert.doesNotMatch(read(path),/reserveAutoRolloverFixture|transferAutoRolloverFixture/);
  assert.match(read("src/services/sessions.js"),/async function reserveAutoRollover[\s\S]*?allowContinuation\(\)/);
 });
+
+test("R08 automatic disable cancels local leases and reconciles all durable automatic checkpoints",()=>{
+ const bg=read("src/background.js");
+ assert.match(bg,/automatic\?\.cancel\(\);liveSend\.invalidateMode\("auto"\);return sessions\.revokeLiveMode\("auto"\)/);
+ assert.match(bg,/liveSend\.invalidateMode\("confirm"\);return sessions\.revokeLiveMode\("confirm"\)/);
+});

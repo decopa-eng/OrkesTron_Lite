@@ -18,7 +18,11 @@ import {createDiagnostics} from "./services/diagnostics.js";
 const settingsStore=createSettingsStore(chrome.storage.local);
 const commandLibrary=createCommandLibrary(settingsStore);
 let automatic;
-const gate=createFeatureGate({area:chrome.storage.local,onDisable:()=>automatic?.revoke()});
+const gate=createFeatureGate({area:chrome.storage.local,onDisable:()=>{
+ // Synchronous cancellation precedes durable mode-wide reconciliation. The
+ // checkpoint may exist before arm completes or after the memory lease is gone.
+ automatic?.cancel();liveSend.invalidateMode("auto");return sessions.revokeLiveMode("auto");
+}});
 const confirmedGate=createFeatureGate({area:chrome.storage.local,field:"confirmed",onDisable:()=>{liveSend.invalidateMode("confirm");return sessions.revokeLiveMode("confirm")}});
 const sessions=createSessions(settingsStore,{manualRollover:true,liveConfirmed:confirmedGate.enabled,liveAutomatic:gate.enabled});
 const adapter=createTabAdapter({tabs:chrome.tabs,windows:chrome.windows,permissions:chrome.permissions});

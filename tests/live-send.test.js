@@ -221,3 +221,37 @@ test("R08 confirmed sending still requires active tab at initial and final grant
  let g;g=await fixture({beforeCommit:()=>g.setActive(false)});
  await assert.rejects(g.send());assert.equal(g.clicks(),0);assert.equal((await g.sessions.status(identity,g.session.id)).count,0);
 });
+
+test("R08 automatic mode-wide revocation covers durable checkpoints without memory leases",async()=>{
+ let enabled=true;
+ for(const phase of ["READY","WAITING","AWAITING_EVIDENCE"]){
+  const f=await fixture({auto:true,autoGate:()=>enabled,limit:3});
+  if(phase!=="READY"){
+   const operation=await f.sessions.reserveLive(identity,f.session.id,{expectedText:f.session.text,confirmed:true,scope:"normal",mode:"auto"},()=>{});
+   if(phase==="WAITING")await f.sessions.completeLive(identity,{chatKey:key,sessionId:f.session.id,operationId:operation.operationId},()=>{});
+  }
+  assert.equal((await f.sessions.status(identity,f.session.id)).phase,phase);
+  enabled=false;
+  await f.sessions.revokeLiveMode("auto");
+  const state=await f.sessions.status(identity,f.session.id);
+  assert.equal(state.phase,phase==="AWAITING_EVIDENCE"?"INTERVENTION_REQUIRED":"PAUSED");
+  assert.equal(state.reason,phase==="AWAITING_EVIDENCE"?"UNCERTAIN_OUTCOME":"RESTART_REQUIRES_USER");
+  assert.equal(state.count,phase==="WAITING"?1:0);
+  enabled=true;
+  assert.equal((await f.sessions.status(identity,f.session.id)).phase,state.phase);
+  assert.equal(f.clicks(),0);
+ }
+});
+test("R08 failed durable mode-revocation read latches session safety",async()=>{
+ let enabled=true;
+ const f=await fixture({auto:true,autoGate:()=>enabled});
+ const read=f.store.read;
+ f.store.read=async()=>{throw Error("storage unavailable")};
+ enabled=false;
+ await assert.rejects(f.sessions.revokeLiveMode("auto"),/storage unavailable/);
+ f.store.read=read;enabled=true;
+ const state=await f.sessions.status(identity,f.session.id);
+ assert.equal(state.halted,true);
+ await assert.rejects(f.sessions.reserveLive(identity,f.session.id,{expectedText:f.session.text,confirmed:true,scope:"normal",mode:"auto"},()=>{}),/SESSION_HALTED/);
+ assert.equal(f.clicks(),0);
+});
