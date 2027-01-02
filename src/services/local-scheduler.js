@@ -17,7 +17,17 @@ export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),repor
    // Refresh durable deadlines first so a transition to READY cannot happen
    // after the coordinator's only check and then silently remove its wake.
    const remaining=await sessions.nextLocalDeadline();
-   if(!alarms?.create||!alarms?.clear)return {status:"UNAVAILABLE",remaining};
+   if(typeof alarms?.create!=="function"||typeof alarms?.clear!=="function"){
+    // Unsupported native APIs must not retain a cached deadline or hide a
+    // pending local wake failure. An unsupported idle state is not a fault.
+    const pending=remaining!==null||scheduled!==null;
+    scheduled=null;nativeScheduled=null;initialized=false;
+    if(pending){
+     try{await alarms?.clear?.(ALARM_NAME)}catch{}
+     try{await report("SCHEDULER_UNAVAILABLE")}catch{}
+    }
+    return {status:"UNAVAILABLE",remaining};
+   }
    const localDue=remaining===null?null:deadline(remaining);
    // A coordinator may still be waiting on its own, later local deadline.
    // This is a scheduling hint only; it never establishes a new lease.

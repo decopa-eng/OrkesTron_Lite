@@ -22,7 +22,7 @@ const auditChanges=new Map([
  ["src/services/feature-gate.js","2efd31520126791ea79b3b6419926a9c8d4a80d8dc82fe3532353e840c0e60b1"],
  ["src/services/protection.js","30ddc2fdac88c9e26a061f646f2a30aacb8b56fedc119dde09dc19574b40a182"],
  ["src/services/browser-status.js","c5dfb6d641d9874515b94cb0dd5b35f5a98218c3f47cffdc52f9b11995fee957"],
- ["src/services/local-scheduler.js","f35300921ad8580bb17a7622be409e1ec7c454167823d60cb9e36840cb537b0b"],
+ ["src/services/local-scheduler.js","4d1e382b616ff6be1e5af702708b7db0876ebf041c1c2b9c720bc04c7d2e84ea"],
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],
  ["src/adapters/chatgpt/tabs.js","eae699bd3cdf1ec3114eb820ab5292aec4cdd9d6300848b6a64036adaeae5bc0"],
  ["src/services/chat-targets.js","def570cbb6113bc2af1af9d1f48c11d696c01b56b1e38a732eca26530136a3b6"],

@@ -55,3 +55,25 @@ test('T07-11 create acknowledgement without native alarm is not reported schedul
  const calls=[],faults=[];const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return 5000}},alarms:{async create(){calls.push('create')},async get(){return undefined},async clear(){calls.push('clear')}},clock:()=>100000,report:code=>faults.push(code)});
  assert.deepEqual(await s.sync(),{status:'UNAVAILABLE'});assert.deepEqual(calls,['create','clear']);assert.deepEqual(faults,['SCHEDULER_UNAVAILABLE']);
 });
+
+test('T07-11 absent native alarm support reports pending local work but stays quiet at idle',async()=>{
+ let remaining=null;const faults=[];let checks=0;
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return remaining}},report:code=>faults.push(code),recheck:async()=>{checks++}});
+ assert.deepEqual(await s.sync(),{status:'UNAVAILABLE',remaining:null});assert.deepEqual(faults,[]);
+ remaining=5000;assert.deepEqual(await s.sync(),{status:'UNAVAILABLE',remaining:5000});
+ assert.deepEqual(faults,['SCHEDULER_UNAVAILABLE']);assert.equal(checks,0);
+});
+test('T07-11 native alarm API loss invalidates old cached wake and recovery schedules anew',async()=>{
+ let remaining=5000,checks=0;const calls=[],faults=[];
+ const create=async(n,x)=>{calls.push(['create',n,x.when])};
+ const alarms={create,async clear(n){calls.push(['clear',n])}};
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return remaining}},alarms,clock:()=>100000,report:code=>faults.push(code),recheck:async()=>{checks++}});
+ assert.equal((await s.sync()).when,105000);
+ alarms.create=undefined;
+ assert.deepEqual(await s.sync(),{status:'UNAVAILABLE',remaining:5000});
+ assert.equal(checks,1);assert.deepEqual(faults,['SCHEDULER_UNAVAILABLE']);
+ alarms.create=create;
+ assert.equal((await s.sync()).when,105000);
+ assert.deepEqual(calls,[['create',ALARM_NAME,105000],['clear',ALARM_NAME],['create',ALARM_NAME,105000]]);
+ remaining=null;assert.equal((await s.sync()).status,'IDLE');
+});
