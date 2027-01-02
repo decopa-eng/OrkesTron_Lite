@@ -198,10 +198,10 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   if(canceled(h))fail("SESSION_HALTED");
   const sourceViews=views.filter(v=>v.chatKey===sourceKey||v.hintKey===sourceKey);
   if(conflictingScope(sourceViews,sourceKey,source.rolloverScope)||sourceViews.length&&!sourceViews.some(v=>v.identity&&v.chatKey===sourceKey&&v.scope===source.rolloverScope))fail("ROLLOVER_SCOPE_MISMATCH");
-  if(conflictingScope(views,key,row.scope))fail("ROLLOVER_SCOPE_MISMATCH");
   const fresh=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
   if(fresh.scope!==row.scope||fresh.origin!==row.origin||fresh.windowId!==row.windowId)fail("IDENTITY_CHANGED");
+  if(conflictingScope(views,key,row.scope))fail("ROLLOVER_SCOPE_MISMATCH");
   const result=await sessions.transferRollover(identityForKey(sourceKey),id,fresh.identity,{...config,scope:fresh.scope});
   if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   if(protection)await protection.sync();
