@@ -568,6 +568,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 sohbet araması dil kusuru: filterRows sabit TR dönüşümü nedeniyle EN ITEM/item eşleşmiyor; popup mevcut dili aktarmıyordu. Git blob eşit yerel Node v22.16.0 kopyasında önce 1/3 PASS, sonra 3/3 PASS. TR varsayılan, filtre/gizli seçim sözleşmesi korunur. Sadece UI model/çağrı noktası ve üç test; yeni izin/otomasyon yok. [AUD-04-CHAT-SEARCH-01](docs/audit/AUD-04-CHAT-SEARCH-01.md). Model PARTIAL, 14/42 REVIEWED, 11/42 PARTIAL, 17/42 OPEN; tam CI açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- AUD-04 chat search CI: source 20f1242a3891a794206d5e489e8fb15d0737f763, run 53288663224 job 165027818399 SUCCESS, 235/235, tüm UI/perf/package/R09 adımları SUCCESS. AUD-04 feature record: sentetik malformed array/prototype kayıtları yerel gate doğrulamasını geçebiliyordu; exact plain/null-prototype own-key sınırı. Node v22.16.0 eşit kaynakta önce 1/3, sonra 3/3 PASS. Yeni SHA-256 2efd31520126791ea79b3b6419926a9c8d4a80d8dc82fe3532353e840c0e60b1 pinli (15 non-UI audit dosyası). Gerçek Edge serializer etkisi kanıtlanmadı; yeni CI açık. [AUD-04-FEATURE-RECORD-02](docs/audit/AUD-04-FEATURE-RECORD-02.md). 14/42 REVIEWED, 12/42 PARTIAL, 16/42 OPEN. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

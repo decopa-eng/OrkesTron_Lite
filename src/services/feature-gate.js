@@ -4,7 +4,7 @@ export const CONFIRMED_KEY="ol.features.confirmed.v1";
 export function createFeatureGate({area,onDisable=()=>{},field="automatic"}){
  const key=field==="confirmed"?CONFIRMED_KEY:FEATURE_KEY;
  if(!["automatic","confirmed"].includes(field))throw Error("INVALID_CHOICE");
- const valid=r=>!!r&&Object.keys(r).length===2&&r.version===1&&typeof r[field]==="boolean";
+ const valid=r=>!!r&&typeof r==="object"&&!Array.isArray(r)&&(Object.getPrototypeOf(r)===Object.prototype||Object.getPrototypeOf(r)===null)&&Object.keys(r).length===2&&Object.hasOwn(r,"version")&&Object.hasOwn(r,field)&&r.version===1&&typeof r[field]==="boolean";
  let enabled=false,initialized=false,revision=0,tail=Promise.resolve();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const revoke=()=>{enabled=false;revision++;try{return Promise.resolve(onDisable())}catch(e){return Promise.reject(e)}};
