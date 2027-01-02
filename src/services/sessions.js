@@ -47,8 +47,10 @@ export function createSessions(store,{
   }
   initialized=true;
  }
- async function command(fn){
-  await init();
+ async function command(fn,reducing=false){
+  // Initialization itself can require a durable restart reconciliation.
+  // A failed safety-reducing request must latch even before its body runs.
+  if(reducing)await safetyWrite(init);else await init();
   return fn();
  }
  function waitDecision(key,cp,now){
@@ -432,24 +434,24 @@ export function createSessions(store,{
   return nearest;
  }
  return {
-  revokeLiveMode:mode=>serial(()=>command(()=>revokeLiveMode(mode))),
+  revokeLiveMode:mode=>serial(()=>command(()=>revokeLiveMode(mode),true)),
   nextLocalDeadline:()=>serial(()=>command(nextLocalDeadline)),
   start:(identity,config,scope)=>serial(()=>command(()=>start(identity,config,scope))),
-  pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),
+  pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"),true)),
   resume:(identity,id,confirmed,scope)=>serial(()=>command(()=>change(identity,id,"resume",confirmed,scope))),
-  stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"))),
+  stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"),true)),
   dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed))),
-  stopSelected:identities=>serial(()=>command(()=>stopMany(identities))),
-  emergencyStop:()=>serial(()=>command(()=>stopMany())),
+  stopSelected:identities=>serial(()=>command(()=>stopMany(identities),true)),
+  emergencyStop:()=>serial(()=>command(()=>stopMany(),true)),
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
   list:()=>serial(()=>command(async()=>{const {current,remaining}=await refreshWaits(await store.read());const out=[];for(const [key,cp] of Object.entries(current.data.checkpoints)){if(cp.chatKey!==key){out.push({chatKey:key,phase:"INTERVENTION_REQUIRED",reason:"IDENTITY_CHANGED"});continue}if(cp.session){out.push({...summary(cp),remainingMs:remaining.get(key)??0,halted})}else out.push(summary(cp))}return out})),
-  invalidateHandoffs:force=>serial(()=>command(()=>invalidateHandoffs(force))),
-  cancelRollover:(identity,id,operationId)=>serial(()=>command(()=>cancelRollover(identity,id,operationId))),
+  invalidateHandoffs:force=>serial(()=>command(()=>invalidateHandoffs(force),true)),
+  cancelRollover:(identity,id,operationId)=>serial(()=>command(()=>cancelRollover(identity,id,operationId),true)),
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
   transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),
-  suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id))),
-  disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason))),
+  suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id),true)),
+  disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason),true)),
   reserveLive:(identity,id,config,guard)=>serial(()=>command(()=>reserveLive(identity,id,config,guard))),
   completeLive:(identity,evidence,guard)=>serial(()=>command(()=>complete(identity,{...evidence,verified:true},true,guard))),
   // These are only enabled in offline fixtures. No runtime message invokes them.

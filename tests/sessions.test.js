@@ -183,3 +183,19 @@ test("T06/T10 waiting list and deadline scan use a single read, expire together 
  const revision=(await f.store.read()).revision;f.advance(5000);assert.ok((await s.list()).every(x=>x.phase==="READY"));assert.equal((await f.store.read()).revision,revision+1);
  assert.equal(await s.nextLocalDeadline(),null);
 });
+
+test("R08 cold worker failed stop during restart reconciliation retains safety latch",async()=>{
+ for(const action of ["stop","pause","emergencyStop","stopSelected","revokeLiveMode"]){
+  const f=fixture(),a=await f.start(),cold=f.open();
+  f.fail();
+  const attempt=action==="emergencyStop"?cold.emergencyStop():action==="stopSelected"?cold.stopSelected([A]):action==="revokeLiveMode"?cold.revokeLiveMode("auto"):cold[action](A,a.id);
+  await assert.rejects(attempt);
+  const recovered=await cold.status(A,a.id);
+  assert.equal(recovered.phase,"PAUSED");assert.equal(recovered.halted,true);assert.equal(recovered.count,0);
+  await assert.rejects(cold.resume(A,a.id,true),/SESSION_HALTED/);
+  await assert.rejects(cold.start(B,await f.setup(B)),/SESSION_HALTED/);
+  await cold.emergencyStop();
+  assert.equal((await cold.status(A,a.id)).phase,"STOPPED");
+  assert.equal((await cold.start(B,await f.setup(B))).phase,"READY");
+ }
+});
