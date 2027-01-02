@@ -165,7 +165,12 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
    if(typeof value!=="boolean")return serial(()=>guarded(async()=>{throw Error("INVALID_BOOLEAN")}));
    const revision=++powerRevision;powerBlocked=true;
    return serial(()=>guarded(async()=>{
-    if(value&&revision===powerRevision&&!await hasPower()){powerStatus="UNAVAILABLE";return snapshot()}
+    if(value&&revision===powerRevision&&!await hasPower()){
+     // Denied enable must still reconcile an existing request and opt-out.
+     await reconcile();
+     if(powerStatus==="OFF")powerStatus="UNAVAILABLE";
+     return snapshot();
+    }
     const enable=value&&revision===powerRevision;
     await persist({...ledger,enabled:enable});
     if(enable&&revision===powerRevision)powerBlocked=false;
