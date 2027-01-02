@@ -165,3 +165,77 @@ test("R07 verified delivery samples count duration but not extra work turns",asy
  await f.s.deliveryContinuationFixture(A,f.delivered(op));await f.s.deliveryContinuationFixture(A,f.started(op));await f.s.deliveryContinuationFixture(A,f.completed(op));
  const done=await f.s.deliveryContinuationFixture(A,f.completed(op,8,6500));assert.equal(done.count,1);assert.equal(done.segmentActiveMs,6301); // unready user delivery excludes adjacent intervals
 });
+
+const autoPolicy=extra=>({...defaultSettings().rollover,enabled:true,method:"auto",...extra});
+const sourceKey="chatgpt:"+A.conversationId,candidateKey="chatgpt:"+B.conversationId;
+const noOp=()=>{};
+async function autoStart(f,policy,goal=3){return f.s.start(A,await f.config(A,"auto",goal,policy),"normal")}
+async function autoReserve(f,a,extra={}){
+ const previous=extra.previous??f.sample(20,20000,{turn:"work-done"}),current=extra.current??f.sample(21,21500,{turn:"work-done"});
+ await f.s.status(A,a.id);
+ return f.s.reserveAutoRolloverFixture(A,a.id,{scope:"normal",excluded:[sourceKey],revision:(await f.store.read()).revision,confirmed:true,previous,current,...extra},noOp);
+}
+async function autoCommit(f,a,p,extra={}){
+ const previous=f.sample(1,22000,{documentId:"doc-b",turn:"context-ready"}),current=f.sample(2,23500,{documentId:"doc-b",turn:"context-ready"});
+ const receipt={sourceKey,masterId:a.id,operationId:p.rolloverPending.id,scope:"normal",candidateKey,sourceDocumentId:"doc-a",candidateDocumentId:"doc-b",contextKind:"user-reference"};
+ return f.s.transferAutoRolloverFixture(A,a.id,B,{receipt,previous,current,...extra},noOp);
+}
+test("R07 automatic due transfer uses verified work total and commits one paused master",async()=>{
+ const f=fixture(),a=await autoStart(f,autoPolicy({turns:true,turnInterval:1}));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(1,0));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(2,1500));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(3,4500));
+ const op=await f.reserve(a,A,{confirmed:false});
+ await f.s.deliveryContinuationFixture(A,f.delivered(op));
+ await f.s.deliveryContinuationFixture(A,f.started(op));
+ await f.s.deliveryContinuationFixture(A,f.completed(op));
+ await f.s.deliveryContinuationFixture(A,f.completed(op,8,6500));
+ const p=await autoReserve(f,a);assert.equal(p.count,1);assert.equal(p.phase,"PAUSED");
+ await assert.rejects(autoReserve(f,a),/INVALID_TRANSITION/);
+ const moved=await autoCommit(f,a,p);
+ assert.equal(moved.masterId,a.id);assert.equal(moved.count,1);assert.equal(moved.segmentIndex,2);assert.equal(moved.segmentCount,0);assert.equal(moved.phase,"PAUSED");assert.equal(moved.remainingTurns,2);assert.deepEqual(moved.settings,a.settings);
+ await assert.rejects(autoCommit(f,a,p),/EVIDENCE_STALE/);assert.equal((await f.s.list()).length,1);
+});
+test("R07 automatic time threshold requires verified active elapsed and no manual override",async()=>{
+ const f=fixture(),a=await autoStart(f,autoPolicy({time:true,seconds:3}));
+ await assert.rejects(autoReserve(f,a),/ROLLOVER_REQUIRED/);
+ await f.s.observeContinuationFixture(A,a.id,f.sample(1,22000));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(2,23500));
+ await f.s.observeContinuationFixture(A,a.id,f.sample(3,25000));
+ const previous=f.sample(4,25001),current=f.sample(5,26501);
+ const p=await autoReserve(f,a,{previous,current});assert.equal(p.phase,"PAUSED");assert.equal(p.count,0);
+ const g=fixture(),b=await autoStart(g,autoPolicy({length:false,turns:false,time:false}));
+ await assert.rejects(autoReserve(g,b),/ROLLOVER_REQUIRED/);
+ for(const kind of ["quota","unknown"]){
+  const x=fixture(),c=await autoStart(x,autoPolicy({length:true}));
+  const previous=x.sample(1,0,{limit:true,limitKind:kind}),current=x.sample(2,1500,{limit:true,limitKind:kind});
+  await assert.rejects(autoReserve(x,c,{previous,current}),/INVALID_EVIDENCE/);
+  assert.equal((await x.s.status(A,c.id)).count,0);
+ }
+});
+test("R07 typed length handoff fixture cannot loop zero-progress segments",async()=>{
+ const f=fixture(),a=await autoStart(f,autoPolicy({length:true}));
+ const previous=f.sample(1,0,{limit:true,limitKind:"length",ready:false}),current=f.sample(2,1500,{limit:true,limitKind:"length",ready:false});
+ await f.s.observeContinuationFixture(A,a.id,previous);
+ const p=await autoReserve(f,a,{previous,current});assert.equal(p.phase,"PAUSED");
+ const c=await autoCommit(f,a,p);assert.equal(c.count,0);
+ await f.s.resume(B,a.id,true,"normal");
+ const x=f.sample(1,24000,{documentId:"doc-b",limit:true,limitKind:"length",ready:false}),y=f.sample(2,25500,{documentId:"doc-b",limit:true,limitKind:"length",ready:false});
+ await assert.rejects(f.s.reserveAutoRolloverFixture(B,a.id,{scope:"normal",excluded:[sourceKey,candidateKey],revision:(await f.store.read()).revision,confirmed:true,previous:x,current:y},noOp),/ROLLOVER_REQUIRED/);
+ assert.equal((await f.s.list()).length,1);
+});
+test("R07 automatic context receipt is exact, single-use; restart cannot reauthorize",async()=>{
+ for(const field of ["scope","operationId","sourceDocumentId","candidateDocumentId","contextKind"]){
+  const f=fixture(),a=await autoStart(f,autoPolicy({length:true})),previous=f.sample(1,20000,{limit:true,limitKind:"length"}),current=f.sample(2,21500,{limit:true,limitKind:"length"});
+  const p=await autoReserve(f,a,{previous,current});
+  const receipt={sourceKey,masterId:a.id,operationId:p.rolloverPending.id,scope:"normal",candidateKey,sourceDocumentId:"doc-a",candidateDocumentId:"doc-b",contextKind:"provider-handoff",[field]:"wrong"};
+  await assert.rejects(autoCommit(f,a,p,{receipt}),/EVIDENCE_STALE|INVALID_EVIDENCE/);
+  assert.equal((await f.s.status(A,a.id)).reason,"ROLLOVER_UNCERTAIN");
+  await assert.rejects(autoCommit(f,a,p),/EVIDENCE_STALE/);
+ }
+ const f=fixture(),a=await autoStart(f,autoPolicy({length:true})),previous=f.sample(1,20000,{limit:true,limitKind:"length"}),current=f.sample(2,21500,{limit:true,limitKind:"length"});
+ const p=await autoReserve(f,a,{previous,current}),restarted=f.open();
+ assert.equal((await restarted.status(A,a.id)).reason,"ROLLOVER_UNCERTAIN");
+ await assert.rejects(restarted.transferAutoRolloverFixture(A,a.id,B,{},noOp),/EVIDENCE_STALE/);
+ await assert.rejects(f.open(false).reserveAutoRolloverFixture(A,a.id,{},noOp),/MODE_BLOCKED/);
+});

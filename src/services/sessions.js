@@ -4,6 +4,7 @@ import {clockSample,waitState} from "../core/session-clock.js";
 import {previewCommand} from "../prompts/library.js";
 import {firstSegment,evaluateRollover,activeElapsed} from "../core/rollover-policy.js";
 import {beginTransfer,commitTransfer} from "../core/rollover-transfer.js";
+import {handoffSample,handoffReceipt} from "../core/rollover-evidence.js";
 import {initialMonitor,monitorResponse,reserveResponse,limitKind} from "../core/response-monitor.js";
 import {RESPONSE_START_TIMEOUT_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 import {beginEvidence,advanceEvidence,evidenceExpired} from "../core/delivery-evidence.js";
@@ -17,14 +18,14 @@ export function createSessions(store,{
  syntheticEvidence=false,syntheticContinuation=false,manualRollover=false,liveConfirmed=false,liveAutomatic=false
 }={}){
  let tail=Promise.resolve(),initialized=false,halted=false,stopFailed=false;
- const waits=new Map(),monitors=new Map(),proofs=new Map();
+ const waits=new Map(),monitors=new Map(),proofs=new Map(),autoTransfers=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
  const autoAllowed=()=>typeof liveAutomatic==="function"?liveAutomatic()===true:liveAutomatic===true;
  const liveMode=mode=>mode==="confirm"&&liveConfirmed||mode==="auto"&&autoAllowed();
  const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
- const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key)};
- const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()};
+ const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key);autoTransfers.delete(key)};
+ const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear();autoTransfers.clear()};
  async function safetyWrite(fn){try{return await fn()}catch(error){if(!["SESSION_NOT_FOUND","SESSION_STALE","INVALID_TRANSITION"].includes(error?.message))latchStorageFailure();throw error}}
  function checked(d,key,id){
   const cp=d.checkpoints[key];
@@ -133,7 +134,7 @@ export function createSessions(store,{
    if((action==="stop"||action==="pause")&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()}
    throw error;
   }
-  waits.delete(key);monitors.delete(key);proofs.delete(key);if(action==="resume")halted=false;
+  clearLocal(key);if(action==="resume")halted=false;
   return summary(result.data.checkpoints[key]);
  }
  async function stopMany(identities=null){
@@ -143,7 +144,7 @@ export function createSessions(store,{
   const keys=identities===null?null:new Set(identities.map(verifiedChat));
   try{
    const next=await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([k,cp])=>[k,keys===null||keys.has(k)?stopRecord(cp):cp]))}));
-   for(const map of [waits,monitors,proofs])for(const key of map.keys())if(keys===null||keys.has(key))map.delete(key);
+   for(const map of [waits,monitors,proofs,autoTransfers])for(const key of map.keys())if(keys===null||keys.has(key))map.delete(key);
    if(keys===null)stopFailed=false;
    if(keys!==null&&!stopFailed)halted=wasHalted;
    return Object.entries(next.data.checkpoints).filter(([k])=>keys===null||keys.has(k)).map(([,cp])=>summary(cp));
@@ -304,8 +305,57 @@ export function createSessions(store,{
   });
   clearLocal(key);clearLocal(dest);return summary(next.data.checkpoints[dest]);
  }
+ // Fixture-only until a trusted provider creation/context adapter exists.
+ async function markAutoUncertain(key,id,operationId){
+  await safetyWrite(()=>update(d=>{
+   const cp=d.checkpoints[key];
+   if(cp?.session?.id!==id||cp.transfer?.pending?.id!==operationId||cp.session.phase!=="PAUSED")return d;
+   return replace(d,key,transition(cp,"INTERVENTION_REQUIRED","ROLLOVER_UNCERTAIN"));
+  }));
+ }
+ async function reserveAutoRollover(identity,id,{scope,excluded,revision,previous,current,confirmed},guard){
+  allowContinuation();
+  assert(confirmed===true&&typeof guard==="function","SESSION_CONFIRMATION_REQUIRED");guard();
+  const key=verifiedChat(identity),op=makeId();assert(validToken(op),"INVALID_ROLLOVER");
+  const observed=handoffSample(previous,current,clockSample(clock),{allowLength:true});
+  let reserved=false;
+  try{
+   const result=await update((d,rev)=>{
+    guard();assert(!halted&&!stopFailed,"SESSION_HALTED");assert(rev===revision,"COMMAND_STALE");
+    const cp=checked(d,key,id);
+    assert(cp.settings.mode==="auto"&&cp.settings.rollover.method==="auto"&&cp.transfer?.scope===scope,"ROLLOVER_UNAVAILABLE");
+    return replace(d,key,beginTransfer(cp,{id:op,scope,excluded,confirmed:true,safeState:true,limitKind:observed.limitKind,automatic:true}));
+   });
+   reserved=true;clearLocal(key);guard();
+   autoTransfers.set(key,{sourceKey:key,masterId:id,operationId:op,scope,sourceDocumentId:observed.documentId,guard,revision:result.revision});
+   return {...summary(result.data.checkpoints[key]),revision:result.revision};
+  }catch(e){
+   if(reserved){autoTransfers.delete(key);await markAutoUncertain(key,id,op)}
+   throw e;
+  }
+ }
+ async function transferAutoRollover(identity,id,candidate,{receipt,previous,current},guard){
+  allowContinuation();const key=verifiedChat(identity),dest=verifiedChat(candidate),ticket=autoTransfers.get(key);
+  assert(ticket&&ticket.masterId===id&&ticket.guard===guard,"EVIDENCE_STALE");
+  autoTransfers.delete(key);
+  try{
+   guard();const observed=handoffSample(previous,current,clockSample(clock));
+   handoffReceipt(receipt,ticket,{key:dest,documentId:observed.documentId});
+   const result=await update((d,rev)=>{
+    guard();assert(!halted&&!stopFailed,"SESSION_HALTED");assert(rev===ticket.revision,"COMMAND_STALE");
+    const cp=checked(d,key,id);
+    assert(cp.session.phase==="PAUSED"&&cp.session.reason==="ROLLOVER_PENDING"&&cp.settings.mode==="auto"&&cp.settings.rollover.method==="auto","INVALID_TRANSITION");
+    assert(!Object.hasOwn(d.checkpoints,dest),"ROLLOVER_TARGET_CONFLICT");
+    const moved=commitTransfer(cp,{id:ticket.operationId,candidate:dest,scope:ticket.scope,confirmed:true,newChat:true,contextReady:true,safeState:true});
+    const checkpoints={...d.checkpoints};delete checkpoints[key];checkpoints[dest]=moved;
+    return {...d,checkpoints};
+   });
+   clearLocal(key);clearLocal(dest);guard();
+   return summary(result.data.checkpoints[dest]); // No dispatch or automatic rearm.
+  }catch(e){await markAutoUncertain(key,id,ticket.operationId);throw e}
+ }
  // Cancel is a reduction of authority, independent of host permission or target availability.
- async function invalidateHandoffs(force=false){return safetyWrite(async()=>{
+ async function invalidateHandoffs(force=false){autoTransfers.clear();return safetyWrite(async()=>{
   const current=await store.read();
   if(!Object.values(current.data.checkpoints).some(cp=>cp.transfer?.pending&&(force||cp.session.reason!=="ROLLOVER_UNCERTAIN")))return;
   // Explicit interruption invalidates any prior UI revision, even on a previously uncertain handoff.
@@ -388,6 +438,8 @@ export function createSessions(store,{
   reserveLive:(identity,id,config,guard)=>serial(()=>command(()=>reserveLive(identity,id,config,guard))),
   completeLive:(identity,evidence,guard)=>serial(()=>command(()=>complete(identity,{...evidence,verified:true},true,guard))),
   // These are only enabled in offline fixtures. No runtime message invokes them.
+  reserveAutoRolloverFixture:(identity,id,c,guard)=>serial(()=>command(()=>reserveAutoRollover(identity,id,c,guard))),
+  transferAutoRolloverFixture:(identity,id,candidate,c,guard)=>serial(()=>command(()=>transferAutoRollover(identity,id,candidate,c,guard))),
   observeContinuationFixture:(identity,id,o)=>serial(()=>command(()=>observe(identity,id,o))),
   reserveContinuationFixture:(identity,id,c)=>serial(()=>command(()=>reserveContinuation(identity,id,c))),
   checkContinuationFixture:(identity,id)=>serial(()=>command(()=>checkContinuation(identity,id))),

@@ -173,3 +173,7 @@ Gerçek otomatik mekanizma kabulü gelene kadar üretim background yeni coordina
 ## Kullanıcı yönetimli deneysel otomatik devam
 
 `ol.features.v1` ayrı yerel default-off tercih; yazılı yetki kapsamının açık kullanıcı teyidi ve optional scripting izni ile açılır. Tercih izin belgesi, işlem yetkisi veya otomatik başlatma değildir; yedek/sohbet ayarına girmez. Her auto start/resume aynı etkin tab/document/turn ve değişmez komut için yeni in-memory lease; mevcut scheduler, durable proof ve sayaç. Revocation, stop, permission/route/offline veya worker restart eski lease'i kaldırır; otomatik rearm yok. Aktif tab şartı korunur, batch auto ve rollover auto kapalı. Gerçek uygunluk ve saha bekliyor; kullanıcı bu aşamada etkinleştirmemeli. UI normal/proje/unknown türü yalnız native doğrulanmış scope enum, proje kimliği UI'ya eklenmez; dar satır ve daha okunur metin.
+
+## Otomatik devir yerel işlem sınırı
+
+`handoffSample`: iki taze aynı belge/turn metadata örneği ve saat/güvenli durum; kota/bilinmeyen limit reddi. `handoffReceipt`: exact master/devir/source/candidate/document/scope ve bağlam yöntemi metadata sözleşmesi; biçim doğrulaması gerçek bağlam kanıtı değildir. `reserveAutoRolloverFixture` mevcut policy ile manual override olmadan tek durable pending, `transferAutoRolloverFixture` tek kullanımlık ticket ve mevcut atomik store aktarımı; toplam korunur, yeni segment PAUSED. Yalnız syntheticEvidence + syntheticContinuation; üretim, runtime ve gerçek provider adapter bağlı değil. Gerçek yeni sohbet ve bağlam aktarımı doğrulanmadı.

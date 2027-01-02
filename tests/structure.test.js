@@ -58,3 +58,8 @@ test("automatic continuation has a default-off local gate and no unconditional r
  assert.match(read("src/services/feature-gate.js"),/let enabled=false/);
  assert.match(read("src/adapters/chatgpt/capabilities.js"),/automatic\?"EXPERIMENTAL":"BLOCKED"/);
 });
+
+test("automatic rollover local transaction has no production runtime message or provider adapter",()=>{
+ for(const path of ["src/background.js","src/services/messaging.js","src/services/chat-targets.js"])assert.doesNotMatch(read(path),/reserveAutoRolloverFixture|transferAutoRolloverFixture/);
+ assert.match(read("src/services/sessions.js"),/async function reserveAutoRollover[\s\S]*?allowContinuation\(\)/);
+});
