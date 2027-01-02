@@ -33,12 +33,28 @@ try{
  const browser=process.env.CHROME_BIN||"google-chrome";
  child=spawn(browser,["--headless=new","--window-size=1000,900","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
  child.on("error",e=>{spawnError=e});child.stderr.on("data",x=>{err=(err+x).slice(-4000)});
- let port;
- for(let i=0;i<100&&!port;i++){if(spawnError)throw spawnError;if(child.exitCode!==null)throw Error("Chromium exited: "+err);try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{}if(!port)await sleep(100)}
- assert.ok(port,"Chromium debugging port unavailable: "+err);
- const debug="http://127.0.0.1:"+port;
- const targets=await (await fetch(debug+"/json/list",{signal:AbortSignal.timeout(5000)})).json();
- const page=targets.find(t=>t.type==="page");assert.ok(page?.webSocketDebuggerUrl,"fixture page unavailable");
+ // Cold Chromium startup and fixture execution are different phases.
+ // On a loaded runner the first DBus messages can arrive after ten seconds.
+ const startup=performance.now(),startupDeadline=startup+30000;
+ let port,page,lastStartupError="DevToolsActivePort not yet available";
+ while(performance.now()<startupDeadline){
+  if(spawnError)throw spawnError;
+  if(child.exitCode!==null||child.signalCode!==null)throw Error("Chromium exited during startup: "+err);
+  try{
+   const candidate=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0].trim();
+   if(!/^\d{1,5}$/.test(candidate)||Number(candidate)<1||Number(candidate)>65535)throw Error("Invalid DevTools port");
+   port=candidate;
+   const response=await fetch("http://127.0.0.1:"+port+"/json/list",{signal:AbortSignal.timeout(Math.max(1,Math.min(1000,Math.ceil(startupDeadline-performance.now()))))});
+   if(!response.ok)throw Error("DevTools HTTP "+response.status);
+   const targets=await response.json();
+   page=targets.find(t=>t.type==="page"&&typeof t.webSocketDebuggerUrl==="string");
+   if(page)break;
+   lastStartupError="DevTools page not yet available";
+  }catch(e){lastStartupError=e.code==="ENOENT"?"DevToolsActivePort not yet available":String(e.message)}
+  await sleep(Math.max(0,Math.min(100,startupDeadline-performance.now())));
+ }
+ assert.ok(page?.webSocketDebuggerUrl,"Chromium startup deadline exceeded after "+Math.round(performance.now()-startup)+"ms; port="+(port??"unavailable")+"; "+lastStartupError+"\n"+err);
+ console.log("UI_BROWSER_STARTUP_MS "+Math.round(performance.now()-startup));
  const client=cdp(page.webSocketDebuggerUrl);await client.ready;
  await client.call("Page.enable");
  const url="http://127.0.0.1:"+server.address().port+"/fixture";

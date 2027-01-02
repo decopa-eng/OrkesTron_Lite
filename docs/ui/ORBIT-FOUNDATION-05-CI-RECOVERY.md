@@ -7,3 +7,9 @@ Kök neden adayı: test sürücüsünün --virtual-time-budget=20000 ile kulland
 Düzeltme: yalnız test sürücüsü gerçek zamanlı CDP, mevcut R09 kalite harness'ındaki Chromium remote-debugging yaklaşımı; sınırlandırılmış startup, bağlantı, RPC ve 45s fixture bekleme; gerçek fixture PASS ve UX/layout JSON gereklidir. Yedek dosyası native File.text ile aynen okunur; mevcut 150×20ms fixture kontrolü, backup text exact equality, invalidated approval ve diğer bütün assertion'lar korunur. Hata durumunda sadece sentetik uzunluk, byte size, disabled ve teknik hata kodu; backup metni yok. Üretim kaynağı, manifest, feature gates, izin veya depolama değişmedi. Test syntax PASS; yerel Node/Chromium CDP bağlantı/navigasyon girişimi yapıldı, yerel Chromium organizasyon politikası 127.0.0.1 URL'yi engelliyor; tam yerel test çalıştırılamadı, bu engel aşılmadı. Yeni CI kök neden adayını doğrulamak veya ayrıntı sağlamak için gerekli; yeni PASS iddiası yok.
 
 UI-01/02/03 önceki kaynak kabulü 23%; UI-04 IN_PROGRESS, UI-05 başlamadı. 29/73, 6/12, RELEASE_READY=false. Son bütünleşik başarı 53324109210 (260/260), 261 Node sonucu yeni tam CI başarısı değildir. Başarısız test çözülmeden yeni özellik veya paket üretilmez.
+
+## Recovery 02 — startup
+
+CI 53325862211/job 165144912461 FAILURE; Node 261/261 PASS; Chromium did not reach fixture: debugging port unavailable after 10s, first DBus stderr near deadline; perf/package/R09 skipped.
+
+10s startup deadline proved insufficient in this run; actual underlying Chromium startup delay is not established. Startup now polls the per-profile port and actual page endpoint for up to 30s, validates port and HTTP response, checks process exit, logs startup elapsed time and last error. 45s real fixture deadline, exact native File.text/backup assertions, all other production and test assertions unchanged. No retry of failed fixture, no skip, no local policy bypass. Syntax PASS; new CI required; original backup failure remains unverified.
