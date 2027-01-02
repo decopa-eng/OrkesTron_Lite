@@ -117,7 +117,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .chat-row[data-attention=true] .chat-reason{color:var(--danger)}
 .selection-tools button[aria-pressed=true]{background:var(--selected);color:var(--link);border-color:var(--link)}
 .back-button{justify-self:start;color:var(--link);border-color:transparent;background:transparent}
-#target-status{background:var(--raised);padding:12px;border-radius:8px;line-height:1.5;font-variant-numeric:tabular-nums;border-inline-start:2px solid var(--border)}
+#target-status{display:grid;gap:6px;background:var(--raised);padding:12px;border-radius:8px;line-height:1.5;font-variant-numeric:tabular-nums;border-inline-start:2px solid var(--border);min-width:0}
+#target-record-phase{font-weight:650;overflow-wrap:anywhere}
+.target-record-metrics{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--secondary);font-size:.9rem}
+.target-record-metrics:has(> :not([hidden])){padding-block-start:6px;border-top:1px solid var(--divider)}
+.target-record-metrics:has(> :not([hidden])) p{min-width:0;overflow-wrap:anywhere}
+.target-record-metrics:not(:has(> :not([hidden]))){display:none}
+#target-record-reason{color:var(--waiting);font-size:.9rem;overflow-wrap:anywhere}
 #batch-toolbar{border-top:1px solid var(--divider);padding-top:8px}
 @media(min-width:768px){
  .session-grid{grid-template-columns:minmax(270px,2fr) minmax(0,3fr)}

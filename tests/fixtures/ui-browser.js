@@ -230,6 +230,7 @@ if(benchmark.has("records")){
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("overview-active").textContent==="1","ready counts as local active");check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
  const localMeter=()=>[...$("chats").querySelectorAll(".chat-row")].find(el=>el.querySelector('[data-focus-key="choose:'+key+'"]'))?.querySelector(".chat-progress");
  check(localMeter()?.value===0&&localMeter()?.max===(await sessions.list()).find(s=>s.chatKey===key)?.turnLimit&&localMeter()?.getAttribute("aria-hidden")==="true","ready local meter has verified zero");
+ check($("target-record-count").textContent==="Yerel kayıt: 0/"+localMeter().max&&$("target-record-wait").hidden,"ready detail shows local record but no running wait");
  check(!$("variant-label").hidden&&$("variant-title").textContent==="Sonraki başlangıç talimatı"&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot distinguishes future instruction");
  const fixed=$("preview").value;change("variant","closing");await until(()=>!$("variant").disabled,"future variant preview settled");check($("preview").value===fixed,"future instruction never changes current snapshot");change("variant","continue");await until(()=>!$("variant").disabled,"future variant restored");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
@@ -250,11 +251,13 @@ if(benchmark.has("records")){
   chrome.tabs.onUpdated.emit(1,{title:"Alpha"},tabs.get(1));
   check($("sessions-view").dataset.recordState==="stale"&&!$("session-record-note").hidden&&$("chat-count").textContent==="(Bilinmiyor)","pending event marks last recorded status and total unknown");
   check(localMeter()&&getComputedStyle(localMeter()).display==="none","stale progress is not painted");
+  check($("target-record-count").textContent==="Son yerel kayıt: 0/"+localMeter().max&&$("target-record-wait").hidden,"stale detail identifies recorded count and hides wait");
   finishPreparation();
   await until(()=>!$("refresh").disabled&&$("error-code").textContent==="SESSION_HALTED","stale preparation rejected");
   check(copied==="stale preparation sentinel","invalidated preparation cannot write clipboard");
   await until(()=>!$("copy").disabled,"fresh view restored");
   check($("sessions-view").dataset.recordState==="verified"&&$("session-record-note").hidden&&$("chat-count").textContent==="(3)"&&localMeter()&&getComputedStyle(localMeter()).display!=="none","verified refresh restores total and local progress");
+  check($("target-record-count").textContent==="Yerel kayıt: 0/"+localMeter().max,"fresh detail restores local record label");
  }finally{chrome.runtime.sendMessage=copyTransport}
  check((await sessions.list())[0].count===0,"stale preparation is not delivery");
  

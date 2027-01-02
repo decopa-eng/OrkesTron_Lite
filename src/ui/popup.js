@@ -2,7 +2,7 @@ import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,applySurface,configureWindowTools,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
 import {MAX_PROMPT_LENGTH,validatePrompt} from "../prompts/validation.js";
-import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,canStart,targetOf,configOf} from "./model.js";
 applySurface(document,chrome,globalThis);
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
@@ -167,10 +167,23 @@ function renderList(){
   if(el&&!el.disabled&&el.getClientRects().length)el.focus({preventScroll:true});
  }
 }
+function renderTargetRecord(verified){
+ const r=row(),s=r?.session,metrics=sessionDetailMetrics(r,verified);
+ const set=(id,value,hidden=false)=>{const el=$(id);if(el.textContent!==value)el.textContent=value;if(el.hidden!==hidden)el.hidden=hidden};
+ const phase=r?chatType(r)+" · "+(view?.offline?t("Çevrimdışı — "):"")+(s?.halted&&r.scopeMatchesSession===false?t("Güvenlik durdurması — "):"")+t(rowStatus(r)):"";
+ set("target-record-phase",phase);
+ const count=s?t(metrics.current?"Yerel kayıt: ":"Son yerel kayıt: ")+(metrics.count===null?t("Bilinmiyor"):metrics.count+"/"+metrics.limit):"";
+ set("target-record-count",count,!s);
+ set("target-record-wait",metrics.remainingSeconds===null?"":t("Kayıtlı kalan bekleme: ")+metrics.remainingSeconds+t(" sn"),metrics.remainingSeconds===null);
+ const reason=s?.reason&&s.reason!=="NONE"?t(errors[s.reason]??s.reason):"";
+ const guidance=s?.phase==="INTERVENTION_REQUIRED"?t("Yenileme bu durumu kaldırmaz. Önceki sonucu inceleyin; gerekiyorsa belirsiz oturumu açıkça terk edin."):"";
+ set("target-record-reason",[reason,guidance].filter(Boolean).join(" · "),!reason&&!guidance);
+}
 function renderSessionOverview(visibleCount){
  const overview=sessionOverview(rows,!viewStale&&!discoveryFailed&&view?.offline!==true&&view!==null);
  const workspace=$("sessions-view"),note=$("session-record-note"),heading=$("chat-count");
  const state=overview?"verified":"stale";
+ renderTargetRecord(!!overview);
  if(workspace.dataset.recordState!==state)workspace.dataset.recordState=state;
  const message=t(rows.length?"Son kayıtlar gösteriliyor; güncel oturum durumu doğrulanmadı.":"Oturum durumu henüz doğrulanmadı.");
  if(note.textContent!==message)note.textContent=message;
@@ -255,7 +268,7 @@ function renderTarget(){
  const s=r.session,settings=r.settings,locked=!!s?.text&&!["STOPPED","COMPLETE"].includes(s.phase);
  $("variant-title").textContent=t(locked?"Sonraki başlangıç talimatı":"Talimat");$("preview-label").textContent=t(locked?"Oturumun sabit komutu":"Tam komut önizlemesi");
  $("target-heading").textContent=r.title||t("Seçili sohbet");
- $("target-status").textContent=chatType(r)+" · "+(view?.offline?t("Çevrimdışı — "):"")+(s?.halted?t("Güvenlik durdurması — "):"")+t(rowStatus(r))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"")+(s?.phase==="INTERVENTION_REQUIRED"?" · "+t("Yenileme bu durumu kaldırmaz. Önceki sonucu inceleyin; gerekiyorsa belirsiz oturumu açıkça terk edin."):"");
+ // Detail status is rendered with the same freshness contract as the list in controls().
  const items=library.items.map(c=>[c.id,(library.favorites.includes(c.id)?"★ ":"")+(library.recent.includes(c.id)?"↶ ":"")+(c.code?c.code+" — ":"")+c.name]);
  if(!items.some(([k])=>k===settings.commandId))items.unshift([settings.commandId,t("Eksik komut — yeniden seçin")]);
  options("command",items,settings.commandId);

@@ -56,6 +56,15 @@ export function sessionVisual(row){
  return {tone,progress:valid?{count:s.count,limit:s.turnLimit}:null};
 }
 
+// Detail metrics are snapshots of local records, never a running clock.
+export function sessionDetailMetrics(row,verified){
+ const s=row?.session;
+ const valid=Number.isSafeInteger(s?.count)&&Number.isSafeInteger(s?.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit;
+ const current=verified===true&&!needsAttention(row)&&sessionVisual(row).progress!==null;
+ return {count:valid?s.count:null,limit:valid?s.turnLimit:null,current,
+  remainingSeconds:current&&s.phase==="WAITING"&&Number.isSafeInteger(s.remainingMs)&&s.remainingMs>0?Math.ceil(s.remainingMs/1000):null};
+}
+
 export function supportsManual(settings,available=false){return settings?.mode==="manual"&&(!settings.rollover?.enabled||available&&settings.rollover.method==="confirm")}
 export function supportsStart(settings,available=false,live=false,automatic=false){return supportsManual(settings,available)||live&&settings?.mode==="confirm"&&!settings.rollover?.enabled||automatic&&settings?.mode==="auto"&&!settings.rollover?.enabled}
 export function canStart(row,available=false,live=false,automatic=false){return !!row?.chatKey&&(row.settings?.mode!=="auto"||row.active)&&supportsStart(row.settings,available,live,automatic)&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}

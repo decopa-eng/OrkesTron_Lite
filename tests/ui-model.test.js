@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {applySurface,configureWindowTools,openNativePanel,openStandalone} from "../src/ui/presentation.js";
-import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -98,4 +98,17 @@ test("ORBIT overview counts grouped local states only and never converts stale d
  assert.deepEqual(sessionOverview([],true),{active:0,attention:0});
  for(const verified of [false,undefined,null,1])assert.equal(sessionOverview(rows,verified),null);
  assert.equal(sessionOverview(null,true),null);
+});
+
+test("ORBIT detail metrics expose only valid local records and never a stale wait",()=>{
+ const base={chatKey:"a",scopeMatchesSession:true,session:{phase:"WAITING",count:2,turnLimit:20,remainingMs:1251}};
+ assert.deepEqual(sessionDetailMetrics(base,true),{count:2,limit:20,current:true,remainingSeconds:2});
+ for(const verified of [false,null,undefined])assert.deepEqual(sessionDetailMetrics(base,verified),{count:2,limit:20,current:false,remainingSeconds:null});
+ for(const r of [{...base,scopeMatchesSession:false},{...base,status:"TAB_SUSPENDED"},{...base,session:{...base.session,halted:true}},{...base,session:{...base.session,phase:"INTERVENTION_REQUIRED"}}])
+  assert.deepEqual(sessionDetailMetrics(r,true),{count:2,limit:20,current:false,remainingSeconds:null});
+ for(const patch of [{remainingMs:0},{remainingMs:-1},{remainingMs:Infinity},{remainingMs:"10"},{phase:"READY"},{phase:"PAUSED"}])
+  assert.equal(sessionDetailMetrics({...base,session:{...base.session,...patch}},true).remainingSeconds,null);
+ for(const patch of [{count:-1},{count:21},{count:"2"},{turnLimit:0},{turnLimit:1.5}])
+  assert.deepEqual(sessionDetailMetrics({...base,session:{...base.session,...patch}},true),{count:null,limit:null,current:false,remainingSeconds:null});
+ assert.deepEqual(sessionDetailMetrics(undefined,true),{count:null,limit:null,current:false,remainingSeconds:null});
 });
