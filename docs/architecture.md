@@ -181,3 +181,7 @@ Gerçek otomatik mekanizma kabulü gelene kadar üretim background yeni coordina
 ### Bağımsız onaylı gönderim kapısı
 
 Onaylı canlı gönderim de `ol.features.confirmed.v1` ile varsayılan kapalı; otomatik `ol.features.v1` kaydı ayrı. Dinamik session/live-send/target capability ve grant kontrolü, mode-specific revoke; hazır/bekleyen oturum güvenli pause/uncertain, yeniden etkinleştirme otomatik rearm değil. Runtime ve UI ayrı açık teyit. Yazılı uygunluk ve gerçek saha açık; otomatik devir fixture-only.
+
+## R08 güvenli worker sınırı ve arka plan
+
+`worker-boundary.js` browser-session metadata journal ve epoch-monotonic clock hazırlığı. Yalnız doğrulanmış pozitif count ile WAITING/READY, exact checkpoint/scope/document/turn, checked consume before mutation; in-flight grant veya metin saklanmaz. Henüz production restore bağlanmadı; worker yeniden kurulumunda mevcut güvenli pause korunur. Pinned automatic lease normal tab switch sonrası aynı belge/turn ile devam edebilir; ilk arm ve confirmed grant etkin tab ister, kullanıcı arayüzü veya sekme aktivasyonu zorlanmaz. Gerçek Edge davranışı açık.

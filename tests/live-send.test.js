@@ -39,7 +39,7 @@ async function fixture(options={}){
   else {result=queue.shift()??{status:"UNKNOWN"};if(result.status==="OK"&&result.ready)baseline=result}
   return [{frameId:0,documentId:doc,result}];
  }});
- return {controller,sessions,session,store,calls,clock,advance:n=>ms+=n,setBaseline:v=>baseline=v,send:()=>controller.send(1,key,session.id,session.text,true),setQueue:q=>queue=[...q],clicks:()=>clicks,deny:()=>granted=false,changeDoc:()=>doc="doc-2"};
+ return {controller,sessions,session,store,calls,clock,setActive:v=>row.active=v,advance:n=>ms+=n,setBaseline:v=>baseline=v,send:()=>controller.send(1,key,session.id,session.text,true),setQueue:q=>queue=[...q],clicks:()=>clicks,deny:()=>granted=false,changeDoc:()=>doc="doc-2"};
 }
 const good=()=>[sample("user","new-user","new-user",true,false,false),sample("assistant","new-assistant","new-user",true,true,false),sample("assistant","new-assistant","new-user",true,false,true),sample("assistant","new-assistant","new-user",true,false,true),sample("assistant","new-assistant","new-user",true,false,true)];
 test("confirmed live controller reserves before one click, counts only exact new delivered and completed turn",async()=>{
@@ -204,4 +204,20 @@ test("confirmed preference off pauses ready session without rearming it on enabl
  await assert.rejects(f.send(),/MODE_BLOCKED/);
  enabled=true;assert.equal((await f.sessions.status(identity,f.session.id)).phase,"PAUSED");
  assert.equal(f.clicks(),0);
+});
+
+test("R08 pinned automatic lease can continue after ordinary tab switch; initial arm still requires active",async()=>{
+ const f=await fixture({auto:true,limit:2}),a=autoFor(f);
+ f.setActive(false);await assert.rejects(a.arm(armConfig(f)),/INVALID_TRANSITION/);
+ f.setActive(true);await a.arm(armConfig(f));
+ f.setActive(false);f.setQueue(good());assert.equal((await a.pump()).started,1);await a.settled();
+ assert.equal(f.clicks(),1);assert.equal((await f.sessions.status(identity,f.session.id)).count,1);
+ f.advance(5000);f.changeDoc();
+ await a.pump();await a.settled();assert.equal(f.clicks(),1);assert.equal(a.size(),0);
+});
+test("R08 confirmed sending still requires active tab at initial and final grant",async()=>{
+ const f=await fixture();f.setActive(false);
+ await assert.rejects(f.send(),/INVALID_TARGET/);assert.equal(f.clicks(),0);
+ let g;g=await fixture({beforeCommit:()=>g.setActive(false)});
+ await assert.rejects(g.send());assert.equal(g.clicks(),0);assert.equal((await g.sessions.status(identity,g.session.id)).count,0);
 });

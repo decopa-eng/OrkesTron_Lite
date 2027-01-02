@@ -217,8 +217,10 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
   const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController(),mode:automatic?"auto":"confirm",authority:automatic?.guard,binding:automatic?.binding};active.set(key,t);
   try{
    await allowed(t);t.row=await bounded(t,()=>adapter.resolve(tabId,key));guard(t);
-   // Explicit user-selected active tab; never focus or activate a target for sending.
-   if(!t.row.active)fail("INVALID_TARGET");
+   // Confirmed mode needs an active tab. An explicitly armed automatic lease
+   // is pinned to its own document even after the user switches tabs.
+   // No browser activation, refresh or fallback target is allowed.
+   if(!t.row.active&&!automatic)fail("INVALID_TARGET");
    const session=await sessions.status(t.row.identity,id);guard(t);
    if(session.halted||session.phase!=="READY"||session.settings.mode!==t.mode||session.settings.rollover.enabled||session.rolloverScope!==t.row.scope)fail("INVALID_TRANSITION");
    if(session.text!==expectedText)fail("PREVIEW_MISMATCH");
@@ -249,7 +251,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
    const fresh=()=>{const elapsed=clock.monotonic()-t.started,wall=clock.wall()-t.startedWall;if(!Number.isFinite(elapsed)||!Number.isFinite(wall)||elapsed<0||elapsed>MAX_SAMPLE_GAP_MS||wall<0||Math.abs(elapsed-wall)>2000)fail("UNAUTHORIZED")};
    if(t.grant!==expected||t.authorizing)fail("UNAUTHORIZED");fresh();
    t.authorizing=true;
-   try{const row=await verify(t);if(!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");fresh();t.grant++;return {ok:true}}finally{t.authorizing=false}
+   try{const row=await verify(t);if(t.mode==="confirm"&&!row.active)fail("INVALID_TARGET");const state=await sessions.status(t.row.identity,t.id);guard(t);if(state.phase!=="AWAITING_EVIDENCE"||state.halted)fail("SESSION_HALTED");fresh();t.grant++;return {ok:true}}finally{t.authorizing=false}
   }catch{return {ok:false}}
  }
  // Capture only an explicit initial target. No send and no persisted authority.
