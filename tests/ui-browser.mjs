@@ -70,7 +70,12 @@ try{
   state=v.result.value;if(state?.outcome&&state.outcome!=="RUNNING")break;await sleep(50);
  }
  assert.equal(state?.outcome,"PASS",state?.outcome&&state.outcome!=="RUNNING"?state.outcome:"Fixture real-time deadline exceeded: "+JSON.stringify(state)+"\n"+err);
- assert.equal(state.url,url,"fixture origin");
+ // The native skip link intentionally adds a same-document fragment.
+ // Allow only that known destination, retaining exact origin/path/query identity.
+ const fixtureUrl=new URL(state.url);
+ assert.ok(fixtureUrl.hash===""||fixtureUrl.hash==="#workspace-content","unexpected fixture fragment");
+ fixtureUrl.hash="";
+ assert.equal(fixtureUrl.href,url,"fixture origin/path/query");
  assert.ok(state.ux,"UX evidence missing");assert.ok(state.layout,"layout evidence missing");
  JSON.parse(state.ux);JSON.parse(state.layout);
  console.log("T08/T09/T10 browser DOM integration: PASS");console.log("UX "+state.ux);console.log("R09_LAYOUT "+state.layout);
