@@ -68,3 +68,13 @@ test("T09 notification attempts require verified dedup write, including lost ack
  mode="ack";await createBrowserStatus(args).sync();assert.equal(shown.length,1);
  mode="ok";await createBrowserStatus(args).sync();assert.equal(shown.length,1);
 });
+
+test("R08 safety-latched checkpoints are not shown as active or resumable in toolbar badge",()=>{
+ const rows=[{phase:"READY",halted:true},{phase:"WAITING",halted:true},{phase:"AWAITING_EVIDENCE",halted:true},{phase:"PAUSED",halted:true},{phase:"INTERVENTION_REQUIRED",halted:true},{phase:"COMPLETE",halted:true},{phase:"STOPPED",halted:true}];
+ const state=badgeState(rows,"en");
+ assert.equal(state.text,"!");
+ assert.deepEqual(state.counts,{intervention:5,active:0,paused:0});
+ assert.match(state.title,/Attention: 5 · Active: 0 · Paused: 0/);
+ assert.equal(badgeState(rows.slice(-2)).text,"");
+ assert.deepEqual(badgeState([{phase:"READY",halted:false},{phase:"PAUSED",halted:false}]).counts,{intervention:0,active:1,paused:1});
+});

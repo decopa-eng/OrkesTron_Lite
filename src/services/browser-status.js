@@ -3,7 +3,10 @@ const ACTIVE=new Set(["READY","WAITING","AWAITING_EVIDENCE"]);
 const tr=(lang,a,b)=>lang==="en"?b:a;
 const cap=n=>n>99?"99+":String(n);
 export function badgeState(sessions,language="tr",fault=false){
- const counts={intervention:sessions.filter(s=>s.phase==="INTERVENTION_REQUIRED").length,active:sessions.filter(s=>ACTIVE.has(s.phase)).length,paused:sessions.filter(s=>s.phase==="PAUSED").length};
+ // A failed authority-reducing write can leave durable phases unchanged.
+ // Display the effective safety state, not a falsely active checkpoint.
+ const blocked=s=>s.halted===true&&(ACTIVE.has(s.phase)||s.phase==="PAUSED");
+ const counts={intervention:sessions.filter(s=>s.phase==="INTERVENTION_REQUIRED"||blocked(s)).length,active:sessions.filter(s=>ACTIVE.has(s.phase)&&!blocked(s)).length,paused:sessions.filter(s=>s.phase==="PAUSED"&&!blocked(s)).length};
  const title=tr(language,"OrkesTron Lite — Müdahale: ","OrkesTron Lite — Attention: ")+counts.intervention+tr(language," · Aktif: "," · Active: ")+counts.active+tr(language," · Duraklatıldı: "," · Paused: ")+counts.paused+(fault?tr(language," · Yerel hata"," · Local error"):"");
  if(fault||counts.intervention)return {text:"!",color:"#982e2e",title,counts};
  if(counts.active)return {text:cap(counts.active),color:"#176b91",title,counts};
