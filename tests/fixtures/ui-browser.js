@@ -117,6 +117,22 @@ if(benchmark.has("records")){
  check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
  const beta=tabs.get(2);const normalUrl=beta.url;beta.url="https://chatgpt.com/g/g-p-test/c/"+B;click("refresh");await until(()=>$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"project chat type");beta.url=normalUrl;click("refresh");await until(()=>!$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"normal chat restored");
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
+ const literalTitle='<img id="r09-untrusted-title" src="invalid" onerror="window.r09Injected=true">';
+ const literalText='<b id="r09-untrusted-command">Literal & text</b>';
+ const literalName='<b>Literal command</b>';
+ const originalTitle=beta.title;
+ const literal=await library.create(literalName,literalText);
+ beta.title=literalTitle;click("refresh");
+ await until(()=>$("chats").textContent.includes(literalTitle)&&!$("refresh").disabled,"untrusted title preserved literally");
+ check(!document.getElementById("r09-untrusted-title")&&!window.r09Injected,"title not interpreted as HTML");
+ navigate("commands");change("library-command",literal.id);
+ check($("command-name").value===literalName&&$("command-text").value===literalText,"untrusted command kept literal");
+ check(!document.getElementById("r09-untrusted-command")&&!window.r09Injected,"command not interpreted as HTML");
+ await library.remove(literal.id,(await store.read()).revision);
+ beta.title=originalTitle;navigate("sessions");click("refresh");
+ await until(()=>!$("refresh").disabled&&!$("chats").textContent.includes(literalTitle),"literal fixture cleanup");
+ document.documentElement.dataset.literalSafety="PASS";
+ 
  navigate("settings");click("settings-feature");check(!$("auto-feature").checked&&!$("confirmed-feature").checked,"both features default off");
  $("auto-feature").checked=true;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===true&&!$("auto-feature").disabled,"explicit feature preference");
  check((await sessions.list()).length===0,"feature preference does not start");
@@ -189,6 +205,24 @@ if(benchmark.has("records")){
  navigate("settings");click("settings-protection");$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");navigate("sessions");
  click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");
  check((await sessions.list())[0].count===0,"copy is not delivery");
+ await until(()=>!$("refresh").disabled,"copy settled");
+ const copyTransport=chrome.runtime.sendMessage;let finishPreparation;
+ try{
+  chrome.runtime.sendMessage=async m=>{
+   const response=await copyTransport(m);
+   if(m.type==="ui.targets.prepare"){check(response.ok,"valid initial preparation");return new Promise(resolve=>{finishPreparation=()=>resolve(response)})}
+   return response;
+  };
+  copied="stale preparation sentinel";click("copy");
+  await until(()=>!!finishPreparation,"preparation reply held");
+  chrome.tabs.onUpdated.emit(1,{title:"Alpha"},tabs.get(1));
+  finishPreparation();
+  await until(()=>!$("refresh").disabled&&$("error-code").textContent==="SESSION_HALTED","stale preparation rejected");
+  check(copied==="stale preparation sentinel","invalidated preparation cannot write clipboard");
+  await until(()=>!$("copy").disabled,"fresh view restored");
+ }finally{chrome.runtime.sendMessage=copyTransport}
+ check((await sessions.list())[0].count===0,"stale preparation is not delivery");
+ 
  begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);check($("copy-panel").hidden&&!$("resume").hidden&&$("resume").classList.contains("primary"),"paused contextual actions");check(tabs.get(1).autoDiscardable===true,"pause restore");check(powerCalls.at(-1)==="release","pause power release");
  click("resume");await until(()=>!$("copy").disabled,"resume");
  begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
