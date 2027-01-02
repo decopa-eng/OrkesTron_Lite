@@ -44,8 +44,9 @@ export function configOf(p,language,variant){return {expectedText:p.text,revisio
 
 // Library filters are presentation-only; the editor's identity is managed separately.
 export function filterCommands(library,query,filter="all",language="tr"){
- const q=query.trim().toLocaleLowerCase(language==="en"?"en":"tr");
- const items=library.items.filter(c=>(!q||[c.name,c.code,c.id].some(x=>typeof x==="string"&&x.toLocaleLowerCase(language==="en"?"en":"tr").includes(q)))&&
+ const locale=language==="en"?"en":"tr",trimmed=query.trim();
+ const q=trimmed.toLocaleLowerCase(locale),codeQuery=trimmed.toLowerCase();
+ const items=library.items.filter(c=>(!q||typeof c.name==="string"&&c.name.toLocaleLowerCase(locale).includes(q)||[c.code,c.id].some(x=>typeof x==="string"&&x.toLowerCase().includes(codeQuery)))&&
   (filter==="all"||filter==="builtin"&&c.kind==="builtin"||filter==="custom"&&c.kind==="custom"||
    filter==="favorites"&&library.favorites.includes(c.id)||filter==="recent"&&library.recent.includes(c.id)));
  if(filter==="recent"){const order=new Map(library.recent.map((id,i)=>[id,i]));items.sort((a,b)=>order.get(a.id)-order.get(b.id))}

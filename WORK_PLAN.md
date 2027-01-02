@@ -572,6 +572,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Feature record CI: source 08ff3e0c7f3cbb945ed03854ef9cd3736fed914c, run 53289249771 job 165029668950 SUCCESS, 238/238, fail/skip 0; all UI/performance/package/R09 steps SUCCESS, 20 unchanged and 15 pinned protected files. AUD-03 worker journal: seyrek dizi ve trailing-hole readback hataları, eşit kaynak kopyası Node v22.16.0 önce 1/3, sonra 3/3 PASS; dense own-index/array-length doğrulaması. Kaynak SHA-256 3a253e94f245cee2123fab1e8acf56093132c8569c0173ce93ef851b758bfeaf pinli (16 non-UI audit dosyası). [AUD-03-WORKER-RECORD-07](docs/audit/AUD-03-WORKER-RECORD-07.md). Yerel recovery journal üretime bağlı değil; gerçek saha etkisi doğrulanmadı. 14/42 REVIEWED, 13/42 PARTIAL, 15/42 OPEN; yeni CI açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- Worker journal CI: source 978c6360fbca7c704f1564fa0bfb61845bff2306, run 53289798132 job 165031413525 SUCCESS, 241/241, fail/skip 0; UI/performance/package/R09 all SUCCESS, 19 unchanged and 16 pinned protected files. AUD-04 komut kütüphanesi araması: TR locale sabit ULTIMATE/custom-item kod ve kimlik eşleşmelerini bozuyordu; isimler dil duyarlı, kod/ID dil bağımsız. Git blob eşit yerel Node v22.16.0 test önce 1/3, sonra 3/3 PASS; kaynak/test syntax PASS. [AUD-04-COMMAND-SEARCH-03](docs/audit/AUD-04-COMMAND-SEARCH-03.md). Sadece UI model ve test, mevcut 16 non-UI pin değişmedi. 14/42 REVIEWED, 13/42 PARTIAL, 15/42 OPEN; yeni CI açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
