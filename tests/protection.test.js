@@ -128,3 +128,27 @@ test("R08 manual-only protection drops active ownership after same-chat route ch
   await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
  }
 });
+
+test("R08 unverified power opt-out blocks subsequent bindings until explicit verified enable",async()=>{
+ const f=fixture();await f.bind(1);await f.p.setEnabled(true);
+ const set=f.local.set;let drop=true;
+ f.local.set=async v=>{if(drop&&v[PROTECTION_KEY]?.enabled===false)return;await set(v)};
+ const off=await f.p.setEnabled(false);
+ assert.equal(off.enabled,false);assert.equal(off.powerStatus,"OFF");
+ assert.equal(off.fault,"PROTECTION_STORAGE_ERROR");
+ assert.equal(f.local.db[PROTECTION_KEY].enabled,true);
+ await f.bind(2);assert.equal(f.powerCalls.filter(x=>x==="system").length,1);
+ drop=false;await f.bind(2);
+ assert.equal(f.local.db[PROTECTION_KEY].enabled,false);
+ assert.equal((await f.p.status()).powerStatus,"OFF");
+ assert.equal(f.powerCalls.filter(x=>x==="system").length,1);
+ await f.p.setEnabled(true);
+ assert.equal(f.powerCalls.filter(x=>x==="system").length,2);
+});
+test("R08 queued power opt-in cannot override newer explicit opt-out",async()=>{
+ const f=fixture();await f.bind(1);
+ const on=f.p.setEnabled(true),off=f.p.setEnabled(false);
+ assert.equal((await on).enabled,false);assert.equal((await off).enabled,false);
+ assert.equal(f.local.db[PROTECTION_KEY].enabled,false);
+ assert.ok(!f.powerCalls.includes("system"));
+});

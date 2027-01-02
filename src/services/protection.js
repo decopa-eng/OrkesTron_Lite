@@ -11,10 +11,10 @@ const safeLease=v=>v&&Number.isSafeInteger(v.tabId)&&v.tabId>=0&&typeof v.chatKe
 const equal=(a,b)=>a===b||!!a&&!!b&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
 const read=(area,key)=>area.get(key).then(x=>x[key]);
 export function createProtection({tabs,permissions,power,getPower=()=>power,local,session,sessions,makeId=()=>crypto.randomUUID()}){
- let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null,verifiedCount=0;
+ let tail=Promise.resolve(),ready=false,epoch=null,ledger=null,held=false,powerStatus="OFF",fault=null,verifiedCount=0,powerBlocked=false,powerRevision=0;
  const bindings=new Map();
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next};
- const snapshot=()=>({enabled:ledger?.enabled===true,protectedTabs:verifiedCount,powerStatus,fault});
+ const snapshot=()=>({enabled:ledger?.enabled===true&&!powerBlocked,protectedTabs:verifiedCount,powerStatus,fault});
  async function persist(next){
   let error;try{await local.set({[PROTECTION_KEY]:next})}catch(e){error=e}
   const observed=await read(local,PROTECTION_KEY);
@@ -108,6 +108,8 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   }catch{await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
  }
  async function reconcile(){
+  // Reconcile a previously failed opt-out before honoring any stored preference.
+  if(powerBlocked&&ledger.enabled)await persist({...ledger,enabled:false});
   const state=await sessions.list(),active=new Map(state.filter(isActive).map(s=>[s.chatKey,s]));
   const host=await hasHost();
   let valid=0;verifiedCount=0;
@@ -132,14 +134,14 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
    if(powerStatus==="RELEASE_UNVERIFIED")return snapshot();
   }
   const permitted=await hasPower();
-  if(!ledger.enabled||!valid||!host||!permitted){
+  if(powerBlocked||!ledger.enabled||!valid||!host||!permitted){
    await releasePower();
-   if(!held&&powerStatus!=="RELEASE_UNVERIFIED")powerStatus=ledger.enabled&&!permitted?"UNAVAILABLE":"OFF";
+   if(!held&&powerStatus!=="RELEASE_UNVERIFIED")powerStatus=!powerBlocked&&ledger.enabled&&!permitted?"UNAVAILABLE":"OFF";
   }else if(!held){
    // A native request may take effect before an error reaches JS. Treat it as held
    // until release is acknowledged; otherwise a failed release can be forgotten.
    held=true;
-   try{await getPower().requestKeepAwake("system");powerStatus="REQUESTED"}catch{await releasePower(true);if(!held)powerStatus="UNAVAILABLE"}
+   try{await getPower().requestKeepAwake("system");powerStatus="REQUESTED";if(powerBlocked)await releasePower()}catch{await releasePower(true);if(!held)powerStatus="UNAVAILABLE"}
   }
   return snapshot();
  }
@@ -159,11 +161,17 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
    if(bindings.get(b.chatKey)===b)await acquire(b);
    return reconcile();
   })),
-  setEnabled:value=>serial(()=>guarded(async()=>{
-   if(typeof value!=="boolean")throw Error("INVALID_BOOLEAN");
-   if(value&&!await hasPower()){powerStatus="UNAVAILABLE";return snapshot()}
-   await persist({...ledger,enabled:value});return reconcile();
-  })),
+  setEnabled:value=>{
+   if(typeof value!=="boolean")return serial(()=>guarded(async()=>{throw Error("INVALID_BOOLEAN")}));
+   const revision=++powerRevision;powerBlocked=true;
+   return serial(()=>guarded(async()=>{
+    if(value&&revision===powerRevision&&!await hasPower()){powerStatus="UNAVAILABLE";return snapshot()}
+    const enable=value&&revision===powerRevision;
+    await persist({...ledger,enabled:enable});
+    if(enable&&revision===powerRevision)powerBlocked=false;
+    return reconcile();
+   }));
+  },
   tabChanged:id=>serial(()=>guarded(async()=>{if(!ledger.leases[id]&&![...bindings.values()].some(b=>b.tabId===id))return snapshot();return reconcile()})),
   tabRemoved:id=>serial(()=>guarded(async()=>{
    if(!ledger.leases[id]&&![...bindings.values()].some(b=>b.tabId===id))return snapshot();
