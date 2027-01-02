@@ -321,6 +321,18 @@ if(benchmark.has("records")){
  click("backup-preview");await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="INVALID_BACKUP","English invalid backup");
  check($("error-text").textContent==="Backup is not valid JSON."&&$("backup-apply").disabled,"English specific backup error");
  click("clear-error");click("settings-back");click("settings-appearance");
+ const appearanceTransport=chrome.runtime.sendMessage;
+ const initialTheme=$("theme").value;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.settings.appearance"?Promise.resolve({ok:false,error:"WRITE_UNVERIFIED"}):appearanceTransport(m);
+  change("theme","dark");await until(()=>!$("theme").disabled&&$("error-code").textContent==="WRITE_UNVERIFIED","appearance rejected write");
+  check($("theme").value===initialTheme&&document.documentElement.dataset.theme===initialTheme&&db["ol.settings"].data.preferences.theme===initialTheme,"failed appearance write restores verified preference");
+  click("clear-error");
+  chrome.runtime.sendMessage=async m=>{if(m.type!=="ui.settings.appearance")return appearanceTransport(m);const r=await appearanceTransport(m);check(r.ok,"appearance fixture committed");return {ok:false,error:"WRITE_UNVERIFIED"}};
+  change("theme","dark");await until(()=>!$("theme").disabled&&$("error-code").textContent==="WRITE_UNVERIFIED","appearance lost acknowledgement");
+  check($("theme").value==="dark"&&document.documentElement.dataset.theme==="dark"&&db["ol.settings"].data.preferences.theme==="dark","ambiguous write rereads actual saved preference");
+  click("clear-error");
+ }finally{chrome.runtime.sendMessage=appearanceTransport}
  change("theme","dark");await until(()=>document.documentElement.dataset.theme==="dark"&&!$("start").disabled,"dark theme");
  change("font-scale","1.5");await until(()=>getComputedStyle(document.documentElement).fontSize==="21px"&&!$("start").disabled,"150 percent text");
  $("compact").checked=true;$("compact").dispatchEvent(new Event("change"));await until(()=>document.documentElement.dataset.compact==="true"&&!$("start").disabled,"compact layout");

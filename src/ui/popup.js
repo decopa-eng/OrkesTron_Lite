@@ -279,6 +279,9 @@ function reloadLibraryCommand(){
 function selectCreatedCommand(id){
  editorId=null;$("library-search").value="";$("library-filter").value="all";renderLibrary(false);$("library-command").value=id;loadLibraryForm();
 }
+function renderAppearanceFields(prefs){
+ $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
+}
 async function refresh(){
  viewStale=true;closeBatch();if(backupToken)invalidateBackup();$("live-probe-result").textContent="";
  preview=null;invalidSettings=true;controls();
@@ -287,7 +290,7 @@ async function refresh(){
  try{renderProtection(await api("ui.protection.status"))}catch(e){problem(e)}
  try{const features=await api("ui.features.status");$("auto-feature").checked=features.automatic===true;$("confirmed-feature").checked=features.confirmed===true}catch(e){$("auto-feature").checked=false;$("confirmed-feature").checked=false;problem(e)}
  if(activeArea==="settings"&&settingsCategory==="diagnostic"&&$("diagnostic-panel").open)try{renderDiagnostics(await api("ui.diagnostics.status"))}catch(e){problem(e)}
- $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
+ renderAppearanceFields(prefs);
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
 
  let data;discoveryFailed=false;
@@ -340,7 +343,7 @@ for(const name of settingsCategories)bind("settings-"+name,"click",()=>settingsC
 bind("settings-back","click",()=>settingsCategoryView(null));
 bind("defaults-edit","click",openDefaultTarget);
 const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
-for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
+for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(async()=>{try{await api("ui.settings.appearance",{appearance:{[key]:value}})}catch(e){if(latestPrefs)renderAppearanceFields(latestPrefs);try{await refresh()}catch{/* Keep the last verified controls and the original write error. */}throw e}})});
 bind("auto-feature","change",()=>{const enabled=$("auto-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin otomatik gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("auto-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("auto-feature").checked=false;throw Error("PERMISSION_DENIED")}try{await api("ui.features.set",{enabled,confirmed:enabled})}catch(e){$("auto-feature").checked=false;throw e}})});
 bind("confirmed-feature","change",()=>{const enabled=$("confirmed-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin onaylı gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("confirmed-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("confirmed-feature").checked=false;throw Error("PERMISSION_DENIED")}try{await api("ui.features.confirmedSet",{enabled,confirmed:enabled})}catch(e){$("confirmed-feature").checked=false;throw e}})});
 bind("system-awake","change",()=>{const enabled=$("system-awake").checked;let permission;try{permission=enabled?chrome.permissions.request({permissions:["power"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("system-awake").checked=false;throw Error("PERMISSION_DENIED")}renderProtection(await api("ui.protection.set",{enabled}))},{reload:false})});

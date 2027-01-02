@@ -87,3 +87,5 @@ RELEASE_READY=false.
 [AUD-01-LOCAL-GROUP-04](AUD-01-LOCAL-GROUP-04.md): üç ek yerel kaynak/test eşlemesi; Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). 22/42 REVIEWED, 7/42 PARTIAL, 13/42 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-05](AUD-01-LOCAL-GROUP-05.md): üç statik UI kaynağı incelemesi, 170 ID / 341 locale / mevcut 66 layout sahnesi ve R09_A11Y CI 53292483071 PASS. 25/42 REVIEWED, 6/42 PARTIAL, 11/42 OPEN; native Edge ve dinamik popup/IPC ayrı. RELEASE_READY=false.
+
+[AUD-04-APPEARANCE-RECOVERY-06](AUD-04-APPEARANCE-RECOVERY-06.md): görünüm yazım hatası sonrası doğrulanmış kontrol/gerçek kayıt uzlaştırması; iki Chromium regresyonu, yeni CI açık. Popup PARTIAL; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN. RELEASE_READY=false.

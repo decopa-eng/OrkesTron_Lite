@@ -586,6 +586,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - [AUD-01 yerel grup 05](docs/audit/AUD-01-LOCAL-GROUP-05.md): popup.html/popup.css/locale.js kaynak/test eşlemesi tamamlandı. 170 ID, 341 locale, eksik statik referans/duplicate 0; mevcut CI 53292483071 247/247 ve 66 layout sahnesi/R09_A11Y PASS. Üretim kaynak/test değişmedi, gereksiz CI tekrar edilmedi. 25/42 REVIEWED, 6/42 PARTIAL, 11/42 OPEN; dinamik popup/IPC ve native Edge ayrı; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- AUD-04 görünüm ayarı başarısız yazımda kontrol seçimi eski doğrulanmış değere dönmüyordu; mevcut refresh ile gerçek kayıt yeniden okunur, özgün hata korunur. [AUD-04-APPEARANCE-RECOVERY-06](docs/audit/AUD-04-APPEARANCE-RECOVERY-06.md); iki Chromium regresyonu eklendi, CI açık. Üretim değişikliği UI ile sınırlı; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN; 247/247 son CI, 35/73 AC, 7/12 paket ve RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
