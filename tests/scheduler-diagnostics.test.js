@@ -93,3 +93,27 @@ test("R08 diagnostics preference and clear require durable readback, including l
  mode="ok";
  assert.deepEqual(await d.setEnabled(false),{enabled:false,count:0});
 });
+
+test("R08 failed diagnostic opt-out fences further detail until verified explicit opt-in",async()=>{
+ const key="ol.diagnostics.v1",db={};let mode="ok",now=100000;
+ const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(mode!=="drop")Object.assign(db,structuredClone(v))}};
+ const d=createDiagnostics({area,version:"x",clock:()=>now});
+ await d.setEnabled(true);await d.record("READY",{detail:true});
+ mode="drop";assert.equal((await d.setEnabled(false)).unavailable,true);
+ now+=61000;await d.record("PAUSED",{detail:true});
+ assert.deepEqual(db[key].events.map(e=>e.code),["READY"]);
+ mode="ok";await d.record("STOPPED",{detail:true});
+ assert.deepEqual(db[key].events.map(e=>e.code),["READY"]);assert.equal(db[key].enabled,false);
+ await d.record("CONNECTION_LOST");
+ assert.deepEqual(db[key].events.map(e=>e.code),["READY","CONNECTION_LOST"]);
+ await d.setEnabled(true);await d.record("COMPLETE",{detail:true});
+ assert.deepEqual(db[key].events.map(e=>e.code),["READY","CONNECTION_LOST","COMPLETE"]);
+});
+test("R08 newer diagnostic opt-out fences a queued opt-in",async()=>{
+ const db={},key="ol.diagnostics.v1";
+ const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+ const d=createDiagnostics({area,version:"x",clock:()=>100000});
+ const enable=d.setEnabled(true),detail=d.record("READY",{detail:true}),disable=d.setEnabled(false);
+ assert.equal((await enable).enabled,false);await detail;
+ assert.deepEqual(await disable,{enabled:false,count:0});assert.deepEqual(db[key].events,[]);
+});

@@ -4,12 +4,13 @@ const CODES=new Set(["SCHEDULER_UNAVAILABLE","STATE_UNAVAILABLE","SETTINGS_UNAVA
 const valid=e=>e&&Object.keys(e).length===2&&CODES.has(e.code)&&Number.isSafeInteger(e.at)&&e.at>=0;
 const size=v=>new TextEncoder().encode(JSON.stringify(v)).length;
 export function createDiagnostics({area,version,clock=()=>Date.now()}){
- let tail=Promise.resolve();
+ // Local privacy fence: an unverified preference change cannot enable detail.
+ let tail=Promise.resolve(),detailBlocked=false,preferenceEpoch=0;
  const serial=fn=>{const r=tail.then(fn);tail=r.catch(()=>{});return r};
  async function load(){
   const raw=(await area.get(KEY))[KEY],now=clock();
   if(!Number.isSafeInteger(now)||now<0)throw Error("DIAGNOSTICS_UNAVAILABLE");
-  const enabled=raw?.enabled===true;
+  const enabled=raw?.enabled===true&&!detailBlocked;
   const events=Array.isArray(raw?.events)?raw.events.slice(-MAX_EVENTS).filter(e=>valid(e)&&e.at<=now&&now-e.at<MAX_AGE_MS).map(e=>({code:e.code,at:e.at})):[];
   const v={enabled,events};if(raw!==undefined&&JSON.stringify(raw)!==JSON.stringify(v))await save(v);
   return v;
@@ -23,7 +24,7 @@ export function createDiagnostics({area,version,clock=()=>Date.now()}){
    !v.events.every((e,i)=>valid(actual.events[i])&&actual.events[i].code===e.code&&actual.events[i].at===e.at))throw failure??Error("DIAGNOSTICS_UNAVAILABLE");
   return v;
  }
- async function append(codes){if(!codes.length)return;const v=await load(),at=clock(),before=v.events.length;for(const [code,detail] of codes){if(!CODES.has(code)||detail&&!v.enabled||v.events.some(e=>e.code===code&&at-e.at<60000))continue;v.events.push({code,at})}if(v.events.length!==before)await save(v)}
+ async function append(codes){if(!codes.length)return;const v=await load(),at=clock(),before=v.events.length;for(const [code,detail] of codes){if(!CODES.has(code)||detail&&(!v.enabled||detailBlocked)||v.events.some(e=>e.code===code&&at-e.at<60000))continue;v.events.push({code,at})}if(v.events.length!==before)await save(v)}
  async function safe(fn){try{return await fn()}catch{return {enabled:false,events:[],unavailable:true}}}
  return {
   record:(code,{detail=false}={})=>serial(()=>safe(async()=>{
@@ -40,7 +41,16 @@ export function createDiagnostics({area,version,clock=()=>Date.now()}){
    await append(codes);
   })),
   status:()=>serial(()=>safe(async()=>{const v=await load();return {enabled:v.enabled,count:v.events.length}})),
-  setEnabled:enabled=>serial(()=>safe(async()=>{if(typeof enabled!=="boolean")throw Error("INVALID_BOOLEAN");const v=await load();v.enabled=enabled;await save(v);return {enabled,count:v.events.length}})),
+  setEnabled:enabled=>{
+   if(typeof enabled!=="boolean")return serial(()=>safe(async()=>{throw Error("INVALID_BOOLEAN")}));
+   const epoch=++preferenceEpoch;detailBlocked=true;
+   return serial(()=>safe(async()=>{
+    const v=await load();v.enabled=enabled&&epoch===preferenceEpoch;
+    await save(v);
+    if(epoch===preferenceEpoch&&v.enabled)detailBlocked=false;
+    return {enabled:v.enabled&&!detailBlocked,count:v.events.length};
+   }));
+  },
   clear:()=>serial(()=>safe(async()=>{const v=await load();await save({enabled:v.enabled,events:[]});return {enabled:v.enabled,count:0}})),
   export:()=>serial(()=>safe(async()=>{const v=await load();return {version,events:v.events.map(e=>({code:e.code,at:e.at}))}}))
  };
