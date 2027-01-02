@@ -177,3 +177,7 @@ Gerçek otomatik mekanizma kabulü gelene kadar üretim background yeni coordina
 ## Otomatik devir yerel işlem sınırı
 
 `handoffSample`: iki taze aynı belge/turn metadata örneği ve saat/güvenli durum; kota/bilinmeyen limit reddi. `handoffReceipt`: exact master/devir/source/candidate/document/scope ve bağlam yöntemi metadata sözleşmesi; biçim doğrulaması gerçek bağlam kanıtı değildir. `reserveAutoRolloverFixture` mevcut policy ile manual override olmadan tek durable pending, `transferAutoRolloverFixture` tek kullanımlık ticket ve mevcut atomik store aktarımı; toplam korunur, yeni segment PAUSED. Yalnız syntheticEvidence + syntheticContinuation; üretim, runtime ve gerçek provider adapter bağlı değil. Gerçek yeni sohbet ve bağlam aktarımı doğrulanmadı.
+
+### Bağımsız onaylı gönderim kapısı
+
+Onaylı canlı gönderim de `ol.features.confirmed.v1` ile varsayılan kapalı; otomatik `ol.features.v1` kaydı ayrı. Dinamik session/live-send/target capability ve grant kontrolü, mode-specific revoke; hazır/bekleyen oturum güvenli pause/uncertain, yeniden etkinleştirme otomatik rearm değil. Runtime ve UI ayrı açık teyit. Yazılı uygunluk ve gerçek saha açık; otomatik devir fixture-only.
