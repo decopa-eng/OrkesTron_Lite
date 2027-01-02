@@ -185,3 +185,7 @@ Onaylı canlı gönderim de `ol.features.confirmed.v1` ile varsayılan kapalı; 
 ## R08 güvenli worker sınırı ve arka plan
 
 `worker-boundary.js` browser-session metadata journal ve epoch-monotonic clock hazırlığı. Yalnız doğrulanmış pozitif count ile WAITING/READY, exact checkpoint/scope/document/turn, checked consume before mutation; in-flight grant veya metin saklanmaz. Henüz production restore bağlanmadı; worker yeniden kurulumunda mevcut güvenli pause korunur. Pinned automatic lease normal tab switch sonrası aynı belge/turn ile devam edebilir; ilk arm ve confirmed grant etkin tab ister, kullanıcı arayüzü veya sekme aktivasyonu zorlanmaz. Gerçek Edge davranışı açık.
+
+## R09 — UI/UX sunum katmanı (onaylı plan, henüz uygulanmadı)
+
+- [Precision Graphite V2.0](ui/PRECISION-GRAPHITE-V2.md), [uygulama planı](ui/R09-UI-WORK-PLAN.md), [DOM başlangıç envanteri](ui/R09-UI-INVENTORY.md). Ortak popup/side panel/standalone kabuk, üç çalışma alanı, dar/geniş yerleşim. UI mevcut v1 mesaj sözleşmesinin tüketicisi; core, services, provider, storage/manifest ve güvenlik motoru korunur. Durum kaynağı servis, görünüm geçişi arming değildir; global stop, açık onay, exact preview ve backup/devir token korunur. Yeni izin/bağımlılık/şema yok. Önceki bölümler tarihsel uygulama aşamalarını anlatır; R09 canlı yetki veya otomatik devir eklemez.
