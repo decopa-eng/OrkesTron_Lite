@@ -109,7 +109,13 @@ if(benchmark.has("records")){
  change("chat-filter","all");
  navigate("sessions");const originalNavSend=chrome.runtime.sendMessage;let navMessages=0;
  chrome.runtime.sendMessage=m=>{navMessages++;return originalNavSend(m)};
- try{navigate("commands");navigate("settings");navigate("sessions");check(navMessages===0,"navigation is presentation only")}finally{chrome.runtime.sendMessage=originalNavSend}
+ try{
+  begin();click("nav-commands");navigate("commands");record("openCommands",1);
+  begin();click("nav-settings");navigate("settings");record("openSettings",1);
+  navigate("sessions");
+  begin();click("nav-commands");click("nav-builder");check(!$("builder-panel").hidden&&$("commands-panel").hidden,"builder from sessions");record("openBuilder",2);
+  click("nav-library");navigate("sessions");check(navMessages===0,"navigation is presentation only")
+ }finally{chrome.runtime.sendMessage=originalNavSend}
  click("select-all");check($("selection-count").textContent==="2 seçili","nav selection initial");check(!$("batch-toolbar").hidden,"contextual batch actions");
  change("chat-filter","attention");check($("selection-count").textContent==="0 seçili"&&$("batch-toolbar").hidden,"state filter prunes hidden selection");
  change("chat-filter","all");click("select-all");
@@ -203,7 +209,7 @@ if(benchmark.has("records")){
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
  navigate("settings");click("settings-protection");$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");navigate("sessions");
- click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");
+ begin();click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");record("copyReady",1);
  check((await sessions.list())[0].count===0,"copy is not delivery");
  await until(()=>!$("refresh").disabled,"copy settled");
  const copyTransport=chrome.runtime.sendMessage;let finishPreparation;
@@ -226,6 +232,8 @@ if(benchmark.has("records")){
  begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);check($("copy-panel").hidden&&!$("resume").hidden&&$("resume").classList.contains("primary"),"paused contextual actions");check(tabs.get(1).autoDiscardable===true,"pause restore");check(powerCalls.at(-1)==="release","pause power release");
  click("resume");await until(()=>!$("copy").disabled,"resume");
  begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
+ focused=null;begin();actions++;[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="focus:"+key).click();
+ await until(()=>focused===1&&!$("copy").disabled,"list row focus");record("listFocus",1);
  const stopTransport=chrome.runtime.sendMessage;
  try{
   chrome.runtime.sendMessage=m=>m.type==="ui.sessions.emergencyStop"?Promise.resolve({ok:false,error:"CONNECTION_LOST"}):stopTransport(m);
@@ -248,7 +256,12 @@ if(benchmark.has("records")){
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");
- const details=$("reset").closest("details");details.open=true;click("set-defaults");
+ const details=$("reset").closest("details");details.open=false;
+ const oldDelay=$("delay").value;const newDelay=oldDelay==="7"?"8":"7";
+ begin();actions++;details.querySelector("summary").click();check(details.open,"target advanced open");
+ change("delay",newDelay);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.delaySeconds===Number(newDelay),"target advanced saved");record("targetSettings",2);
+ change("delay",oldDelay);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.delaySeconds===Number(oldDelay),"target advanced restored");
+ click("set-defaults");
  await until(()=>!$("start").disabled&&db["ol.settings"].data.preferences.defaults.turnLimit===51,"set defaults");
  details.open=false;
  const chooseBeta=()=>[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:chatgpt:"+B);
@@ -261,7 +274,9 @@ if(benchmark.has("records")){
  click("batch-copy");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===52,"bulk copy");record("bulkApply",3);
  const alpha=[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:"+key);alpha.click();await until(()=>!$("start").disabled&&$("target-heading").textContent==="Alpha","restore Alpha");
  check(document.querySelectorAll("main").length===1,"single dashboard");ux.mainScreens=1;
- check(!$("error").hidden,"persistent error until dismissal");click("clear-error");check($("error").hidden,"explicit error dismissal");
+ check(!$("error").hidden,"persistent error until dismissal");const errorDetails=$("error").querySelector("details");errorDetails.open=false;
+ begin();actions++;errorDetails.querySelector("summary").click();check(errorDetails.open&&$("error-text").textContent&&$("error-code").textContent,"error reason and technical code");record("errorReason",1);
+ click("clear-error");check($("error").hidden,"explicit error dismissal");
  document.documentElement.dataset.ux=JSON.stringify(ux);
  navigate("commands");
  check(!$("commands-panel").hidden&&$("builder-panel").hidden,"library workspace default");
@@ -406,7 +421,7 @@ if(benchmark.has("records")){
   tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
  // Two independent UI instances sharing the synthetic authoritative backend.
- const peer=document.createElement("iframe");peer.style.cssText="width:1000px;height:900px;position:absolute;left:-12000px;border:0";document.body.append(peer);
+ const peer=document.createElement("iframe");peer.style.cssText="width:320px;height:900px;position:absolute;left:-12000px;border:0";document.body.append(peer);
  try{
   const source=(await (await fetch("/src/ui/popup.html")).text()).replace('href="popup.css"','href="/src/ui/popup.css"').replace('<script type="module" src="popup.js"></script>',"");
   peer.srcdoc=source;
@@ -417,10 +432,16 @@ if(benchmark.has("records")){
   pw.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event()};
   pw.chrome.permissions={onRemoved:event(),onAdded:event()};
   pw.confirm=()=>true;
+  let peerCopied=null;Object.defineProperty(pw.navigator,"clipboard",{configurable:true,value:{async writeText(text){peerCopied=text}}});
   const script=pd.createElement("script");script.type="module";script.src="/src/ui/popup.js";pd.body.append(script);
   await until(()=>!pe("start").disabled&&pe("preview").value.length>0&&pe("target-heading").textContent==="Alpha","peer initialized");
   click("start");await until(()=>!$("copy").disabled,"first view ready");
   pe("refresh").click();await until(()=>!pe("copy").disabled,"peer observes same session");
+  check(pw.innerWidth===320&&pe("sessions-view").dataset.detail!=="true"&&pw.getComputedStyle(pe("target-panel")).display==="none","narrow peer list initial");
+  begin();actions++;[...pe("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:"+key).click();
+  await until(()=>pe("sessions-view").dataset.detail==="true"&&!pe("copy").disabled&&pe("target-heading").textContent==="Alpha","narrow detail opens");
+  actions++;pe("copy").click();await until(()=>peerCopied!==null&&!pe("refresh").disabled,"narrow copy complete");
+  check(peerCopied==="  Türkçe 😀\r\nSatır\n"&&db["ol.settings"].data.checkpoints[key].count===0,"narrow exact clipboard and zero delivery");record("listDetailCopy",2);
   pe("emergency").click();await until(()=>pe("stop-state").dataset.state==="verified"&&!pe("refresh").disabled,"peer stop acknowledged");
   check(db["ol.settings"].data.checkpoints[key].session.phase==="STOPPED","peer stop authoritative");
   check(!$("copy").disabled,"stale first view retained for regression");
@@ -468,5 +489,6 @@ if(benchmark.has("records")){
  await until(()=>!$("refresh").disabled,"confirmed UI ready");click("refresh");
  await until(()=>$("live-send").disabled&&db["ol.settings"].data.checkpoints[key].count===1,"confirmed exactly once");
  check(attempts===1,"confirmed one approved send");
+ document.documentElement.dataset.ux=JSON.stringify(ux);
  result.textContent="PASS";
 }catch(e){result.textContent="FAIL: "+e.message}
