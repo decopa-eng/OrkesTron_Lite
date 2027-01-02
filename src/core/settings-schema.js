@@ -43,7 +43,7 @@ function dictionary(v, key, value, max) {
 }
 function ids(v, max) {
   if (!Array.isArray(v) || v.length > max) fail("INVALID_COLLECTION");
-  const r=v.map(commandId); if(new Set(r).size!==r.length) fail("DUPLICATE_COMMAND"); return r;
+  const r=Array.from(v,(id,i)=>{if(!Object.hasOwn(v,i))fail("INVALID_COLLECTION");return commandId(id)}); if(new Set(r).size!==r.length) fail("DUPLICATE_COMMAND"); return r;
 }
 function command(v,id) {
   exact(v,["name","text"]); if(!CUSTOM.test(id)) fail("INVALID_COMMAND");

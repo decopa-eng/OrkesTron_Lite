@@ -42,7 +42,7 @@ function validate(input){
  if(!input||typeof input!=="object"||Array.isArray(input)||![Object.prototype,null].includes(Object.getPrototypeOf(input))||Object.keys(input).length!==FIELDS.length||!FIELDS.every(k=>Object.hasOwn(input,k)))throw Error("INVALID_BUILDER");
  const {language,task,depth,principles,report,extra}=input;
  if(!["tr","en"].includes(language)||typeof task!=="string"||!Object.hasOwn(TASKS,task)||typeof depth!=="string"||!Object.hasOwn(DEPTHS,depth)||typeof report!=="string"||!Object.hasOwn(REPORTS,report))throw Error("INVALID_CHOICE");
- if(!Array.isArray(principles)||principles.length>ORDER.length||principles.some(x=>typeof x!=="string"||!ORDER.includes(x))||new Set(principles).size!==principles.length)throw Error("INVALID_BUILDER");
+ if(!Array.isArray(principles)||principles.length>ORDER.length||Array.from(principles).some((x,i)=>!Object.hasOwn(principles,i)||typeof x!=="string"||!ORDER.includes(x))||new Set(principles).size!==principles.length)throw Error("INVALID_BUILDER");
  if(typeof extra!=="string")throw Error("INVALID_TEXT");
  if(extra.length>MAX_PROMPT_LENGTH)throw Error("PROMPT_TOO_LONG");
  return {language,task,depth,principles:ORDER.filter(x=>principles.includes(x)),report,extra};

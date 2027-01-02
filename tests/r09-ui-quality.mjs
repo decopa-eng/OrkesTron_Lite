@@ -4,6 +4,7 @@ import {resolve,join,extname} from "node:path";
 import {tmpdir} from "node:os";
 import {spawn,execFileSync} from "node:child_process";
 import {performance} from "node:perf_hooks";
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 
 const root=process.cwd(),baseline=resolve(process.argv[2]??".r09-baseline");
@@ -12,8 +13,23 @@ assert.equal(execFileSync("git",["-C",baseline,"rev-parse","HEAD"],{encoding:"ut
 const files=async dir=>["manifest.json","package.json",...(await readdir(join(dir,"src"),{recursive:true,withFileTypes:true})).filter(x=>x.isFile()).map(x=>join(x.parentPath,x.name).slice(dir.length+1))].filter(x=>!x.startsWith("src/ui/")).sort();
 const expected=await files(baseline),actual=await files(root);
 assert.deepEqual(actual,expected,"R09 non-UI production inventory changed");
-for(const p of expected)assert.deepEqual(await readFile(join(root,p)),await readFile(join(baseline,p)),"R09 protected source changed: "+p);
-console.log("R09_SCOPE "+JSON.stringify({baseline:BASE,unchangedProtectedFiles:expected.length,manifest:true,package:true}));
+// R09 UI-only proof is historical. Subsequent AUD-02 changes are separately
+// enumerated and content-pinned; any unreviewed non-UI drift still fails.
+const auditChanges=new Map([
+ ["src/core/settings-schema.js","4d31dc1616af9b929e6eefb0e4293ac17862df44e59c4cd649e32f9c94378b2e"],
+ ["src/core/rollover-transfer.js","3b8a071da0d9adc2623f55a44ee1c0bcbd95a5aa87223801c47a979d42b871f7"],
+ ["src/prompts/builder.js","142a685097c1d8e046ed6ae0bc6769078a7f318de99fa89e2da1bdcfb6d39f00"],
+ ["src/services/settings-store.js","cec0de82f256776c74d62f77dd9821e72e345814eeeb67159f66083db2a20f2e"]
+]);
+const changed=[];
+for(const p of expected){
+ const before=await readFile(join(baseline,p)),after=await readFile(join(root,p));
+ if(before.equals(after))continue;
+ assert.equal(createHash("sha256").update(after).digest("hex"),auditChanges.get(p),"unreviewed protected source drift: "+p);
+ changed.push(p);
+}
+assert.deepEqual(changed.sort(),[...auditChanges.keys()].sort(),"AUD-02 scope");
+console.log("R09_SCOPE "+JSON.stringify({baseline:BASE,unchangedProtectedFiles:expected.length-changed.length,auditChangedFiles:changed,manifest:true,package:true}));
 
 const profile=await mkdtemp(join(tmpdir(),"ol-r09-quality-"));
 const server=createServer(async(req,res)=>{

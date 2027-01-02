@@ -7,7 +7,7 @@ const scopeOk=s=>s==="normal"||typeof s==="string"&&/^g-p-[0-9a-zA-Z_-]{1,128}$/
 const keyOk=k=>typeof k==="string"&&KEY.test(k);
 const check=(v,code="INVALID_ROLLOVER")=>{if(!v)sessionError(code)};
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
-const validKeys=v=>Array.isArray(v)&&v.length<=MAX_CHAIN&&v.every(keyOk)&&new Set(v).size===v.length;
+const validKeys=v=>Array.isArray(v)&&v.length<=MAX_CHAIN&&Array.from(v).every((k,i)=>Object.hasOwn(v,i)&&keyOk(k))&&new Set(v).size===v.length;
 export function transferRecord(v,cp){
  check(exact(v,["history","pending","scope"])&&scopeOk(v.scope)&&validKeys(v.history)&&!v.history.includes(cp.chatKey)&&v.history.length===cp.segment.index-1);
  const p=v.pending;
