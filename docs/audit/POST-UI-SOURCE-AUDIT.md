@@ -1,6 +1,6 @@
 # UI sonrası uçtan uca kaynak denetimi — OLP-AUD-001
 
-Durum: **AUD-01 PAUSED_FOR_UI_FIELD_FIX**. RC.4 toolbar popup düzeltmesi 0f038c6 CI 53248054892 yerel PASS; RC.5 pinned paketleme/teslim ve native Edge readback açık. Yeni başlangıç teslimden sonra sabitlenecek. 02.01.2027 kullanıcı talebi ve devam talimatı. R09 yerel arayüz kabulü ve RC.4 teslimi tamamlandı; gerçek saha bağımsız açık. Sabit başlangıç kaynak/test SHA `33c0e890c7d9b857c71a13b45f247fdd3988eb61`, CI 53246099081, RC.4 artifact 18445480233. Kaynak envanteri sabitlendi; fonksiyon/çağrı/kabul eşlemesi ve satır incelemesi açık. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
+Durum: **AUD-01 IN_PROGRESS**. 02.01.2027 kullanıcı talebi ve devam talimatı. RC.5 yerel teslimi doğrulandı; native Edge popup ve saha açık. Sabit kaynak/test SHA `0f038c66374df9369d1f5d351249b83ce5b3cc77`, CI 53248054892, artifact 18445846106. Doğrulanmış iç ZIP üzerinde [AST envanteri](AUD-01-RC5-INVENTORY.md): 37 JS, 1109 function-like node, 68 internal import edge; sözdizimi, eksik import ve modül çevrimi 0. Fonksiyon davranışı, çağrı/kabul eşlemesi ve satır incelemesi açık. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
 
 ## Amaç ve sınırlar
 
@@ -29,11 +29,11 @@ Kullanıcının 02.01.2027 ek hedefi: uygunluğu ve gerçek çalışma kabulü d
 
 Her dilimde: oku → kusuru ve etkisini kanıtla → en küçük sağlam düzeltmeyi uygula → gerekli hedefli test → bütünleşik regresyon yalnız anlamlı kaynak grubu sonunda. Önceki CI kanıtı yalnız değişmeyen sözleşmede yeniden kullanılır. Uygulanmamış/engelli özellik PASS sayılmaz; üretim kullanımı ancak uygun yetki ve gerçek saha kabulüyle değerlendirilir. Kullanıcıya kısa yüzde, gerçek kapanan AC, kaynak SHA, kanıt, açık engel raporlanır. **Başarı hedefi**: kapsam defterinde tüm mevcut kaynak ve fonksiyonların incelenmiş/kanıtlı durumu, gerekli düzeltmeler, bilinen kritik/yüksek yerel açık sıfır, tüm zorunlu testler başarılı; mutlak hatasızlık iddiası yok.
 
-## Başlangıç envanteri (plan hazırlama anındaki SHA; başlangıçta yeniden sabitle)
+## Başlangıç envanteri
 
-Kaynak: `33c0e890c7d9b857c71a13b45f247fdd3988eb61` (AUD-01 sabit başlangıç; mevcut HEAD ile 67 kaynak/test/package/ci blob ve mode eşit). 42 üretim/kök yapılandırma dosyası (40 src, manifest ve package). İkon ikili varlık bütünlük/başvuru denetimine tabidir. Testler, CI ve kabul belgeleri destekleyici kanıt olarak ayrıca incelenecektir. Bu envanter okuma/denetim tamamlandığı anlamına gelmez.
+Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; HEAD ile 67 kaynak/test/package/CI blob ve mode eşit). 42 kaynak ve yapılandırma dosyası. Sözdizimi envanteri davranış kabulü değildir. Test ve CI destekleyici kanıtları ayrıca incelenir.
 
-| Dosya | Bayt | Başlangıç durum |
+| Dosya | Bayt | Davranış denetimi |
 |---|---:|---|
 | `manifest.json` | 928 | OPEN |
 | `package.json` | 132 | OPEN |
@@ -73,9 +73,9 @@ Kaynak: `33c0e890c7d9b857c71a13b45f247fdd3988eb61` (AUD-01 sabit başlangıç; m
 | `src/ui/icon48.png` | 9332 | OPEN |
 | `src/ui/locale.js` | 22960 | OPEN |
 | `src/ui/model.js` | 3839 | OPEN |
-| `src/ui/popup.css` | 11725 | OPEN |
+| `src/ui/popup.css` | 12081 | OPEN |
 | `src/ui/popup.html` | 16867 | OPEN |
-| `src/ui/popup.js` | 57241 | OPEN |
-| `src/ui/presentation.js` | 703 | OPEN |
+| `src/ui/popup.js` | 57296 | OPEN |
+| `src/ui/presentation.js` | 1181 | OPEN |
 
 RELEASE_READY=false.
