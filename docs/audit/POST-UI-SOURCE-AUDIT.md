@@ -12,6 +12,10 @@ Deneysel/kapalı özellikler **varsayılan kapalı** kalır. Mevcut yetki, güve
 
 Kullanıcının 02.01.2027 ek hedefi: uygunluğu ve gerçek çalışma kabulü doğrulanan özellikler için gelecekte bir ajana bağımlılık olmadan mevcut kullanıcı kontrolleriyle yönetim. Mevcut kaynakta onaylı gönderim ve otomatik devam ayrı deneysel tercihlerdir; otomatik devir UNAVAILABLE, üretim recovery bağlı değil. Bunlar aynı kabul düzeyinde değildir. Denetim, mevcut tercihin doğru durum/izin/readback/revoke sözleşmesini ve belgelenmiş kullanım sınırlarını doğrular; yeni aktivasyon yolu veya yetki atlatma oluşturmaz, kapalı özellikleri açmaz. Yazılı yetki ve platform uygunluğu ayrı teyit edilmeden gerçek ortamda test/etkinleştirme yapılmaz.
 
+## Otomatik sohbet devri — isteğe bağlı işlev
+
+02.01.2027 kullanıcı netleştirmesi: otomatik sohbet devri zorunlu kullanım veya tek başına zorunlu yayın kapısı değildir; ancak ürün kapsamından çıkarılmamalı, uygunluğu doğrulanıp sunulduğunda doğru çalışmalıdır. Varsayılan kapalı; manuel kullanım otomatik devre bağımlı değildir. Mevcut T07-14/16–20, T08-07, T12-06 ve P0-03–07 kanıt durumları korunur, yeni AC sayacı yoktur. Denetimde mevcut yerel politika, veri bütünlüğü, kapsam, bağlam, sayaç, iptal ve kesinti sözleşmeleri incelenir. Gerçek otomatik devir halen UNAVAILABLE; sağlayıcı mekanizması, gerekli yetki/izin ve saha doğrulaması eksiktir. Bunlar sağlanmadan çalışıyor veya kullanıma hazır olarak beyan edilmez; yetki/güvenlik/kota sınırları değişmez. Uygun ve kabul edilmiş özelliklerin kullanıcı tarafından bağımsız yönetimi hedefi korunur.
+
 ## Sıralı iş paketleri
 
 | Dilim | İş | Bitirme kanıtı |
