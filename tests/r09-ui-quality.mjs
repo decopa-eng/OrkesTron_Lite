@@ -137,6 +137,7 @@ try{
   await client.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
   await client.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
   assert.equal(await evaluate("document.activeElement.id"),"workspace-content","native skip target");
+  assert.equal(await evaluate(`(()=>{const mark=document.querySelector(".orbit-mark"),r=mark?.getBoundingClientRect();return !!mark&&mark.getAttribute("aria-hidden")==="true"&&mark.getAttribute("focusable")==="false"&&r.width>=24&&r.height>=24})()`),true,"decorative ORBIT brand is visible without adding a focus target");
   const checks=[];
   for(const theme of ["light","dark"]){
    await client.call("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:theme},{name:"forced-colors",value:"none"},{name:"prefers-reduced-motion",value:"no-preference"}]});
@@ -148,11 +149,16 @@ try{
      const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
     }
-    return [["--text","--canvas",4.5],["--text","--surface",4.5],["--muted","--surface",4.5],["--muted","--canvas",4.5],["--primary-text","--primary",4.5],["--link","--surface",4.5],["--link","--selected",4.5],["--text","--selected",4.5],["--danger","--surface",4.5],["--waiting","--surface",4.5],["--success","--surface",4.5],["--border","--surface",3],["--focus","--surface",3],["--focus","--canvas",3]].map(([fg,bg,min])=>{
+    const original=[["--text","--canvas",4.5],["--text","--surface",4.5],["--muted","--surface",4.5],["--muted","--canvas",4.5],["--primary-text","--primary",4.5],["--link","--surface",4.5],["--link","--selected",4.5],["--text","--selected",4.5],["--danger","--surface",4.5],["--waiting","--surface",4.5],["--success","--surface",4.5],["--border","--surface",3],["--focus","--surface",3],["--focus","--canvas",3]];
+    const orbit=["--text","--secondary","--muted","--link","--brand","--success","--waiting","--danger","--border","--focus"].flatMap(fg=>["--canvas","--surface","--raised","--selected","--input"].map(bg=>[fg,bg,["--border","--focus"].includes(fg)?3:4.5]));
+    orbit.push(["--primary-text","--primary",4.5]);
+    const pairs=[...new Map([...original,...orbit,["--primary-text","--primary-hover",4.5]].map(p=>[p.slice(0,2).join("/"),p])).values()];
+    return pairs.map(([fg,bg,min])=>{
       const a=lum(css.getPropertyValue(fg)),b=lum(css.getPropertyValue(bg));
       return {fg,bg,min,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
     });
    })()`);
+   assert.ok(pairs.length>=52,"ORBIT semantic color matrix");
    for(const p of pairs)assert.ok(p.ratio>=p.min,theme+" contrast "+JSON.stringify(p));
    checks.push({theme,pairs:pairs.map(p=>({...p,ratio:Number(p.ratio.toFixed(2))}))});
    await evaluate("window.scrollTo(0,0);document.activeElement.blur();true");
