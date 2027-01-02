@@ -170,10 +170,10 @@ test("T07-11 automatic queue isolates a failed target, rotates ready targets, an
  a.cancel();gates.get("chatgpt:3").reject(Error("canceled"));gates.get("chatgpt:1").reject(Error("canceled"));await a.settled();
  assert.deepEqual(faults,["chatgpt:2"]);assert.equal(a.size(),0);
 });
-test("T07-11 revoked automatic job cannot race rearming the same master",async()=>{
+test("T07-11 revoked automatic job cannot race rearming the same master",{timeout:10000},async()=>{
  let release,entered;const gate=new Promise(r=>release=r),ready=new Promise(r=>entered=r);
  const f=await fixture({auto:true,onNative:action=>{if(action==="sample"&&f.calls.length>1){entered();return gate}}});
- const a=autoFor(f);await a.arm(armConfig(f));await a.pump();await ready;
+ const a=autoFor(f);await a.arm(armConfig(f));assert.equal((await a.pump()).started,1,"expected native observation to start");await ready;
  a.cancel(key,f.session.id);
  await assert.rejects(a.arm(armConfig(f)),/INVALID_TRANSITION/);
  await a.settled();release();

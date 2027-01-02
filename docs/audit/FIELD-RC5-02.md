@@ -18,7 +18,7 @@ RC.5 iç ZIP üzerinde 4 hedefli Node v22.16.0 testi: önce 3 PASS/1 FAIL, deği
 
 ## İnceleme ve kabul
 
-Sonraki adayın [R01–R05 hedefli saha protokolü](../acceptance/FIELD-RC5-02-NEXT-CANDIDATE.md) hazır. Aday kaynak 94eecdf, CI 53281305521 devam ediyor; yeni dağıtım ve gerçek kabul henüz yok.
+Sonraki adayın [R01–R05 hedefli saha protokolü](../acceptance/FIELD-RC5-02-NEXT-CANDIDATE.md) hazır. Aday kaynak 94eecdf, CI 53281305521 iptal edildi; [AUD-CI-01](AUD-CI-01.md) kök neden düzeltmesi sonrası yeni CI ve dağıtım gerekli, gerçek kabul henüz yok.
 1. AUD-03: aynı doğrulanmış sohbet/proje için geçici reload, loading→complete ve aynı/başka kapsam ayrımını, bağlantı/izin kaybı ile worker restart yollarını native metadata sentetik fixture ve gerçek manuel saha üzerinden incele. Gerçek sebep kodunu oturum detayından kaydet; gereksiz terminal müdahale ile doğru güvenli duruş ayrılmalı.
 2. AUD-04: oturum satırı/detayında müdahale gerekçesini ve durumun ne anlama geldiğini görünür ve TR/EN anlaşılır kıl; uygulanabilir açık kurtarma/dismiss adımı açıklanmalı. Gerçekten belirsiz önceki teslim sonucu kullanıcı incelemeden kaybedilmemeli.
 3. Yeni yerel testler: aynı proje reload, yanlış proje/kimlik, duplicate, offline/permission revoke, pending evidence, durdurma ve explicit recovery; count ve master snapshot korunur. Otomatik gönderim/otomatik resume, quota/unknown atlatma veya güvenlik kontrolü gevşetme yok.

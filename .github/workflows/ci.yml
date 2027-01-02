@@ -22,7 +22,8 @@ jobs:
         with:
           persist-credentials: false
       - run: node --version
-      - run: npm test
+      # Bound each Node test so a missing fixture signal cannot consume the whole job.
+      - run: node --test --test-timeout=30000 tests/*.test.js
       - run: node tests/ui-browser.mjs
       - run: node --expose-gc tests/performance.mjs
       - run: python3 tests/package-size.py

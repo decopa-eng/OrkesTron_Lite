@@ -1,6 +1,6 @@
 # FIELD-RC5-02 — Sonraki aday hedefli kabul protokolü
 
-Durum: **PLANNED — NOT_TESTED**. Kaynak aday `94eecdf14ba29cf3b240f1bd6c4c1b0ac148331c`, [Foundation CI 53281305521](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53281305521). CI sürüyor; RC.6 henüz paketlenmedi. Sabit teslim kaynak ve hash, başarılı CI ardından ayrı kabul kaydına yazılacak. RC.5 tarihi dağıtım korunur.
+Durum: **PLANNED — NOT_TESTED**. Kaynak aday `94eecdf14ba29cf3b240f1bd6c4c1b0ac148331c`, [Foundation CI 53281305521](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53281305521). CI iptal edildi; [AUD-CI-01](../audit/AUD-CI-01.md) düzeltmesi sonrası yeni sabit aday ve başarılı CI gereklidir. RC.6 henüz paketlenmedi. Sabit teslim kaynak ve hash, başarılı CI ardından ayrı kabul kaydına yazılacak. RC.5 tarihi dağıtım korunur.
 
 Bu protokol D01/D03/UI-F01 kapsamındaki bildirilen hataya odaklanır; diğer saha kriterlerini kapatmaz. Manuel mod, deneysel tercihler kapalı; hassas olmayan test sohbeti. Mevcut kayıtları silme veya elle değiştirme yok. Kullanıcının mevcut oturumunun teknik nedeni bilinmiyor.
 
