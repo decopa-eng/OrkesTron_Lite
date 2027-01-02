@@ -25,3 +25,7 @@ Kaynak: src/services/feature-gate.js, src/services/messaging.js, src/background.
 ## Açık teknik sınırlar
 
 Mevcut deneysel adaptörün aktif hedef, desteklenen arayüz, yeni tur, işlem zaman sınırı ve belirsiz sonuçta duruş koşulları vardır. Üretimde otomatik sohbet devri desteklenmez; doğrulanmış uzunluk/etkin süre bağlantısı ve kapsamlı gerçek arka plan/worker dayanıklılığı açık. Bir belge tek başına bu uyumluluk ve saha eksiklerini kapatmaz. T07-03/04 BLOCKED, RELEASE_READY=false. Bu inceleme hiçbir canlı yetkiyi, izin kapsamını, varsayılan tercihi veya kullanım sınırını değiştirmedi.
+
+## Aktivasyon hata yolu iyileştirmesi
+
+T07-03/04 activation UX: native optional permission request rejection previously bypassed the checkbox reset and exposed raw error; truthy non-boolean result could be treated as granted. Normalize rejection and require exact true in both existing permission controls. Chromium fixture covers rejection, denial, unexpected result for both independent preferences; no enabled record or session created. Existing opt-in, default-off and runtime grant checks unchanged. No new access, permissions, provider calls or live automation. Prior exact CI 53354632217 277/277 PASS, R09/R10 review=[]; new CI pending.

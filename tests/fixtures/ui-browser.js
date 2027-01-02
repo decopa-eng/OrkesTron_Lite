@@ -38,7 +38,7 @@ const powerCalls=[];let powerGranted=false;
 const nativeTabs={async get(i){if(!tabs.has(i))throw Error("closed");return {...tabs.get(i)}},async update(i,v){Object.assign(tabs.get(i),v)}};
 const protectionSession={};const protection=createProtection({tabs:nativeTabs,permissions:{async contains(x){return x.origins?allowed:powerGranted}},getPower:()=>({requestKeepAwake:x=>powerCalls.push(x),releaseKeepAwake:()=>powerCalls.push("release")}),local:area,session:{async get(k){return {[k]:protectionSession[k]}},async set(v){Object.assign(protectionSession,v)}},sessions});
 const targets=createChatTargets({adapter,store,sessions,library,protection,manualRollover:true}),url="chrome-extension://fixture/src/ui/popup.html",sender={id:"fixture",url};
-let scriptGranted=false;
+let scriptGranted=false,scriptPermissionResult=true;
 let probeMs=0;
 const liveProbe=createLiveProbe({adapter,permissions:{async contains(){return scriptGranted}},delay:async n=>{probeMs+=n},clock:{monotonic:()=>probeMs,wall:()=>10000+probeMs},execute:async config=>{check(config.world==="ISOLATED"&&(config.target.frameIds?.[0]===0||config.target.documentIds?.[0]==="fixture-document"),"isolated probe");return [{frameId:0,documentId:"fixture-document",result:{state:"GENERATING_HINT"}}]}});
 const featureGate=createFeatureGate({area}),confirmedGate=createFeatureGate({area,field:"confirmed"});
@@ -50,7 +50,7 @@ globalThis.chrome.windows={async getCurrent(){return {id:7}}};
 globalThis.chrome.sidePanel={async open(v){panelWindow=v.windowId}};
 const event=()=>{const listeners=[];return {addListener:f=>listeners.push(f),emit:(...args)=>listeners.forEach(f=>f(...args))}};
 globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async getCurrent(){const p=new URL(location.href).searchParams;return p.has("records")&&p.get("surface")!=="page"?undefined:{id:50}},async create(v){standalone=v.url}};
-globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){if(x.permissions.includes("scripting")){scriptGranted=true;return true}powerGranted=x.permissions.includes("power");return powerGranted}};
+globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){if(x.permissions.includes("scripting")){if(scriptPermissionResult==="reject")throw Error("NATIVE_PERMISSION_FAILED");scriptGranted=scriptPermissionResult===true;return scriptPermissionResult}powerGranted=x.permissions.includes("power");return powerGranted}};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;
 const benchmark=new URL(location.href).searchParams;
@@ -186,6 +186,16 @@ if(benchmark.has("records")){
  document.documentElement.dataset.literalSafety="PASS";
  
  navigate("settings");click("settings-feature");check(!$("auto-feature").checked&&!$("confirmed-feature").checked,"both features default off");
+  for(const [field,key] of [["auto-feature","ol.features.v1"],["confirmed-feature","ol.features.confirmed.v1"]]){
+   for(const result of ["reject",false,"unexpected"]){
+    scriptPermissionResult=result;
+    $(field).checked=true;$(field).dispatchEvent(new Event("change"));
+    await until(()=>!$(field).disabled&&!$(field).checked&&!$("error").hidden&&$("error-code").textContent==="PERMISSION_DENIED","feature permission failure "+field);
+    check(db[key]===undefined,"permission failure never persists enabled preference");
+    check((await sessions.list()).length===0,"permission failure never starts session");
+   }
+  }
+  scriptPermissionResult=true;
  $("auto-feature").checked=true;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===true&&!$("auto-feature").disabled,"explicit feature preference");
  check((await sessions.list()).length===0,"feature preference does not start");
  $("auto-feature").checked=false;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===false&&!$("auto-feature").disabled,"feature revoke");navigate("sessions");
