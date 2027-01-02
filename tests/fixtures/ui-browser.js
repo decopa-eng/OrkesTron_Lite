@@ -110,10 +110,14 @@ if(benchmark.has("records")){
  check($("status").textContent==="","normal list does not duplicate status");
  check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0&&$("batch-toolbar").hidden,"selection controls initially quiet");
  const originalRows=[...$("chats").querySelectorAll(".chat-row")];
+ const infoColumn=()=>getComputedStyle(originalRows[0].querySelector(".chat-info")).gridColumnStart;
+ check(infoColumn()==="1","normal row metadata spans the title and action columns");
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===3,"explicit selection mode");
  check(originalRows.every((row,i)=>$("chats").children[i]===row),"selection mode reuses stable rows");
+ check(infoColumn()==="2","selection row metadata aligns after checkbox");
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0,"exit selection mode");
  check(originalRows.every((row,i)=>$("chats").children[i]===row),"selection exit reuses stable rows");
+ check(infoColumn()==="1","selection exit restores full metadata width");
  change("chat-filter","attention");check($("chats").querySelectorAll(".chat-row").length===1&&$("chats").textContent.includes("Unknown"),"attention filter");
  change("chat-filter","active");check(!$("empty").hidden&&$("empty").textContent.includes("Eşleşen"),"empty filter distinct");
  check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","overview is independent of visible filter");
@@ -584,6 +588,14 @@ if(benchmark.has("records")){
    if(v==="sessions"){
     check(visibleNode(el("list-panel"))===(c.width>=768||d==="list"),"list visibility");
     check(visibleNode(el("target-panel"))===(c.width>=768||d==="detail"),"detail visibility");
+    if(visibleNode(el("list-panel"))&&el("list-panel").dataset.selecting!=="true"){
+     for(const item of el("chats").querySelectorAll(".chat-row")){
+      const info=item.querySelector(".chat-info"),title=item.querySelector('[data-focus-key^="choose:"]');
+      if(!info||!title)continue;
+      const a=info.getBoundingClientRect(),b=title.getBoundingClientRect();
+      check(win.getComputedStyle(info).gridColumnStart==="1"&&a.left<=b.left+1&&a.right>=b.right-1,"normal row metadata geometry "+c.width+" "+d);
+     }
+    }
    }
    for(const n of doc.querySelectorAll("button,input,select,textarea,summary")){
     if(!visibleNode(n))continue;

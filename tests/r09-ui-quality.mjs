@@ -299,7 +299,31 @@ try{
   await evaluate("document.documentElement.dataset.theme='dark';window.scrollTo(0,0);true");
   const embeddedShot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
   await writeFile(join(visualDir,"sidebar-320-dark.png"),Buffer.from(embeddedShot.data,"base64"));
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,libraryWide,builderWide,settingsWide,statusContext,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:8};
+  // Real localized UI through the existing preference action.
+  await evaluate(`(()=>{document.getElementById("nav-settings").click();document.getElementById("settings-appearance").click();const l=document.getElementById("language");l.value="en";l.dispatchEvent(new Event("change",{bubbles:true}));return true})()`);
+  let englishReady=false;
+  for(let i=0;i<150;i++){englishReady=await evaluate('document.documentElement.lang==="en"&&!document.getElementById("refresh").disabled&&document.getElementById("emergency").textContent==="Stop all"');if(englishReady)break;await sleep(50)}
+  assert.ok(englishReady,"English UI through normal language preference");
+  await evaluate('document.getElementById("settings-back").click();true');
+  const englishReflow=[];
+  for(const [width,height,scale] of [[320,440,2],[420,600,1]]){
+   await client.call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   await evaluate(`document.documentElement.style.setProperty("--font-scale",${JSON.stringify(String(scale))});true`);
+   for(const [nav,sub,view] of [["nav-sessions",null,"sessions-view"],["nav-commands","nav-library","commands-panel"],["nav-commands","nav-builder","builder-panel"],["nav-settings",null,"settings-index"],["nav-settings","settings-backup","backup-panel"]]){
+    await evaluate(`(()=>{document.getElementById(${JSON.stringify(nav)}).click();const sub=${JSON.stringify(sub)};if(sub)document.getElementById(sub).click();window.scrollTo(0,0);return true})()`);
+    await sleep(80);
+    const state=await evaluate(`(()=>{
+     const root=document.documentElement,view=document.getElementById(${JSON.stringify(view)}),stop=document.getElementById("emergency").getBoundingClientRect();
+     const controls=[...view.querySelectorAll("button,input,select,textarea,summary")].filter(n=>n.getClientRects().length);
+     return {lang:root.lang,visible:view.getClientRects().length>0,overflow:root.scrollWidth>root.clientWidth+1,targets:controls.length>0&&controls.every(n=>{const r=n.getBoundingClientRect();return r.width>=24&&r.height>=24&&r.left>=-1&&r.right<=root.clientWidth+1}),stop:stop.width>=36&&stop.height>=36};
+    })()`);
+    assert.deepEqual(state,{lang:"en",visible:true,overflow:false,targets:true,stop:true},"English reflow "+JSON.stringify({width,height,scale,view}));
+    englishReflow.push({width,height,scale,view,...state});
+    if(width===320&&view==="builder-panel"){const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});await writeFile(join(visualDir,"builder-320-en-200.png"),Buffer.from(shot.data,"base64"))}
+   }
+   await evaluate('document.getElementById("settings-back").click();true');
+  }
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,libraryWide,builderWide,settingsWide,statusContext,englishReflow,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:9};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
