@@ -107,3 +107,5 @@ RELEASE_READY=false.
 [AUD-04-SELECTED-STOP-OUTCOME-10](AUD-04-SELECTED-STOP-OUTCOME-10.md): seçili stop sonucu/fault sınıflandırması, izole 8/8 PASS, CI 53297109827 PASS. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-09](AUD-01-LOCAL-GROUP-09.md): dört saf çekirdek metadata/kanıt kaynak eşlemesi; 5 lifecycle + 19 strict fixture testi, Seçili stop CI: kaynak b0aa04632ed845789eb6970a231a4f2beef549b4 / run 53297109827 / job 165054341169 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. Kaynak/test değişmedi; native/sağlayıcı ayrı. RELEASE_READY=false.
+
+[AUD-04-STATUS-READ-11](AUD-04-STATUS-READ-11.md): yerel status read hata görünümü ve recovery; izole 4/4 PASS, Chromium CI açık. Popup PARTIAL; 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. RELEASE_READY=false.

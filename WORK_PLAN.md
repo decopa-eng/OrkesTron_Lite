@@ -606,6 +606,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Seçili stop CI: kaynak b0aa04632ed845789eb6970a231a4f2beef549b4 / run 53297109827 / job 165054341169 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). [AUD-01 yerel grup 09](docs/audit/AUD-01-LOCAL-GROUP-09.md): continuation-lifecycle, response-monitor, delivery-evidence, rollover-evidence saf yerel kaynak/test eşlemesi; 5 lifecycle + 19 strict fixture testi mevcut CI PASS. Canlı sağlayıcı/adapter/otomatik yürütme ayrı açık. 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. Kaynak/test değişmedi; RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
 
+- AUD-04 koruma/tanılama durum okuması hatasında eski değer görünüyordu. Ortak read yordamları belirsiz durumu gösterir ve başarılı read ile normal görünümü geri getirir. İzole 2/4 → 4/4 PASS; iki Chromium regresyonu, yeni CI açık. [AUD-04-STATUS-READ-11](docs/audit/AUD-04-STATUS-READ-11.md); yalnız UI/fixture, izin/servis/yürütme değişmedi. 34/42 REVIEWED, 5 PARTIAL, 3 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

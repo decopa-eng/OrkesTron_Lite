@@ -262,7 +262,16 @@ if(benchmark.has("records")){
   check(!$("system-awake").checked&&db["ol.protection.v1"].enabled===true&&$("protection-detail").textContent.includes("Koruma doğrulanamadı"),"failed opt-out shows fenced state and error");
  }finally{area.set=protectionSet}
  $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("system-awake").disabled,"power opt-out recovered");
- check(!$("error").hidden&&$("error-code").textContent==="PROTECTION_STORAGE_ERROR","recovered preference preserves error until explicit dismissal");navigate("sessions");
+ check(!$("error").hidden&&$("error-code").textContent==="PROTECTION_STORAGE_ERROR","recovered preference preserves error until explicit dismissal");
+ const protectionRead=chrome.runtime.sendMessage;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.protection.status"?Promise.reject(Error("CONNECTION_LOST")):protectionRead(m);
+  click("refresh");await until(()=>!$("refresh").disabled&&$("error-code").textContent==="CONNECTION_LOST","protection read unavailable");
+  check($("system-awake").indeterminate&&$("protection-detail").textContent==="Bilinmiyor","protection failed read shows unknown");
+ }finally{chrome.runtime.sendMessage=protectionRead}
+ click("refresh");await until(()=>!$("refresh").disabled&&!$("system-awake").indeterminate,"protection read recovered");
+ check(!$("system-awake").checked&&db["ol.protection.v1"].enabled===false,"recovered read shows actual preference");
+ navigate("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");
@@ -416,6 +425,14 @@ if(benchmark.has("records")){
   click("clear-error");
  }finally{area.set=diagnosticSet}
  click("diagnostic-clear");await until(()=>!$("diagnostic-clear").disabled&&db["ol.diagnostics.v1"].events.length===0,"explicit diagnostic clear recovery");
+ const diagnosticsRead=chrome.runtime.sendMessage;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.diagnostics.status"?Promise.reject(Error("CONNECTION_LOST")):diagnosticsRead(m);
+  click("refresh");await until(()=>!$("refresh").disabled&&$("diagnostic-enabled").indeterminate,"diagnostics read unavailable");
+  check($("diagnostic-status").textContent==="Tanılama kullanılamıyor","diagnostics read failure has no stale count");
+ }finally{chrome.runtime.sendMessage=diagnosticsRead}
+ click("refresh");await until(()=>!$("refresh").disabled&&!$("diagnostic-enabled").indeterminate&&$("diagnostic-status").textContent==="Yerel olay: 0","diagnostics read recovered");
+ click("clear-error");
 
  click("settings-back");click("settings-defaults");click("defaults-edit");navigate("sessions");
  check($("advanced-chat").open&&$("sessions-view").dataset.detail==="true","defaults route to existing target settings");
