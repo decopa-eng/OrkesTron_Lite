@@ -30,3 +30,24 @@ test("R08 journal exact revoke and failed readback leave no reusable grant in cu
  const bad=area();bad.db[BOUNDARY_KEY]={version:1,records:[{...r,grant:2}]};
  await assert.rejects(createBoundaryJournal(bad).list(),/EVIDENCE_STALE/);
 });
+
+test("R08 boundary journal captures immutable input at invocation, not after queued storage reads",async()=>{
+ const storage=area(),j=createBoundaryJournal(storage),r=record(),expected=structuredClone(r);
+ const saved=j.save(r);r.binding.turn="changed";r.count=2;
+ await saved;assert.deepEqual(await j.list(),[expected]);
+ const ticket=structuredClone(expected),consumed=j.consume(ticket);ticket.binding.documentId="changed";
+ await consumed;assert.deepEqual(await j.list(),[]);
+});
+test("R08 conflicting tab or document ownership is rejected on save and recovery",async()=>{
+ const original=record(),key2="chatgpt:00000000-0000-0000-0000-000000000002";
+ const second={...record(),key:key2,id:"other",binding:{...original.binding,key:key2,id:"other",tabId:2,documentId:"doc-2"}};
+ for(const binding of [{...second.binding,tabId:1},{...second.binding,documentId:"doc-1"}]){
+  const storage=area(),j=createBoundaryJournal(storage),bad={...second,binding};
+  await j.save(original);await assert.rejects(j.save(bad),/EVIDENCE_STALE/);
+  assert.deepEqual(await createBoundaryJournal(storage).list(),[original]);
+  storage.db[BOUNDARY_KEY]={version:1,records:[original,bad]};
+  await assert.rejects(createBoundaryJournal(storage).list(),/EVIDENCE_STALE/);
+ }
+ const storage=area(),j=createBoundaryJournal(storage);
+ await j.save(original);await j.save(second);assert.deepEqual(await j.list(),[original,second]);
+});
