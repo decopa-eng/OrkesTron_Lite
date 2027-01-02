@@ -86,7 +86,7 @@ async function resources(){
  const entries=await Promise.all(processInfo.map(async p=>{
   const status=await readFile("/proc/"+p.id+"/status","utf8").catch(()=>null);
   const rss=status?.match(/^VmRSS:\s+(\d+) kB$/m);
-  return {pid:p.id,cpuSeconds:p.cpuTime,rssBytes:rss?Number(rss[1])*1024:null};
+  return {pid:p.id,type:p.type,cpuSeconds:p.cpuTime,rssBytes:rss?Number(rss[1])*1024:null};
  }));
  return {at:performance.now(),entries};
 }
@@ -98,7 +98,55 @@ function resourceDelta(a,b){
  const cpu=s=>s.entries.reduce((sum,p)=>sum+p.cpuSeconds,0);
  const cpuMs=stable&&complete?(cpu(b)-cpu(a))*1000:null;
  const valid=complete&&stable&&cpuMs>=0&&elapsedMs>0;
- return {valid,stable,complete,elapsedMs,cpuMs:valid?cpuMs:null,cpuOneCorePercent:valid?cpuMs/elapsedMs*100:null,rssBeforeBytes:complete?rss(a):null,rssAfterBytes:complete?rss(b):null,processesBefore:a.entries.length,processesAfter:b.entries.length};
+ const processes=b.entries.map(p=>{const previous=a.entries.find(q=>q.pid===p.pid);return {pid:p.pid,type:p.type,cpuMs:previous?Math.round((p.cpuSeconds-previous.cpuSeconds)*1000):null,rssBytes:p.rssBytes}});
+ const exited=a.entries.filter(p=>!b.entries.some(q=>q.pid===p.pid)).map(({pid,type})=>({pid,type}));
+ return {valid,stable,complete,elapsedMs,cpuMs:valid?cpuMs:null,cpuOneCorePercent:valid?cpuMs/elapsedMs*100:null,rssBeforeBytes:complete?rss(a):null,rssAfterBytes:complete?rss(b):null,processesBefore:a.entries.length,processesAfter:b.entries.length,processes,exited};
+}
+
+// Fresh single-tab process tree for each matched warm workload.
+async function isolatedWarm(address,n,old){
+ const isolatedProfile=await mkdtemp(join(tmpdir(),"ol-r10-warm-"));
+ let child,client,resourceClient;
+ try{
+  child=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--window-size=1000,900","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+isolatedProfile,"about:blank"],{stdio:["ignore","ignore","ignore"]});
+  let port;
+  for(let i=0;i<300&&!port;i++){try{port=(await readFile(join(isolatedProfile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{}if(!port)await sleep(100);if(child.exitCode!==null)throw Error("isolated Chromium exited: "+child.exitCode)}
+  assert.ok(port,"isolated Chromium debugging port unavailable");
+  const debug="http://127.0.0.1:"+port;
+  const version=await (await fetch(debug+"/json/version")).json();
+  const targets=await (await fetch(debug+"/json/list")).json();
+  const pages=targets.filter(t=>t.type==="page");
+  assert.equal(pages.length,1,"isolated single page");
+  client=cdp(pages[0].webSocketDebuggerUrl);await client.ready;
+  resourceClient=cdp(version.webSocketDebuggerUrl);await resourceClient.ready;
+  browserClient=resourceClient;
+  await client.call("Page.enable");
+  await client.call("Performance.enable");
+  await client.call("Page.navigate",{url:address+"/fixture?records="+n+"&baseline="+Number(old)});
+  let state;
+  for(let i=0;i<200;i++){
+   const v=await client.call("Runtime.evaluate",{expression:"({ready:!!window.r09Benchmark,error:window.r09BenchmarkError})",returnByValue:true});
+   state=v.result.value;if(state?.error)throw Error(state.error);if(state?.ready)break;await sleep(50);
+  }
+  assert.ok(state?.ready,"isolated fixture not ready");
+  await client.call("Page.bringToFront");
+  // Fixed settling time, independent of observed CPU or results.
+  await sleep(5000);
+  const rendererMetrics=async()=>Object.fromEntries((await client.call("Performance.getMetrics")).metrics.filter(m=>["TaskDuration","ScriptDuration","LayoutDuration","RecalcStyleDuration"].includes(m.name)).map(m=>[m.name,m.value]));
+  const before=await rendererMetrics(),idleStart=await resources();await sleep(3000);const idleEnd=await resources(),after=await rendererMetrics();
+  const idle=resourceDelta(idleStart,idleEnd);
+  idle.rendererMs=Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((after[k]-before[k])*100000)/100]));
+  const v=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measure(30)",awaitPromise:true,returnByValue:true});
+  if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description??v.exceptionDetails.text);
+  await client.call("Emulation.setDeviceMetricsOverride",{width:480,height:900,deviceScaleFactor:1,mobile:false});
+  const nav=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measureNavigation(30)",awaitPromise:true,returnByValue:true});
+  if(nav.exceptionDetails)throw Error(nav.exceptionDetails.exception?.description??nav.exceptionDetails.text);
+  return {warm:{...v.result.value,...nav.result.value},idle,active:resourceDelta(idleEnd,await resources())};
+ }finally{
+  resourceClient?.close();client?.close();browserClient=null;
+  if(child&&child.exitCode===null&&child.signalCode===null){const closed=new Promise(r=>child.once("close",r));child.kill("SIGTERM");await Promise.race([closed,sleep(1500)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await closed}}
+  await rm(isolatedProfile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+ }
 }
 try{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
@@ -110,7 +158,7 @@ try{
  const debug="http://127.0.0.1:"+port;
  const version=await (await fetch(debug+"/json/version")).json();
  const evidence=[];
- if(matched){browserClient=cdp(version.webSocketDebuggerUrl);await browserClient.ready}
+ const coldRows=[];
  const visualDir=join(root,"r09-visual");if(!matched)await mkdir(visualDir,{recursive:true});
  for(const n of [100,500]){
   const byVersion={baseline:{initial:[],warm:null},current:{initial:[],warm:null}};
@@ -129,26 +177,22 @@ try{
      if(state?.ready)break;await sleep(50);
     }
     assert.ok(state?.ready,label+" fixture not ready");byVersion[label].initial.push(state.initial);
-    if(i===4){
-     let activeStart;
-     if(matched){
-      await client.call("Page.bringToFront");
-      await sleep(500);
-      const idleStart=await resources();await sleep(3000);const idleEnd=await resources();
-      byVersion[label].idle=resourceDelta(idleStart,idleEnd);activeStart=idleEnd;
-     }
+    if(i===4&&!matched){
      const v=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measure(30)",awaitPromise:true,returnByValue:true});
      if(v.exceptionDetails)throw Error(label+" benchmark: "+(v.exceptionDetails.exception?.description??v.exceptionDetails.text));
      byVersion[label].warm=v.result.value;
-     if(matched){
-      await client.call("Emulation.setDeviceMetricsOverride",{width:480,height:900,deviceScaleFactor:1,mobile:false});
-      const nav=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measureNavigation(30)",awaitPromise:true,returnByValue:true});
-      if(nav.exceptionDetails)throw Error(label+" navigation: "+(nav.exceptionDetails.exception?.description??nav.exceptionDetails.text));
-      Object.assign(byVersion[label].warm,nav.result.value);
-      byVersion[label].active=resourceDelta(activeStart,await resources());
-     }
     }
    }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
+  }
+  coldRows.push({n,byVersion});
+ }
+ if(matched){
+  const closed=new Promise(r=>browser.once("close",r));browser.kill("SIGTERM");await Promise.race([closed,sleep(1500)]);
+  if(browser.exitCode===null&&browser.signalCode===null){browser.kill("SIGKILL");await closed}browser=null;
+ }
+ for(const {n,byVersion} of coldRows){
+  if(matched)for(const old of (n===100?[true,false]:[false,true])){
+   const label=old?"baseline":"current";Object.assign(byVersion[label],await isolatedWarm(address,n,old));
   }
   const row={records:n};
   for(const [k,v] of Object.entries(byVersion))row[k]={initial:stats(v.initial),...Object.fromEntries(Object.entries(v.warm).map(([name,xs])=>[name,stats(xs)]))};
@@ -177,7 +221,7 @@ try{
   row.review=review;evidence.push(row);
  }
  if(matched){
-  const report={environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:R10_BASE,source:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),clock:"real Chromium performance.now, same synthetic data and runner",resources:"Chromium process aggregate RSS, CDP CPU seconds; idle 3000ms, active 30 iterations per action; not native Edge",noiseFloors:{cpuPercentagePoints:0.5,rssBytes:8*1024*1024},evidence};
+  const report={environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:R10_BASE,source:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),clock:"real Chromium performance.now, same synthetic data and runner",resources:"Independent fresh single-tab Chromium per size/version; fixed 5000ms settle, idle 3000ms, active 30 iterations per action; aggregate RSS, per-process CDP CPU, renderer task metrics; not native Edge",noiseFloors:{cpuPercentagePoints:0.5,rssBytes:8*1024*1024},evidence};
   const dir=join(root,"r10-perf");await mkdir(dir,{recursive:true});await writeFile(join(dir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R10_UI_PERF "+JSON.stringify(report));
  }else{

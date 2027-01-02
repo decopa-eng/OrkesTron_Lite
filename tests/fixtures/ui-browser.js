@@ -143,6 +143,14 @@ if(benchmark.has("records")){
  check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","overview is independent of visible filter");
  check($("selection-mode").disabled&&$("select-all").disabled&&$("clear-selection").hidden,"empty filter has no misleading selection actions");
  change("chat-filter","all");
+ const beforeFilter=[...$("chats").querySelectorAll(".chat-row")],originalKeys=beforeFilter.map(el=>el.querySelector('[data-focus-key^="choose:"]').dataset.focusKey);
+ const firstTitle=beforeFilter[0].querySelector('[data-focus-key^="choose:"]').title;
+ $("search").value=firstTitle;$("search").dispatchEvent(new Event("input",{bubbles:true}));
+ check($("chats").querySelectorAll(".chat-row").length===1&&$("chats").firstElementChild===beforeFilter[0],"filtered retained row identity");
+ $("search").value="";$("search").dispatchEvent(new Event("input",{bubbles:true}));
+ const restoredRows=[...$("chats").querySelectorAll(".chat-row")];
+ check(restoredRows.length===beforeFilter.length&&restoredRows.every((el,i)=>el.querySelector('[data-focus-key^="choose:"]').dataset.focusKey===originalKeys[i]),"clear restores exact ordered row identities");
+ check(restoredRows[0]===beforeFilter[0]&&restoredRows.slice(1).every((el,i)=>el!==beforeFilter[i+1]&&!beforeFilter[i+1].isConnected),"clear does not retain filtered-out DOM");
  navigate("sessions");const originalNavSend=chrome.runtime.sendMessage;let navMessages=0;
  chrome.runtime.sendMessage=m=>{navMessages++;return originalNavSend(m)};
  try{

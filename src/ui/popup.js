@@ -111,13 +111,14 @@ function openDefaultTarget(){
  showArea("sessions");setDetail(true);$("advanced-chat").open=true;controls();
  $("target-heading").focus();
 }
-function selectionChanged(){selected=pruneSelection(selected,visible());closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls()}
+function selectionChanged(v=visible()){selected=pruneSelection(selected,v);closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls(v)}
+function updateFilteredList(){const v=visible();selectionChanged(v);renderList(v)}
 // Cache only rendered rows that are still visible. Identity includes the exact
 // tab target so a replacement cannot keep an obsolete focus handler.
 const renderedRows=new Map();
-function renderList(){
+function renderList(v=visible()){
  const list=$("chats"),scroll=list.scrollTop,focused=document.activeElement?.dataset?.focusKey;
- const v=visible();selected=pruneSelection(selected,v);
+ selected=pruneSelection(selected,v);
  $("selection-count").textContent=selected.size+t(" seçili");
  renderSessionOverview(v.length);
  $("empty").hidden=v.length>0;
@@ -125,6 +126,8 @@ function renderList(){
  const keep=new Set(v.map(r=>r.key));
  for(const [key,entry] of renderedRows)if(!keep.has(key)){entry.item.remove();renderedRows.delete(key)}
  let cursor=list.firstElementChild;
+ // Insert each contiguous group once; filtered-out rows are still destroyed.
+ const pending=document.createDocumentFragment();
  for(const r of v){
   const s=r.session,visual=sessionVisual(r),meterVisible=!!visual.progress&&!view?.offline&&!discoveryFailed;
   const signature=JSON.stringify([language,r.tabId,r.chatKey,r.title,r.favorite,r.views,chatType(r),rowStatus(r),s?.reason,s?.count,s?.turnLimit,visual.tone,meterVisible,visual.progress]);
@@ -161,9 +164,13 @@ function renderList(){
   if(checkbox.hidden===selectionMode)checkbox.hidden=!selectionMode;
   if(checkbox.checked!==checked)checkbox.checked=checked;
   for(const control of [checkbox,choose,focus])if(control.disabled!==disabled)control.disabled=disabled;
-  if(item!==cursor)list.insertBefore(item,cursor);
-  cursor=item.nextElementSibling;
+  if(item!==cursor)pending.append(item);
+  else{
+   if(pending.firstChild)list.insertBefore(pending,cursor);
+   cursor=item.nextElementSibling;
+  }
  }
+ if(pending.firstChild)list.insertBefore(pending,cursor);
  if(list.scrollTop!==scroll)list.scrollTop=scroll;
  if(focused&&document.activeElement?.dataset?.focusKey!==focused){
   const colon=focused.indexOf(":"),kind=focused.slice(0,colon),entry=renderedRows.get(focused.slice(colon+1)),el=kind==="select"?entry?.checkbox:kind==="choose"?entry?.choose:kind==="focus"?entry?.focus:null;
@@ -201,15 +208,15 @@ function renderSessionOverview(visibleCount){
   if(el.dataset.state!==state)el.dataset.state=state;
  }
 }
-function controls(){
- renderSessionOverview();
+function controls(v=visible()){
+ renderSessionOverview(v.length);
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
  renderStopNotice();
  $("target-panel").hidden=!r;if(!r)setDetail(false);
  $("selection-mode").setAttribute("aria-pressed",String(selectionMode));
  $("clear-selection").hidden=!selectionMode||!selected.size;$("selection-count").hidden=!selectionMode;$("batch-toolbar").hidden=!selected.size;
  $("list-panel").dataset.selecting=String(selectionMode);
- const selectable=visible().filter(r=>r.chatKey),allSelected=selectable.length>0&&selectable.every(r=>selected.has(r.key));
+ const selectable=v.filter(r=>r.chatKey),allSelected=selectable.length>0&&selectable.every(r=>selected.has(r.key));
  setDisabled("selection-mode",isBusy()||!selectionMode&&!selectable.length);
  for(const id of ["chat-filter","back-to-list"])setDisabled(id,isBusy());
  setDisabled("live-probe",isBusy()||offline||!r?.chatKey);
@@ -483,8 +490,8 @@ bind("live-probe","click",()=>{
   $("live-probe-result").textContent=t(labels[p.state]??labels.UNKNOWN)+" "+t(observations[p.observation]??observations.UNKNOWN)+" "+t("Anlık ipucu; gönderim veya tamamlanma kanıtı değildir.");
  },{reload:false});
 });
-bind("search","input",()=>{selectionChanged();renderList()});
-bind("chat-filter","change",()=>{selectionChanged();renderList()});
+bind("search","input",updateFilteredList);
+bind("chat-filter","change",updateFilteredList);
 bind("selection-mode","click",()=>{selectionMode=!selectionMode;if(!selectionMode)selected.clear();selectionChanged();renderList()});
 bind("back-to-list","click",()=>{setDetail(false);$("rollover-safe").checked=false;clearHandoffChecks();controls();focusList()});
 bind("select-all","click",()=>{selectionMode=true;selected=new Set(visible().filter(r=>r.chatKey).map(r=>r.key));selectionChanged();renderList()});
@@ -509,12 +516,12 @@ bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(authorityBlock
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();if(action==="resume"&&authorityBlocked())throw Error("SESSION_HALTED");const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
 bind("live-send","click",()=>{const r=row(),e=epoch,text=displayedText;if(!r?.active||isBusy()||authorityBlocked()||!text)return;let permission;try{permission=chrome.permissions.request({permissions:["scripting"]})}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission)throw Error("PERMISSION_DENIED");if(e!==epoch||primary!==r.key)throw Error("SESSION_HALTED");await api("ui.targets.liveSend",{...targetOf(r),id:r.session.id,expectedText:text,confirmed:true})})});
 bind("copy","click",()=>run(async()=>{if(authorityBlocked())throw Error("SESSION_HALTED");const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch||authorityBlocked())throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
-bind("rollover-safe","change",controls);
+bind("rollover-safe","change",()=>controls());
 bind("rollover-limit-kind","change",()=>{$("rollover-safe").checked=false;controls()});
 bind("rollover-begin","click",()=>run(async()=>{const r=row(),e=epoch;if(!r?.session)throw Error("SESSION_CONFIRMATION_REQUIRED");const limitKind=$("rollover-limit-kind").value;if(stopForLimit()){await api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"stop",confirmed:false});return}if(authorityBlocked()||!$("rollover-safe").checked)throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverReserve",{...targetOf(r),id:r.session.id,revision:view.revision,confirmed:true,safeState:true,limitKind});if(e!==epoch)throw Error("SESSION_HALTED")}));
 bind("handoff-source","change",()=>{renderHandoffCandidates();controls()});
 bind("handoff-candidate","change",()=>{clearHandoffChecks();controls()});
-for(const id of ["handoff-new","handoff-context","handoff-safe"])bind(id,"change",controls);
+for(const id of ["handoff-new","handoff-context","handoff-safe"])bind(id,"change",()=>controls());
 bind("handoff-commit","click",()=>run(async()=>{const h=handoff(),c=candidate(),e=epoch;if(authorityBlocked()||!h||!c||!["handoff-new","handoff-context","handoff-safe"].every(id=>$(id).checked))throw Error("SESSION_CONFIRMATION_REQUIRED");await api("ui.targets.rolloverCommit",{sourceKey:h.sourceKey,id:h.masterId,tabId:c.tabId,chatKey:c.chatKey,operationId:h.operationId,revision:view.revision,confirmed:true,newChat:true,contextReady:true,safeState:true});if(e!==epoch)throw Error("SESSION_HALTED");primary=c.chatKey;setDetail(true)}));
 bind("handoff-cancel","click",()=>run(async()=>{const h=handoff();if(h)await api("ui.targets.rolloverCancel",{sourceKey:h.sourceKey,id:h.masterId,operationId:h.operationId})}));
 bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
