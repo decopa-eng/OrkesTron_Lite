@@ -18,7 +18,7 @@ RC.5 iç ZIP üzerinde 4 hedefli Node v22.16.0 testi: önce 3 PASS/1 FAIL, deği
 
 ## Birleşik CI ve aday
 
-Kaynak `210fdb670af50c53b433b5f3144c031132c0ea0b`, CI 53282483190 / job 165008148425 SUCCESS, 214/214, fail/skip 0. Önceki reload testleri ve güvenli duruş regresyonları geçti; DOM/a11y/perf/ZIP adımları SUCCESS. Gerçek Edge nedeni henüz doğrulanmadı. RC.6 sabit paketleme başlatılıyor; teslim ve saha kabulü açık.
+Kaynak `210fdb670af50c53b433b5f3144c031132c0ea0b`, CI 53282483190 / job 165008148425 SUCCESS, 214/214, fail/skip 0. Önceki reload testleri ve güvenli duruş regresyonları geçti; DOM/a11y/perf/ZIP adımları SUCCESS. Gerçek Edge nedeni henüz doğrulanmadı. RC.6 sabit paketleme 53282976160 SUCCESS; gerçek artifact 18459518950 dış/iç hash/CRC doğrulandı. [Kurulum](../INSTALL-DEV-RC6.md); saha kabulü açık.
 
 ## İnceleme ve kabul
 

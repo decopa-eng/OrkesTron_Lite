@@ -1,0 +1,12 @@
+# OrkesTron Lite — 0.0.1-dev-rc.6
+
+Geliştirme saha adayı; nihai yayın değildir. [İndir](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53282976160/artifacts/18459518950) (GitHub oturumu gerekebilir; 2027-04-02 10:12:00 UTC sona erer). Dış ZIP içindeki OrkesTron-Lite-0.0.1-dev-rc.6.zip kurulum dosyasıdır.
+
+1. RC.5 veya eski kurulumda tümünü durdur, bekleyen manuel devri iptal et, güç korumasını kapat ve korumanın bırakıldığını kontrol et. Tercih/komut yedeğini ve eski kurulum klasörünü sakla; gerekirse ayrı test profili kullan.
+2. PowerShell: `Get-FileHash -Algorithm SHA256 .\\OrkesTron-Lite-0.0.1-dev-rc.6.zip`. Beklenen SHA-256: `740a01a92fd85206beafadaedde3acb1f665ed6110f020cfb4342cbf4a333437`. Uyuşmazsa kurma.
+3. ZIP'i temiz klasöre aç; manifest.json kökte. Edge'de eski uzantıyı devre dışı bırak, edge://extensions üzerinden temiz kurulum klasörünü yükle veya aynı kurulum yolunu temiz dosyalarla güncelleyip yeniden yükle. 5.3.0/RC.5 ile aynı profilde eşzamanlı çalıştırma.
+4. Eski müdahale kaydı otomatik silinmez. Gerekçeyi inceleyin; önceki sonuç belirsizse değerlendirmeden terk etmeyin. Yeni test için hassas olmayan ayrı sohbet kullanın. [R01–R05](acceptance/FIELD-RC5-02-NEXT-CANDIDATE.md): manuel oturum başlatın, aynı sohbeti yenileyin, yükleme bitince açık Sürdür eylemini deneyin. Önce araç çubuğu ikonuna tıklayıp popup'ın yaklaşık 400px içerik genişliğinde okunabilir açıldığını, yatay taşma olmadığını, global stop ve üç çalışma alanının erişilebilir olduğunu kontrol et. Ardından manuel kullanım; deneysel onaylı/otomatik tercihlerin kapalı olduğunu kontrol et (eski tercihler korunabilir). Otomatik sohbet devri kullanılamıyor; worker restart açık kullanıcı sürdürmesi gerektirir. Yazılı yetki ve sağlayıcı uygunluğu doğrulanmadan canlı özellik denenmez.
+5. Normal tarayıcı site istisnası yalnız kullanıcı tarafından yönetilir; otomatik izin değişikliği yok. Native yan panel desteklenmezse ayrı sayfa/popup. Güç API/izin yoksa durum uyarısı; koruma bırakma doğrulanamazsa önce durdur, sorun sürerse uzantıyı devre dışı bırak ve tarayıcıyı normal yeniden başlat.
+6. [Tek hedefli saha protokolü](acceptance/R09-RC6-field-gate.md). Sorunda tümünü durdur, devri iptal et, güç korumasını kapat, uzantıyı devre dışı bırak; eski klasör/profil yedeğine dön. Gerekirse [RC.3](INSTALL-DEV-RC3.md) kullan. Önceki sürümün yeni kayıtları okuyacağı garanti edilmez; doğrudan depolama düzenleme yok.
+
+[Paket kanıtı](acceptance/T11-dev-rc6.md). RELEASE_READY=false.

@@ -1,6 +1,6 @@
 # FIELD-RC5-02 — Sonraki aday hedefli kabul protokolü
 
-Durum: **PLANNED — NOT_TESTED**. Sabit aday `210fdb670af50c53b433b5f3144c031132c0ea0b`, [Foundation CI 53282483190](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53282483190) SUCCESS (214/214). Beklenen iç ZIP SHA-256 `740a01a92fd85206beafadaedde3acb1f665ed6110f020cfb4342cbf4a333437`; RC.6 pinned paketleme başlatılıyor, gerçek artifact doğrulaması ve saha açık. RC.5 tarihi dağıtım korunur.
+Durum: **PLANNED — NOT_TESTED**. Sabit aday `210fdb670af50c53b433b5f3144c031132c0ea0b`, [Foundation CI 53282483190](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53282483190) SUCCESS (214/214). Doğrulanmış iç ZIP SHA-256 `740a01a92fd85206beafadaedde3acb1f665ed6110f020cfb4342cbf4a333437`; RC.6 paketleme 53282976160 SUCCESS; [artifact](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53282976160/artifacts/18459518950) gerçek byte/hash/CRC doğrulandı. Saha NOT_TESTED. RC.5 tarihi dağıtım korunur.
 
 Bu protokol D01/D03/UI-F01 kapsamındaki bildirilen hataya odaklanır; diğer saha kriterlerini kapatmaz. Manuel mod, deneysel tercihler kapalı; hassas olmayan test sohbeti. Mevcut kayıtları silme veya elle değiştirme yok. Kullanıcının mevcut oturumunun teknik nedeni bilinmiyor.
 
