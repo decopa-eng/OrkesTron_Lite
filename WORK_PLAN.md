@@ -612,6 +612,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Son üretim kaynak CI d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS; 257/257, fail/skip 0; Chromium, perf, package, R09 SUCCESS. Sonraki 2dea4d8 yalnız doküman değişikliği. [AUD-01 yerel grup 11](docs/audit/AUD-01-LOCAL-GROUP-11.md): chat-targets ve sessions yerel kaynak/test eşlemesi REVIEWED, 66 ortak mevcut test envanteri ve risk odaklı gövde incelemesi. Live integration (adaptör/otomatik servis/IPC/worker) ve native saha ayrı açık. 37/42 REVIEWED, 2 PARTIAL, 3 OPEN. Kaynak/test değişmedi, CI tekrarlanmadı; RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
 
+- [AUD-01 yerel grup 12](docs/audit/AUD-01-LOCAL-GROUP-12.md): son beş kaynak yerel inceleme REVIEWED, 45 ortak test envanteri ve risk odaklı gövdeler. CI 53297934819 / job 165056974913: 257/257 PASS, fail/skip 0, Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 dosya, 337455 kaynak baytı, 112049 ZIP baytı, SHA-256 6e0c77b3c74b5c8d5b6860da38261d9331a46d2affe002c083dd60b30557d9e5. 42/42 yerel kaynak inceleme; native probe Promise liveness, gerçek Edge ve sağlayıcı kabulü ayrı açık. Sabit RC.7 paket workflow `.github/workflows/dev-rc-r09-7.yml`, kaynak `d00bc71a34c701060f69fb469b9cde7743453604` ve CI ZIP hash/boyutu doğrulanmadan artifact teslim sayılmaz. Üretim/test değişmedi; RC.6 mevcut doğrulanmış paket; 35/73 AC, 7/12 paket. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

@@ -38,10 +38,10 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `manifest.json` | 928 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `package.json` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/adapters/chatgpt/capabilities.js` | 206 | REVIEWED — local disclosure defaults and four boolean combinations; provider authorization separate |
-| `src/adapters/chatgpt/live-probe.js` | 5020 | OPEN |
-| `src/adapters/chatgpt/live-send.js` | 23681 | OPEN |
+| `src/adapters/chatgpt/live-probe.js` | 5020 | REVIEWED — local source/hint/permission boundary; native Promise liveness and field open |
+| `src/adapters/chatgpt/live-send.js` | 23681 | REVIEWED — existing local authority/cancel/proof boundary; actual provider suitability and field open |
 | `src/adapters/chatgpt/tabs.js` | 3557 | REVIEWED — local metadata/permission/resolve/focus and CI 53295362663; FIELD-RC5-02 native field separate |
-| `src/background.js` | 7004 | PARTIAL — local IPC outcome/notification wiring CI 53296269963 PASS; remaining worker/live contracts open |
+| `src/background.js` | 7004 | REVIEWED — local IPC/event/revocation wiring; native worker/live field open |
 | `src/core/continuation-lifecycle.js` | 3583 | REVIEWED — pure local lifecycle and existing fixture CI 53297109827; live execution separate |
 | `src/core/delivery-evidence.js` | 3014 | REVIEWED — local ordered metadata proof contract and fixture CI 53297109827; real delivery separate |
 | `src/core/response-monitor.js` | 2721 | REVIEWED — local observation schema/identity/limit and fixture CI 53297109827; native observations separate |
@@ -56,7 +56,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/prompts/catalog.js` | 11360 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/prompts/library.js` | 1661 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/prompts/validation.js` | 264 | REVIEWED — local source and existing CI 53287373467; field separate |
-| `src/services/automatic-continuation.js` | 4747 | OPEN |
+| `src/services/automatic-continuation.js` | 4747 | REVIEWED — existing local lease/revocation boundary; provider authority/field open |
 | `src/services/backup.js` | 1496 | REVIEWED — encode/decode/describe; backup/store CI 53282483190 PASS |
 | `src/services/browser-status.js` | 5072 | REVIEWED — badge recovery and ledger equality, full CI 53285132700 PASS |
 | `src/services/chat-targets.js` | 18211 | REVIEWED — local target/reconcile/selection/manual handoff and CI 53297934819; live integration and native field separate |
@@ -64,7 +64,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/diagnostics.js` | 4149 | REVIEWED — envelope and timestamp fix, full CI 53284013316 PASS |
 | `src/services/feature-gate.js` | 2805 | REVIEWED — local preference/confirmation/revocation and CI 53292483071; no provider authorization |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
-| `src/services/messaging.js` | 12990 | PARTIAL — 50 routes/458 parser checks; diagnostics/protection result CI 53295362663 PASS; remaining service/live contracts open |
+| `src/services/messaging.js` | 12990 | REVIEWED — local 50 routes/458 parser checks, dispatch/error/permission boundary; provider field open |
 | `src/services/protection.js` | 10998 | REVIEWED — local ownership/release/opt-out/IPC result and CI 53295362663; native Edge separate |
 | `src/services/sessions.js` | 32980 | REVIEWED — local durable state/stop/recovery/manual handoff and fixture CI 53297934819; live integration separate |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
@@ -113,3 +113,5 @@ RELEASE_READY=false.
 [AUD-01-LOCAL-GROUP-10](AUD-01-LOCAL-GROUP-10.md): dinamik yerel popup kaynak/test eşlemesi REVIEWED; Yerel durum okuma CI: kaynak d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 35/42 REVIEWED, 4 PARTIAL, 3 OPEN. README RC.6 dağıtım/güncel kaynak ayrımı düzeltildi; yeni paket üretilmedi. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-11](AUD-01-LOCAL-GROUP-11.md): yerel hedef/oturum servisleri kaynak/test eşlemesi, 66 ortak test envanteri ve mevcut CI 53297934819 PASS. 37/42 REVIEWED, 2 PARTIAL, 3 OPEN; live integration ve native saha ayrı. Kaynak/test değişmedi. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-12](AUD-01-LOCAL-GROUP-12.md): son beş kaynak dosyası yerel inceleme REVIEWED; 45 ortak test envanteri, mevcut CI 53297934819 / job 165056974913: 257/257 PASS, fail/skip 0, Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 dosya, 337455 kaynak baytı, 112049 ZIP baytı, SHA-256 6e0c77b3c74b5c8d5b6860da38261d9331a46d2affe002c083dd60b30557d9e5. 42/42 REVIEWED; gerçek sağlayıcı/Edge kabulü ve probe native Promise liveness açık. RC.7 pinned paket workflow eklendi, artifact henüz doğrulanmadı. Üretim/test kaynakları değişmedi. RELEASE_READY=false.
