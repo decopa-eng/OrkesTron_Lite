@@ -55,11 +55,11 @@ function renderList(){
  if(focused)for(const el of list.querySelectorAll("[data-focus-key]"))if(el.dataset.focusKey===focused){el.focus({preventScroll:true});break}
 }
 function controls(){
- const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true;
+ const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false;
  $("target-panel").hidden=!r;
  setDisabled("live-probe",busy||offline||!r?.chatKey);
  $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
- setDisabled("live-send",busy||offline||halted||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
+ setDisabled("live-send",busy||offline||halted||wrongScope||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
  const option=$("session-mode").querySelector('option[value="confirm"]');option.disabled=!liveAvailable();option.textContent=t(liveAvailable()?"Onaylı — deneysel":"Onaylı — kullanılamıyor");
  const autoOption=$("session-mode").querySelector('option[value="auto"]');autoOption.disabled=!automaticAvailable();autoOption.textContent=t(automaticAvailable()?"Otomatik — deneysel":"Otomatik — kullanılamıyor");
  $("auto-feature").disabled=busy;$("confirmed-feature").disabled=busy;
@@ -68,7 +68,7 @@ function controls(){
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
  setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable(),liveAvailable(),automaticAvailable())||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
- setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsStart(r?.session?.settings,manualAvailable(),liveAvailable(),automaticAvailable())||r?.session?.settings?.mode==="auto"&&!r.active);
+ setDisabled("resume",busy||offline||halted||wrongScope||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsStart(r?.session?.settings,manualAvailable(),liveAvailable(),automaticAvailable())||r?.session?.settings?.mode==="auto"&&!r.active);
  const p=r?.settings?.rollover,active=r?.session?.settings?.rollover;
  $("rollover-unavailable").hidden=!(p?.enabled&&!supportsManual(r.settings,manualAvailable())||active?.enabled&&!supportsManual(r.session.settings,manualAvailable()));
  for(const id of rolloverFields)setDisabled(id,busy||!r?.chatKey||id!=="rollover-enabled"&&!$("rollover-enabled").checked);
@@ -76,7 +76,7 @@ function controls(){
  $("rollover-seconds-box").hidden=!$("rollover-enabled").checked||!$("rollover-time").checked;
  $("rollover-actions").hidden=!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm";
  $("rollover-begin").textContent=t(stopForLimit()?"Limit nedeniyle durdur":"Devir için duraklat");
- setDisabled("rollover-begin",busy||offline||halted||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!stopForLimit()&&(invalidSettings||!$("rollover-safe").checked));
+ setDisabled("rollover-begin",busy||offline||halted||wrongScope||!manualAvailable()||phase!=="READY"||active?.enabled!==true||active?.method!=="confirm"||!!r?.session?.rolloverPending||!stopForLimit()&&(invalidSettings||!$("rollover-safe").checked));
  setDisabled("rollover-safe",busy||phase!=="READY"||active?.enabled!==true||stopForLimit());
  setDisabled("rollover-limit-kind",busy||phase!=="READY"||active?.enabled!==true);
  for(const id of ["handoff-source","handoff-candidate","handoff-new","handoff-context","handoff-safe"])setDisabled(id,busy);
@@ -84,7 +84,7 @@ function controls(){
  setDisabled("handoff-cancel",busy||!handoff());
  setDisabled("stop",busy||!["READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)&&!r?.session?.rolloverPending);
  setDisabled("dismiss",busy||phase!=="INTERVENTION_REQUIRED"||!r?.session?.id);
- setDisabled("copy",busy||r?.session?.settings?.mode!=="manual"||offline||halted||phase!=="READY"||!r?.session?.id);
+ setDisabled("copy",busy||wrongScope||r?.session?.settings?.mode!=="manual"||offline||halted||phase!=="READY"||!r?.session?.id);
  for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,busy||!selected.size);
  setDisabled("batch-copy",busy||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
  $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");

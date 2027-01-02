@@ -22,3 +22,12 @@ test("R07 incomplete imported rollover cannot look ready to start",()=>{
 });
 
 test("R07 manual rollover capability is explicit, auto method stays blocked",()=>{const r=row(1,"a","Alpha",{settings:{mode:"manual",rollover:{enabled:true,method:"confirm"}}});assert.equal(canStart(r),false);assert.equal(canStart(r,true),true);assert.equal(canStart({...r,settings:{...r.settings,rollover:{enabled:true,method:"auto"}}},true),false)});
+
+test("R08 matching session scope takes priority over active duplicate",()=>{
+ const matching=row(1,"a","Normal",{scopeMatchesSession:true}),foreign=row(2,"a","Project",{scopeMatchesSession:false,active:true});
+ for(const rows of [[matching,foreign],[foreign,matching]]){
+  const [r]=groupRows({rows,sessions:[{chatKey:"a",phase:"READY"}]});
+  assert.equal(r.tabId,1);assert.equal(r.views,2);assert.equal(r.scopeMatchesSession,true);
+ }
+ assert.equal(groupRows({rows:[foreign],sessions:[{chatKey:"a",phase:"PAUSED"}]})[0].scopeMatchesSession,false);
+});

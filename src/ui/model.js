@@ -5,7 +5,13 @@ export function groupRows(view){
  for(const row of view.rows){
   const key=row.chatKey??"tab:"+row.tabId;
   const previous=groups.get(key);
-  if(previous){previous.views++;if(row.active&&!previous.active)Object.assign(previous,{...row,key,views:previous.views,session:sessions.get(row.chatKey)});continue}
+  if(previous){
+   previous.views++;
+   const match=row.scopeMatchesSession!==false,prior=previous.scopeMatchesSession!==false;
+   // Prefer a verified matching scope before considering the active tab.
+   if(match&&!prior||match===prior&&row.active&&!previous.active)Object.assign(previous,{...row,key,views:previous.views,session:sessions.get(row.chatKey)});
+   continue
+  }
   groups.set(key,{...row,key,views:1,session:sessions.get(row.chatKey)});
  }
  const rank=r=>!r.chatKey?6:r.session&&["INTERVENTION_REQUIRED","READY","WAITING","AWAITING_EVIDENCE","PAUSED"].includes(r.session.phase)?RANK[r.session.phase]:r.favorite?3:RANK[r.session?.phase]??4;

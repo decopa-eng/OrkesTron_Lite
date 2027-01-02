@@ -304,3 +304,12 @@ test("R08 legacy manual checkpoint binds native scope only on explicit resume",a
  await f.targets.list();
  assert.equal((await f.sessions.list()).find(x=>x.id===a.id).reason,"IDENTITY_CHANGED");
 });
+
+test("R08 target list exposes scope compatibility without exposing project scope metadata",async()=>{
+ const f=fixture();await f.start();
+ f.rows.set(1,{...tab(1,project(A)),active:true});
+ const view=await f.targets.list();
+ assert.equal(view.rows.find(r=>r.tabId===1).scopeMatchesSession,false);
+ assert.equal(view.rows.find(r=>r.tabId===3).scopeMatchesSession,true);
+ assert.ok(view.rows.every(r=>!Object.hasOwn(r,"scope")&&!Object.hasOwn(r,"origin")));
+});
