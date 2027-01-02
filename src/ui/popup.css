@@ -23,8 +23,10 @@ html[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}
 /* Native toolbar popup needs an intrinsic width before autosize converges.
    Do not impose this width on the side panel or standalone tab. */
-html[data-surface=popup]{width:420px;min-width:420px}
 body{margin:0;min-width:0;width:100%;color:var(--text);background:var(--canvas)}
+/* Give the content an intrinsic minimum; leave the root viewport and its
+   scrollbar to the browser. 420px outer width accommodates classic gutters. */
+html[data-surface=popup] body{min-width:400px;width:auto}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);padding:var(--space);width:100%;max-width:1200px;margin-inline:auto;min-width:0}
 .workspace{display:grid;gap:var(--space);min-width:0;align-content:start}
 .app-header{position:sticky;top:0;z-index:2;background:var(--canvas);padding-block:4px 8px;border-bottom:1px solid var(--divider);display:grid;gap:12px}

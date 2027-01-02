@@ -179,14 +179,14 @@ try{
   for(let i=0;i<200;i++){popupReady=await evaluate("!!window.r09Benchmark");if(popupReady)break;await sleep(50)}
   assert.ok(popupReady,"popup context fixture ready");
   const intrinsic=await evaluate(`(()=>({surface:document.documentElement.dataset.surface,width:document.documentElement.getBoundingClientRect().width,body:document.body.getBoundingClientRect().width}))()`);
-  assert.equal(intrinsic.surface,"popup");assert.equal(intrinsic.width,420);assert.equal(intrinsic.body,420);
+  assert.equal(intrinsic.surface,"popup");assert.equal(intrinsic.body,400);assert.ok(intrinsic.width<=65,"root remains viewport sized");
   const popupLayouts=[];
-  for(const scale of [1,2]){
-   await client.call("Emulation.setDeviceMetricsOverride",{width:420,height:600,deviceScaleFactor:1,mobile:false});
+  for(const [width,scale] of [[415,1],[420,1],[420,2]]){
+   await client.call("Emulation.setDeviceMetricsOverride",{width,height:600,deviceScaleFactor:1,mobile:false});
    await evaluate(`document.documentElement.style.setProperty("--font-scale",${JSON.stringify(String(scale))});true`);
    const p=await evaluate(`(()=>{const root=document.documentElement,b=document.getElementById("emergency"),r=b.getBoundingClientRect();return {width:root.clientWidth,overflow:root.scrollWidth>root.clientWidth+1,stopWidth:r.width,stopHeight:r.height}})()`);
    assert.ok(!p.overflow&&p.stopWidth>=36&&p.stopHeight>=36,"popup viewport "+JSON.stringify({scale,p}));
-   popupLayouts.push({scale,...p});
+   popupLayouts.push({outerWidth:width,scale,...p});
   }
   await evaluate("document.documentElement.style.setProperty('--font-scale','1');window.scrollTo(0,0);true");
   const popupShot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
