@@ -114,7 +114,7 @@ try{
     const el=document.documentElement;el.dataset.theme="system";
     const css=getComputedStyle(el);
     function lum(value){
-     const hex=value.trim().replace("#","");if(!/^[0-9a-f]{6}$/i.test(hex))throw Error("non-hex token "+value);
+     let hex=value.trim().replace(/^#/,"");if(/^[0-9a-f]{3}$/i.test(hex))hex=[...hex].map(c=>c+c).join("");if(!/^[0-9a-f]{6}$/i.test(hex))throw Error("non-hex token "+value);
      const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
     }
