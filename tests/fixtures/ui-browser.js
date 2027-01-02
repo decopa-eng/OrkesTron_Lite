@@ -466,7 +466,13 @@ if(benchmark.has("records")){
  check($("preview").value.includes("Türkçe"),"custom text untranslated");check($("nav-sessions").textContent==="Sessions","English navigation");navigate("sessions");
  click("select-all");check($("selection-count").textContent==="2 selected","English dynamic selection");
  click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"English batch preview");
- check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");check(!$("batch-results").children.length,"all eligible preview has no stale result rows");click("batch-cancel");check($("batch-panel").hidden&&$("batch-start").disabled,"explicit batch cancel");click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"second batch preview");navigate("commands");navigate("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");navigate("settings");click("settings-appearance");
+ check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");check(!$("batch-results").children.length,"all eligible preview has no stale result rows");click("batch-cancel");check($("batch-panel").hidden&&$("batch-start").disabled,"explicit batch cancel");click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"second batch preview");const editorBefore=$("command-text").value,modeBefore=$("session-mode").value,stopBefore=$("emergency").disabled;
+ $("search").value="no-match";$("search").dispatchEvent(new Event("input"));
+ check($("batch-panel").hidden&&$("batch-start").disabled&&$("batch-toolbar").hidden&&$("select-all").disabled,"search invalidates batch and prunes hidden selection");
+ check($("command-text").value===editorBefore&&$("session-mode").value===modeBefore&&$("emergency").disabled===stopBefore,"search preserves independent controls");
+ $("search").value="";$("search").dispatchEvent(new Event("input"));click("select-all");click("batch-review");
+ await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"batch review after filter reset");
+ navigate("commands");navigate("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");navigate("settings");click("settings-appearance");
  click("settings-back");click("settings-backup");
  $("backup-text").value="{";$("backup-text").dispatchEvent(new Event("input"));
  click("backup-preview");await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="INVALID_BACKUP","English invalid backup");

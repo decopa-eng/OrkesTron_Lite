@@ -112,7 +112,7 @@ function openDefaultTarget(){
  $("target-heading").focus();
 }
 function selectionChanged(v=visible()){selected=pruneSelection(selected,v);closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls(v)}
-function updateFilteredList(){const v=visible();closeBatch();renderList(v);controls(v,false)}
+function updateFilteredList(){const v=visible();closeBatch();renderList(v);selectionControls(v)}
 // Cache only rendered rows that are still visible. Identity includes the exact
 // tab target so a replacement cannot keep an obsolete focus handler.
 const renderedRows=new Map();
@@ -209,16 +209,27 @@ function renderSessionOverview(visibleCount){
   if(el.dataset.state!==state)el.dataset.state=state;
  }
 }
-function controls(v=visible(),updateOverview=true){
- if(updateOverview)renderSessionOverview(v.length);
- const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
- renderStopNotice();
- $("target-panel").hidden=!r;if(!r)setDetail(false);
+// Filtering changes only visible rows, selection and batch previews. Do not
+// rewrite unrelated command/editor/permission controls on a search keystroke.
+function selectionControls(v,r=row(),blocked=authorityBlocked(),offline=view?.offline===true){
  $("selection-mode").setAttribute("aria-pressed",String(selectionMode));
  $("clear-selection").hidden=!selectionMode||!selected.size;$("selection-count").hidden=!selectionMode;$("batch-toolbar").hidden=!selected.size;
  $("list-panel").dataset.selecting=String(selectionMode);
  const selectable=v.filter(r=>r.chatKey),allSelected=selectable.length>0&&selectable.every(r=>selected.has(r.key));
  setDisabled("selection-mode",isBusy()||!selectionMode&&!selectable.length);
+ for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,isBusy()||!selected.size);
+ setDisabled("batch-review",isBusy()||blocked||!selected.size);
+ setDisabled("batch-copy",isBusy()||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
+ $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");
+ $("batch-copy-note").textContent=r&&[...selected].some(k=>k!==primary)?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t(" · İşaretli diğer sohbetlere komut, tur, gecikme, mod, ses ve devir tercihi kopyalanır."):"";
+ setDisabled("batch-start",isBusy()||blocked||offline||!batch);setDisabled("select-all",isBusy()||!selectable.length||allSelected);setDisabled("clear-selection",isBusy()||!selected.size);
+}
+function controls(v=visible(),updateOverview=true){
+ if(updateOverview)renderSessionOverview(v.length);
+ const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
+ renderStopNotice();
+ $("target-panel").hidden=!r;if(!r)setDetail(false);
+ selectionControls(v,r,blocked,offline);
  for(const id of ["chat-filter","back-to-list"])setDisabled(id,isBusy());
  setDisabled("live-probe",isBusy()||offline||!r?.chatKey);
  $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
@@ -262,12 +273,6 @@ function controls(v=visible(),updateOverview=true){
  $("live-send-panel").hidden=$("live-send-panel").hidden||phase!=="READY";
  const primaryAction=!$("start").hidden?"start":!$("resume").hidden?"resume":!$("copy-panel").hidden?"copy":!$("live-send-panel").hidden?"live-send":!$("pause").hidden?"pause":null;
  for(const id of ["start","resume","copy","live-send","pause"])$(id).classList.toggle("primary",id===primaryAction);
- for(const id of ["batch-review","batch-pause","batch-stop"])setDisabled(id,isBusy()||!selected.size);
- setDisabled("batch-review",isBusy()||blocked||!selected.size);
- setDisabled("batch-copy",isBusy()||invalidSettings||!r?.chatKey||![...selected].some(k=>k!==primary));
- $("batch-copy").textContent=r?t("Ayarı kopyala (")+[...selected].filter(k=>k!==primary).length+t(" hedef)"):t("Ayarı seçililere kopyala");$("batch-copy").title=r?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t("; hedef: işaretli diğer sohbetler; komut, tur, gecikme, mod, ses ve devir tercihi"):t("Önce kaynak sohbet seçin");
- $("batch-copy-note").textContent=r&&[...selected].some(k=>k!==primary)?t("Kaynak: ")+(r.title||t("Seçili sohbet"))+t(" · İşaretli diğer sohbetlere komut, tur, gecikme, mod, ses ve devir tercihi kopyalanır."):"";
- setDisabled("batch-start",isBusy()||blocked||offline||!batch);setDisabled("select-all",isBusy()||!selectable.length||allSelected);setDisabled("clear-selection",isBusy()||!selected.size);
  for(const id of ["backup-preview","backup-export","backup-file","backup-text","refresh","builder-reset","nav-library","nav-builder","library-search","library-filter","library-command","command-name","command-text","builder-task","builder-depth","builder-report","builder-extra","builder-name"])setDisabled(id,isBusy());
  for(const el of $("builder-principles").querySelectorAll("input"))el.disabled=isBusy();
  editorControls();builderControls();
