@@ -187,7 +187,6 @@ html[data-compact=true] .chat-row{padding-block:4px}
  .brand-copy small{font-size:.8rem;letter-spacing:0}
  #emergency{font-size:.86rem;padding-inline:8px;margin-inline-start:auto;flex:none;max-width:100%}
  .workspace-nav{padding:3px;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr))}
- .command-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
  .workspace-nav button{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:15px auto;justify-items:center;align-content:center;font-size:.93rem;gap:3px;min-height:48px;padding-block:5px}
  .workspace-nav .orbit-icon{width:15px;height:15px}
  .actions{gap:5px}
@@ -219,6 +218,10 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 
 /* Command workspace: one visible section, native accessible list, no duplicate editor. */
 .command-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--surface);border:1px solid var(--divider);border-radius:10px}
+/* Keep the narrow override after the base rule, at equal specificity. */
+@media(max-width:479px){
+ .command-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+}
 .command-nav button{background:transparent;border-color:transparent;color:var(--secondary);border-radius:7px}
 .command-nav button:not(:disabled):hover{background:var(--raised)}
 .command-nav button[aria-current=page]{background:var(--selected);color:var(--link);border-bottom:2px solid var(--link);font-weight:650}
