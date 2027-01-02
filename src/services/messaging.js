@@ -26,9 +26,11 @@ export function createHandler({storage,provider,extensionId,allowedUrls,settings
         return {ok:true,data:{automatic:a?.automatic===true,confirmed:c?.confirmed===true,rollover:"UNAVAILABLE"}};
       }
       if(message.type.startsWith("ui.diagnostics.")){
-        if(!diagnostics)return {ok:true,data:{enabled:false,count:0,unavailable:true}};
+        const status=message.type==="ui.diagnostics.status";
         if(message.type==="ui.diagnostics.set"&&typeof message.enabled!=="boolean")throw Error("INVALID_BOOLEAN");
+        if(!diagnostics)return status?{ok:true,data:{enabled:false,count:0,unavailable:true}}:{ok:false,error:"DIAGNOSTICS_UNAVAILABLE"};
         const data=message.type==="ui.diagnostics.set"?await diagnostics.setEnabled(message.enabled):message.type==="ui.diagnostics.clear"?await diagnostics.clear():message.type==="ui.diagnostics.export"?await diagnostics.export():await diagnostics.status();
+        if(!status&&data?.unavailable)return {ok:false,error:"DIAGNOSTICS_UNAVAILABLE"};
         return {ok:true,data};
       }
       if(message.type==="ui.protection.status"||message.type==="ui.protection.set"){

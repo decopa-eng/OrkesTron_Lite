@@ -91,3 +91,5 @@ RELEASE_READY=false.
 [AUD-04-APPEARANCE-RECOVERY-06](AUD-04-APPEARANCE-RECOVERY-06.md): görünüm yazım hatası sonrası doğrulanmış kontrol/gerçek kayıt uzlaştırması; iki Chromium regresyonu, CI 53293589244 PASS. Popup PARTIAL; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-06](AUD-01-LOCAL-GROUP-06.md): iki yerel kaynak REVIEWED, IPC zarfı PARTIAL; 458/458 izole parser kontrolü, dört capability kombinasyonu, mevcut sekiz journal testi CI PASS. Görünüm CI: kaynak c9e0c2c201c3a16f0dbf465a1706b3da80380065, run 53293589244 job 165043305128 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). 27/42 REVIEWED, 6/42 PARTIAL, 9/42 OPEN. Kaynak/test değişmedi; servis sonuçları ve saha açık. RELEASE_READY=false.
+
+[AUD-04-DIAGNOSTICS-RESULT-07](AUD-04-DIAGNOSTICS-RESULT-07.md): unavailable tanılama işlem sonucu düzeltmesi; izole 8/8 PASS, Node/Chromium CI açık. Messaging/popup PARTIAL; koruma sonucu ayrı. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.

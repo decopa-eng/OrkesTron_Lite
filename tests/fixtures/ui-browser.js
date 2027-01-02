@@ -390,6 +390,24 @@ if(benchmark.has("records")){
  await until(()=>db["ol.diagnostics.v1"]?.enabled===true&&!$("diagnostic-enabled").disabled,"diagnostic explicit opt-in");
  $("diagnostic-enabled").checked=false;$("diagnostic-enabled").dispatchEvent(new Event("change"));
  await until(()=>db["ol.diagnostics.v1"]?.enabled===false&&!$("diagnostic-enabled").disabled,"diagnostic opt-out");
+ const diagnosticSet=area.set;
+ try{
+  area.set=async v=>{if(Object.hasOwn(v,"ol.diagnostics.v1"))throw Error("fixture write rejected");return diagnosticSet(v)};
+  $("diagnostic-enabled").checked=true;$("diagnostic-enabled").dispatchEvent(new Event("change"));
+  await until(()=>!$("diagnostic-enabled").disabled&&$("error-code").textContent==="DIAGNOSTICS_UNAVAILABLE","failed diagnostic opt-in");
+  check(!$("diagnostic-enabled").checked&&db["ol.diagnostics.v1"].enabled===false&&!$("error").hidden,"failed diagnostic preference is visible and off");
+  click("clear-error");
+ }finally{area.set=diagnosticSet}
+ await diagnostics.record("CONNECTION_LOST");
+ const priorDiagnostics=structuredClone(db["ol.diagnostics.v1"]);
+ try{
+  area.set=async v=>{if(Object.hasOwn(v,"ol.diagnostics.v1"))throw Error("fixture clear rejected");return diagnosticSet(v)};
+  click("diagnostic-clear");await until(()=>!$("diagnostic-clear").disabled&&$("error-code").textContent==="DIAGNOSTICS_UNAVAILABLE"&&!$("error").hidden,"failed diagnostic clear");
+  check(JSON.stringify(db["ol.diagnostics.v1"])===JSON.stringify(priorDiagnostics)&&$("diagnostic-status").textContent==="Yerel olay: "+priorDiagnostics.events.length,"failed clear retains records and reports actual count");
+  click("clear-error");
+ }finally{area.set=diagnosticSet}
+ click("diagnostic-clear");await until(()=>!$("diagnostic-clear").disabled&&db["ol.diagnostics.v1"].events.length===0,"explicit diagnostic clear recovery");
+
  click("settings-back");click("settings-defaults");click("defaults-edit");navigate("sessions");
  check($("advanced-chat").open&&$("sessions-view").dataset.detail==="true","defaults route to existing target settings");
  // Manual rollover via real extension UI and handler; native tabs and user actions simulated.

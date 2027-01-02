@@ -590,6 +590,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Görünüm CI: kaynak c9e0c2c201c3a16f0dbf465a1706b3da80380065, run 53293589244 job 165043305128 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). [AUD-01 yerel grup 06](docs/audit/AUD-01-LOCAL-GROUP-06.md): capabilities ve worker-boundary yerel kaynak/test eşlemesi REVIEWED; messaging 50 tür/458 izole parser kontrolü PASS, servis sonucu uçtan uca açık (PARTIAL). 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. Kaynak/test değişmedi; sağlayıcı veya runtime recovery yetkisi eklenmedi. RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
 
+- AUD-04 tanılama unavailable mutasyonlarının ok:true hatası giderildi; status sözleşmesi korundu, set/clear/export açık IPC hatası, UI yeniden okuma ve mevcut hata metni. İzole handler 2/8 → 8/8 PASS; iki Node ve iki Chromium regresyonu eklendi, CI açık. [AUD-04-DIAGNOSTICS-RESULT-07](docs/audit/AUD-04-DIAGNOSTICS-RESULT-07.md); R09 messaging pin 78993e107f2ffda2bb365faa675fe1f48f5885c9993ddfbd66448e4c8d649efc. Koruma sonuçları ayrı açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
