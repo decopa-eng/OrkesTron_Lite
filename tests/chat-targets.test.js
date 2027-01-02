@@ -278,3 +278,29 @@ test("R08 selected activation target must survive the durable start or resume ev
   if(session)assert.equal(state.id,session.id);
  }
 });
+
+test("R08 manual-only sessions retain native scope and reject cross-project duplicate views",async()=>{
+ const f=fixture(),a=await f.start();
+ assert.equal(a.settings.rollover.enabled,false);assert.equal(a.rolloverScope,"normal");
+ f.rows.set(1,tab(1,project(A)));
+ await assert.rejects(f.targets.prepare(1,ak,a.id,true),/ROLLOVER_SCOPE_MISMATCH/);
+ await f.targets.list();
+ assert.equal((await f.sessions.list()).find(x=>x.id===a.id).phase,"READY");
+ f.rows.delete(3);
+ await f.targets.list();
+ const state=(await f.sessions.list()).find(x=>x.id===a.id);
+ assert.equal(state.phase,"INTERVENTION_REQUIRED");assert.equal(state.reason,"IDENTITY_CHANGED");assert.equal(state.count,0);
+});
+test("R08 legacy manual checkpoint binds native scope only on explicit resume",async()=>{
+ const f=fixture(),identity={provider:"chatgpt",conversationId:B,verified:true};
+ const p=await f.targets.preview(2,bk,"tr","continue");
+ const a=await f.sessions.start(identity,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr",variant:"continue"});
+ assert.equal(a.rolloverScope,undefined);
+ await f.targets.change(2,bk,a.id,"pause",false);
+ const resumed=await f.targets.change(2,bk,a.id,"resume",true);
+ assert.equal(resumed.rolloverScope,"g-p-example");assert.equal(resumed.count,0);
+ f.rows.set(2,tab(2,normal(B)));
+ await assert.rejects(f.targets.prepare(2,bk,a.id,true),/ROLLOVER_SCOPE_MISMATCH/);
+ await f.targets.list();
+ assert.equal((await f.sessions.list()).find(x=>x.id===a.id).reason,"IDENTITY_CHANGED");
+});

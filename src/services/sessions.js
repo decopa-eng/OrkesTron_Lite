@@ -104,7 +104,8 @@ export function createSessions(store,{
    const selected=previewCommand(d,snapshot.commandId,language??d.preferences.language,variant);
    assert(selected.status==="READY","MISSING_COMMAND");assert(selected.text===expectedText,"PREVIEW_MISMATCH");
    const cp={chatKey:key,count:0,settings:snapshot,segment:firstSegment(),session:sessionRecord({id,text:selected.text,phase:"READY",reason:"NONE",pending:null},0,snapshot.turnLimit)};
-   if((snapshot.rollover.enabled||liveMode(snapshot.mode))&&scope!==undefined)cp.transfer={scope,history:[],pending:null};
+   // Native scope is an identity boundary, independent of rollover settings.
+   if(scope!==undefined)cp.transfer={scope,history:[],pending:null};
    return replace(d,key,cp);
   });
   // Explicit fresh start clears emergency latch only after successful durable commit.
@@ -127,6 +128,9 @@ export function createSessions(store,{
     assert(!cp.transfer||cp.transfer.scope===scope,"ROLLOVER_SCOPE_MISMATCH");
     assert(canRollover(cp),"ROLLOVER_UNAVAILABLE");
     next=transition(cp,"READY");
+    // Older manual checkpoints may not have a scope. Bind only on explicit
+    // resume against a verified native target; never infer it on discovery.
+    if(!cp.transfer&&scope!==undefined)next={...next,transfer:{scope,history:[],pending:null}};
    }else if(action==="dismiss"){
     assert(cp.session.phase==="INTERVENTION_REQUIRED","INVALID_TRANSITION");
     next=cp.transfer?.pending?stopRecord(cp):transition(cp,"STOPPED");
