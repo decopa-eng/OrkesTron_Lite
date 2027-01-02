@@ -26,3 +26,21 @@ test('AUD-03 local fractional deadline, wake floor and idle semantics preserved'
  f.setRemaining(null);assert.deepEqual(await f.s.sync(),{status:'IDLE'});
  assert.deepEqual(f.calls,[['create',ALARM_NAME,105000.25],['create',ALARM_NAME,101000],['clear',ALARM_NAME]]);assert.deepEqual(f.faults,[]);
 });
+
+// Existing wake events reconcile a missing or replaced native alarm; no idle scan.
+test('T07-11 missing or replaced native deadline is restored once on existing sync',async()=>{
+ let now=100000,remaining=5000,native,reads=0;const writes=[];
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return remaining}},alarms:{async create(name,{when}){writes.push(when);native={name,scheduledTime:when}},async clear(){native=undefined},async get(){reads++;return native}},clock:()=>now});
+ assert.equal((await s.sync()).when,105000);assert.equal(reads,0);
+ assert.equal((await s.sync()).when,105000);assert.equal(reads,1);assert.deepEqual(writes,[105000]);
+ for(const bad of [undefined,{name:ALARM_NAME,scheduledTime:200000},{name:ALARM_NAME,scheduledTime:NaN},{name:ALARM_NAME,scheduledTime:105000,periodInMinutes:1}]){
+  native=bad;assert.equal((await s.sync()).when,105000);assert.deepEqual(native,{name:ALARM_NAME,scheduledTime:105000});
+ }
+ assert.equal(writes.length,5);remaining=null;assert.equal((await s.sync()).status,'IDLE');const before=reads;await s.sync();assert.equal(reads,before);assert.equal(native,undefined);
+});
+test('T07-11 native alarm read failure clears hint and reports unavailable without dispatch',async()=>{
+ let fail=false;const calls=[],faults=[];
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return 5000}},alarms:{async create(n,x){calls.push(['create',n,x.when])},async clear(n){calls.push(['clear',n])},async get(){if(fail)throw Error('native unavailable');return {name:ALARM_NAME,scheduledTime:105000}}},clock:()=>100000,report:code=>faults.push(code)});
+ assert.equal((await s.sync()).status,'SCHEDULED');fail=true;assert.deepEqual(await s.sync(),{status:'UNAVAILABLE'});
+ assert.deepEqual(calls,[['create',ALARM_NAME,105000],['clear',ALARM_NAME]]);assert.deepEqual(faults,['SCHEDULER_UNAVAILABLE']);
+});

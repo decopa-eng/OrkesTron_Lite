@@ -30,7 +30,14 @@ export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),repor
    }
    // Chrome/Edge may round or delay alarms. A wake merely checks the current state.
    const when=Math.max(deadline(1000),due);
-   if(!initialized||scheduled===null||Math.abs(scheduled-when)>1000){
+   let needsAlarm=!initialized||scheduled===null||Math.abs(scheduled-when)>1000;
+   // Browser alarms can disappear while the worker survives. Revalidate only
+   // an existing due hint during normal sync; no polling or new authority.
+   if(!needsAlarm&&typeof alarms.get==="function"){
+    const actual=await alarms.get(ALARM_NAME);
+    needsAlarm=!actual||actual.name!==ALARM_NAME||!Number.isFinite(actual.scheduledTime)||Math.abs(actual.scheduledTime-scheduled)>1000||actual.periodInMinutes!==undefined;
+   }
+   if(needsAlarm){
     await alarms.create(ALARM_NAME,{when});scheduled=when;
    }
    initialized=true;return {status:"SCHEDULED",when:scheduled};
