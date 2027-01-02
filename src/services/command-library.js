@@ -59,8 +59,10 @@ export function createCommandLibrary(store,{makeId=()=>crypto.randomUUID()}={}){
   if(typeof value!=="boolean")failCommand("INVALID_BOOLEAN");
   const next=await update(d=>{
    if(!findCommand(d,id,"tr"))failCommand("MISSING_COMMAND");
-   const ids=d.favoriteCommands.filter(x=>x!==id);
-   return {...d,favoriteCommands:value?(d.favoriteCommands.includes(id)?d.favoriteCommands:[...ids,id]):ids};
+   // Missing imported references are invisible in the library and must not
+   // consume favorite capacity on an explicit favorite edit.
+   const favorites=listCommands(d,"tr").favorites,ids=favorites.filter(x=>x!==id);
+   return {...d,favoriteCommands:value?(favorites.includes(id)?favorites:[...ids,id]):ids};
   });
   return {revision:next.revision};
  }
