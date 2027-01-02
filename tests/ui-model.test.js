@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {applySurface,configureWindowTools,openNativePanel,openStandalone} from "../src/ui/presentation.js";
-import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,recordedSessionCount,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -111,4 +111,16 @@ test("ORBIT detail metrics expose only valid local records and never a stale wai
  for(const patch of [{count:-1},{count:21},{count:"2"},{turnLimit:0},{turnLimit:1.5}])
   assert.deepEqual(sessionDetailMetrics({...base,session:{...base.session,...patch}},true),{count:null,limit:null,current:false,remainingSeconds:null});
  assert.deepEqual(sessionDetailMetrics(undefined,true),{count:null,limit:null,current:false,remainingSeconds:null});
+});
+
+test("ORBIT list and detail use the same recorded count validation",()=>{
+ for(const s of [{count:0,turnLimit:20},{count:20,turnLimit:20},{count:-1,turnLimit:20},{count:21,turnLimit:20},{count:"2",turnLimit:20},{count:1,turnLimit:0},{count:1,turnLimit:1.5},{count:NaN,turnLimit:20},undefined]){
+  const valid=s&&Number.isSafeInteger(s.count)&&Number.isSafeInteger(s.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit;
+  const expected=valid?{count:s.count,limit:s.turnLimit}:null;
+  assert.deepEqual(recordedSessionCount(s),expected);
+  const row={chatKey:"a",session:s&&{...s,phase:"READY"}};
+  assert.deepEqual(sessionVisual(row).progress,expected);
+  const detail=sessionDetailMetrics(row,true);
+  assert.deepEqual([detail.count,detail.limit],expected?[expected.count,expected.limit]:[null,null]);
+ }
 });

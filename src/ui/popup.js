@@ -2,7 +2,7 @@ import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,applySurface,configureWindowTools,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
 import {MAX_PROMPT_LENGTH,validatePrompt} from "../prompts/validation.js";
-import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,sessionDetailMetrics,recordedSessionCount,canStart,targetOf,configOf} from "./model.js";
 applySurface(document,chrome,globalThis);
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
@@ -140,7 +140,10 @@ function renderList(){
   const meta=textNode("div","","chat-meta"),state=textNode("span",t(rowStatus(r)),"chat-state");
   state.dataset.tone=visual.tone;
   meta.append(textNode("span",chatType(r),"chat-type"),document.createTextNode(" · "),state);
-  if(s)meta.append(document.createTextNode(" · "+s.count+"/"+s.turnLimit));
+  if(s){
+   const recorded=recordedSessionCount(s);
+   meta.append(document.createTextNode(" · "),textNode("span",recorded?recorded.count+"/"+recorded.limit:t("Bilinmiyor"),"chat-record-count"));
+  }
   if(r.views>1)meta.append(document.createTextNode(" · "+r.views+t(" sekme")));
   info.append(meta);
   if(s?.reason&&s.reason!=="NONE")info.append(textNode("span",t(errors[s.reason]??s.reason),"chat-reason"));
@@ -399,13 +402,25 @@ function saveTarget(){
   await api("ui.targets.saveChecked",{...targetOf(r),settings:s,favorite:$("favorite-chat").checked,revision:view.revision});invalidSettings=false;clearNumericErrors();closeBatch();
  });
 }
-function reportBatch(result){$("batch-results").replaceChildren(...result.map(x=>textNode("p",((rows.find(r=>r.chatKey===x.chatKey)?.title)||x.chatKey)+" — "+(x.ok?t("Tamamlandı"):t(errors[x.error]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.")))))}
-async function perSelected(action){
+function reportBatch(label,result){
+ const target=$("batch-results");
+ if(!result.length){target.replaceChildren();return}
+ const title=textNode("h3",t(label),"batch-result-heading");
+ const items=result.map(x=>{
+  const item=textNode("div","","batch-result-row"),ok=x.ok===true;
+  item.dataset.outcome=ok?"success":"error";
+  item.append(textNode("span",(rows.find(r=>r.chatKey===x.chatKey)?.title)||x.chatKey,"batch-result-target"),
+   textNode("span",ok?t("Yerel işlem başarılı"):t(errors[x.error]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin."),"batch-result-state"));
+  return item;
+ });
+ target.replaceChildren(title,...items);
+}
+async function perSelected(label,action){
  const items=visible().filter(r=>selected.has(r.key)),result=[];
  for(const r of items){
   try{await action(r);result.push({chatKey:r.chatKey,ok:true})}catch(e){result.push({chatKey:r.chatKey,ok:false,error:e.message})}
  }
- reportBatch(result);
+ reportBatch(label,result);
 }
 async function clipboard(text,field){
  try{await navigator.clipboard.writeText(text);say(t("Komut panoya kopyalandı. Gönderim yapılmadı."))}
@@ -480,17 +495,17 @@ bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetO
 bind("batch-review","click",()=>run(async()=>{if(authorityBlocked())throw Error("SESSION_HALTED");if(invalidSettings)throw Error("INVALID_NUMBER");
  const e=epoch,items=visible().filter(r=>selected.has(r.key)),prepared=[],skipped=[];
  for(const r of items){if(e!==epoch)return;try{if(r.settings.mode==="auto")throw Error("MODE_BLOCKED");if(!canStart(r,manualAvailable(),liveAvailable(),automaticAvailable()))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
- if(skipped.length)reportBatch(skipped);
+ reportBatch("Önizleme dışında kalanlar",skipped);
  if(e!==epoch||authorityBlocked())return;if(!prepared.length)throw Error("INVALID_TRANSITION");
  batch=prepared;$("batch-description").textContent=prepared.length+t(" sohbet için tam komut; diğer seçili sohbetler başlatılmayacak.");
  $("batch-items").replaceChildren(...prepared.map(x=>{const d=document.createElement("div"),field=document.createElement("textarea");field.readOnly=true;field.value=x.config.expectedText;field.setAttribute("aria-label",x.title+t(" komutu"));d.append(textNode("p",x.title+" · "+x.config.expectedSettings.turnLimit+t(" tur")),field);return d}));
  $("batch-panel").hidden=false;
 },{reload:false}));
 bind("batch-cancel","click",()=>{closeBatch();controls()});
-bind("batch-start","click",()=>run(async()=>{if(authorityBlocked()||!batch)throw Error("SESSION_HALTED");if(invalidSettings)throw Error("INVALID_NUMBER");const items=batch.map(({title,...x})=>x);closeBatch();reportBatch(await api("ui.targets.batchStart",{items}))}));
-bind("batch-pause","click",()=>run(()=>perSelected(r=>{if(!r.session?.id||!["READY","WAITING","AWAITING_EVIDENCE"].includes(r.session.phase))throw Error("INVALID_TRANSITION");return api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"pause",confirmed:false})})));
-bind("batch-stop","click",()=>run(async()=>{const keys=visible().filter(r=>selected.has(r.key)).map(r=>r.chatKey),out=await api("ui.targets.stopSelected",{keys});reportBatch(keys.map(chatKey=>{const state=out.find(x=>x.chatKey===chatKey);return {chatKey,ok:!!state&&["STOPPED","COMPLETE"].includes(state.phase),error:state?.reason&&state.reason!=="NONE"?state.reason:"SESSION_NOT_FOUND"}}))}));
-bind("batch-copy","click",()=>run(async()=>{const source=targetOf(row()),expectedSettings={...row().settings};const result=[];for(const r of visible().filter(r=>selected.has(r.key)&&r.key!==primary)){try{await api("ui.targets.copyChecked",{source,targets:[targetOf(r)],expectedSettings});result.push({chatKey:r.chatKey,ok:true})}catch(e){result.push({chatKey:r.chatKey,ok:false,error:e.message})}}reportBatch(result)}));
+bind("batch-start","click",()=>run(async()=>{if(authorityBlocked()||!batch)throw Error("SESSION_HALTED");if(invalidSettings)throw Error("INVALID_NUMBER");const items=batch.map(({title,...x})=>x);closeBatch();reportBatch("Yerel başlatma sonucu",await api("ui.targets.batchStart",{items}))}));
+bind("batch-pause","click",()=>run(()=>perSelected("Duraklatma sonucu",r=>{if(!r.session?.id||!["READY","WAITING","AWAITING_EVIDENCE"].includes(r.session.phase))throw Error("INVALID_TRANSITION");return api("ui.targets.change",{...targetOf(r),id:r.session.id,action:"pause",confirmed:false})})));
+bind("batch-stop","click",()=>run(async()=>{const keys=visible().filter(r=>selected.has(r.key)).map(r=>r.chatKey),out=await api("ui.targets.stopSelected",{keys});reportBatch("Durdurma sonucu",keys.map(chatKey=>{const state=out.find(x=>x.chatKey===chatKey);return {chatKey,ok:!!state&&["STOPPED","COMPLETE"].includes(state.phase),error:state?.reason&&state.reason!=="NONE"?state.reason:"SESSION_NOT_FOUND"}}))}));
+bind("batch-copy","click",()=>run(async()=>{const source=targetOf(row()),expectedSettings={...row().settings};const result=[];for(const r of visible().filter(r=>selected.has(r.key)&&r.key!==primary)){try{await api("ui.targets.copyChecked",{source,targets:[targetOf(r)],expectedSettings});result.push({chatKey:r.chatKey,ok:true})}catch(e){result.push({chatKey:r.chatKey,ok:false,error:e.message})}}reportBatch("Ayar kopyalama sonucu",result)}));
 bind("nav-library","click",()=>commandAreaView("library"));
 bind("nav-builder","click",()=>commandAreaView("builder"));
 bind("library-search","input",()=>renderLibrary());

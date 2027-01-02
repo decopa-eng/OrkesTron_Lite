@@ -48,20 +48,24 @@ export function positiveInteger(text,min=1,max=Number.MAX_SAFE_INTEGER){
  const n=Number(text);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error("INVALID_NUMBER");return n;
 }
 export function sessionPhase(row){return row?.session?.phase??(row?.chatKey?"IDLE":"UNKNOWN_STATE")}
+// Shared read-only count validation for rows and detail.
+export function recordedSessionCount(s){
+ return Number.isSafeInteger(s?.count)&&Number.isSafeInteger(s?.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit?{count:s.count,limit:s.turnLimit}:null;
+}
 // Display only existing local records; this is never delivery or start authority.
 export function sessionVisual(row){
  const phase=sessionPhase(row),attention=needsAttention(row),s=row?.session;
  const tone=attention?"danger":phase==="READY"?"ready":["WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)?"waiting":phase==="COMPLETE"?"success":"neutral";
- const valid=!attention&&["READY","WAITING","AWAITING_EVIDENCE","PAUSED","STOPPED","COMPLETE"].includes(phase)&&Number.isSafeInteger(s?.count)&&Number.isSafeInteger(s?.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit;
- return {tone,progress:valid?{count:s.count,limit:s.turnLimit}:null};
+ const progress=!attention&&["READY","WAITING","AWAITING_EVIDENCE","PAUSED","STOPPED","COMPLETE"].includes(phase)?recordedSessionCount(s):null;
+ return {tone,progress};
 }
 
 // Detail metrics are snapshots of local records, never a running clock.
 export function sessionDetailMetrics(row,verified){
  const s=row?.session;
- const valid=Number.isSafeInteger(s?.count)&&Number.isSafeInteger(s?.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit;
+ const recorded=recordedSessionCount(s);
  const current=verified===true&&!needsAttention(row)&&sessionVisual(row).progress!==null;
- return {count:valid?s.count:null,limit:valid?s.turnLimit:null,current,
+ return {count:recorded?.count??null,limit:recorded?.limit??null,current,
   remainingSeconds:current&&s.phase==="WAITING"&&Number.isSafeInteger(s.remainingMs)&&s.remainingMs>0?Math.ceil(s.remainingMs/1000):null};
 }
 

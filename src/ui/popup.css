@@ -161,6 +161,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 fieldset{min-width:0;border:1px solid var(--divider);border-radius:6px;margin:8px 0;padding:8px}
 #builder-principles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 #batch-results,#batch-items{display:grid;gap:8px}
+.batch-result-heading{font-size:.9rem;font-weight:650;color:var(--secondary);margin:0}
+.batch-result-row{display:grid;gap:3px;min-width:0;padding:8px 10px;background:var(--raised);border-radius:8px;border-inline-start:2px solid var(--border);overflow-wrap:anywhere}
+.batch-result-target{font-weight:600;min-width:0}
+.batch-result-state{font-size:.86rem;color:var(--secondary)}
+.batch-result-row[data-outcome=success]{border-inline-start-color:var(--success)}
+.batch-result-row[data-outcome=success] .batch-result-state{color:var(--success)}
+.batch-result-row[data-outcome=error]{border-inline-start-color:var(--danger)}
+.batch-result-row[data-outcome=error] .batch-result-state{color:var(--danger)}
 #batch-items textarea{min-height:80px}
 #batch-panel{border:1px solid var(--border);padding:8px;border-radius:6px}
 #preview{min-height:4.5rem}

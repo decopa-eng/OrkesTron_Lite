@@ -231,6 +231,7 @@ if(benchmark.has("records")){
  const localMeter=()=>[...$("chats").querySelectorAll(".chat-row")].find(el=>el.querySelector('[data-focus-key="choose:'+key+'"]'))?.querySelector(".chat-progress");
  check(localMeter()?.value===0&&localMeter()?.max===(await sessions.list()).find(s=>s.chatKey===key)?.turnLimit&&localMeter()?.getAttribute("aria-hidden")==="true","ready local meter has verified zero");
  check($("target-record-count").textContent==="Yerel kayıt: 0/"+localMeter().max&&$("target-record-wait").hidden,"ready detail shows local record but no running wait");
+ check(localMeter().closest(".chat-row").querySelector(".chat-record-count").textContent==="0/"+localMeter().max,"list and detail share valid recorded count");
  check(!$("variant-label").hidden&&$("variant-title").textContent==="Sonraki başlangıç talimatı"&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot distinguishes future instruction");
  const fixed=$("preview").value;change("variant","closing");await until(()=>!$("variant").disabled,"future variant preview settled");check($("preview").value===fixed,"future instruction never changes current snapshot");change("variant","continue");await until(()=>!$("variant").disabled,"future variant restored");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
@@ -322,6 +323,7 @@ if(benchmark.has("records")){
  change("turn-limit","52");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats["chatgpt:"+B].settings.turnLimit===52,"distinct copy source");
  begin();click("select-all");actions++;chooseBeta().click();await until(()=>!$("batch-copy").disabled,"reviewed bulk source");
  click("batch-copy");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===52,"bulk copy");record("bulkApply",3);
+ check($("batch-results").querySelector(".batch-result-heading")?.textContent==="Ayar kopyalama sonucu"&&$("batch-results").querySelectorAll('.batch-result-row[data-outcome="success"]').length===1&&$("batch-results").querySelector(".batch-result-state")?.textContent==="Yerel işlem başarılı","batch copy reports actual operation and local result");
  const alpha=[...$("chats").querySelectorAll("button")].find(x=>x.dataset.focusKey==="choose:"+key);alpha.click();await until(()=>!$("start").disabled&&$("target-heading").textContent==="Alpha","restore Alpha");
  check(document.querySelectorAll("main").length===1,"single dashboard");ux.mainScreens=1;
  check(!$("error").hidden,"persistent error until dismissal");const errorDetails=$("error").querySelector("details");errorDetails.open=false;
@@ -366,7 +368,7 @@ if(benchmark.has("records")){
  check($("preview").value.includes("Türkçe"),"custom text untranslated");check($("nav-sessions").textContent==="Sessions","English navigation");navigate("sessions");
  click("select-all");check($("selection-count").textContent==="2 selected","English dynamic selection");
  click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"English batch preview");
- check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");click("batch-cancel");check($("batch-panel").hidden&&$("batch-start").disabled,"explicit batch cancel");click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"second batch preview");navigate("commands");navigate("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");navigate("settings");click("settings-appearance");
+ check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");check(!$("batch-results").children.length,"all eligible preview has no stale result rows");click("batch-cancel");check($("batch-panel").hidden&&$("batch-start").disabled,"explicit batch cancel");click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"second batch preview");navigate("commands");navigate("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");navigate("settings");click("settings-appearance");
  click("settings-back");click("settings-backup");
  $("backup-text").value="{";$("backup-text").dispatchEvent(new Event("input"));
  click("backup-preview");await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="INVALID_BACKUP","English invalid backup");
