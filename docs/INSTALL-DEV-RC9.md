@@ -1,6 +1,6 @@
 # OrkesTron Lite — 0.0.1-dev-rc.9
 
-Geliştirme saha adayı; nihai yayın değildir. Paket doğrulaması açık; indirme bağlantısı eklenecek. Dış ZIP içindeki OrkesTron-Lite-0.0.1-dev-rc.9.zip kurulum dosyasıdır.
+Geliştirme saha adayı; nihai yayın değildir. [İndir](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53349707869/artifacts/18486940700) (GitHub oturumu gerekebilir; 2027-04-02 19:55:03 UTC sona erer). Dış ZIP içindeki OrkesTron-Lite-0.0.1-dev-rc.9.zip kurulum dosyasıdır.
 
 1. RC.8 veya eski kurulumda tümünü durdur, bekleyen manuel devri iptal et, güç korumasını kapat ve korumanın bırakıldığını kontrol et. Tercih/komut yedeğini ve eski kurulum klasörünü sakla; gerekirse ayrı test profili kullan.
 2. PowerShell: `Get-FileHash -Algorithm SHA256 .\\OrkesTron-Lite-0.0.1-dev-rc.9.zip`. Beklenen SHA-256: `de465ab7d6bb941e1a7e180e2a43932c0afc221eeeae73409d959c056a034c6c`. Uyuşmazsa kurma.
