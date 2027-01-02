@@ -1,6 +1,6 @@
 # UI sonrası uçtan uca kaynak denetimi — OLP-AUD-001
 
-Durum: **QUEUED — başlatılmadı**. 02.01.2027 kullanıcı talebi. R09 yerel arayüz çalışmasının tamamlanması ardından kullanıcı talimatıyla başlatılır. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
+Durum: **AUD-01 IN_PROGRESS**. 02.01.2027 kullanıcı talebi ve devam talimatı. R09 yerel arayüz kabulü ve RC.4 teslimi tamamlandı; gerçek saha bağımsız açık. Sabit başlangıç kaynak/test SHA `33c0e890c7d9b857c71a13b45f247fdd3988eb61`, CI 53246099081, RC.4 artifact 18445480233. Kaynak envanteri sabitlendi; fonksiyon/çağrı/kabul eşlemesi ve satır incelemesi açık. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
 
 ## Amaç ve sınırlar
 
@@ -31,7 +31,7 @@ Her dilimde: oku → kusuru ve etkisini kanıtla → en küçük sağlam düzelt
 
 ## Başlangıç envanteri (plan hazırlama anındaki SHA; başlangıçta yeniden sabitle)
 
-Kaynak: `2f39430c00083c405c242c55a32d67791967e0f6`. 42 üretim/kök yapılandırma dosyası (40 src, manifest ve package). İkon ikili varlık bütünlük/başvuru denetimine tabidir. Testler, CI ve kabul belgeleri destekleyici kanıt olarak ayrıca incelenecektir. Bu envanter okuma/denetim tamamlandığı anlamına gelmez.
+Kaynak: `33c0e890c7d9b857c71a13b45f247fdd3988eb61` (AUD-01 sabit başlangıç; mevcut HEAD ile 67 kaynak/test/package/ci blob ve mode eşit). 42 üretim/kök yapılandırma dosyası (40 src, manifest ve package). İkon ikili varlık bütünlük/başvuru denetimine tabidir. Testler, CI ve kabul belgeleri destekleyici kanıt olarak ayrıca incelenecektir. Bu envanter okuma/denetim tamamlandığı anlamına gelmez.
 
 | Dosya | Bayt | Başlangıç durum |
 |---|---:|---|
