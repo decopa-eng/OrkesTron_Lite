@@ -3,8 +3,8 @@
 Tarih: 2027-01-01  
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R10 · ORBIT Signature R12 / Obsidian Sapphire (kullanıcı onaylı tasarım yönü; R09 işlev/güvenlik sözleşmesi ve önceki kapsam korunur)  
-Durum: **R10 UYGULAMA AÇIK** · 29/73 kesin AC (%39,73) · 6/12 paket · ORBIT UI %5 kesin (UI-01 PASS; UI-02/03/04 kısmi) · RELEASE_READY=false  
-Güncel başlangıç: `3ea6d609195bb06466d06af17c5ec736aec7e1f0` CI 53316547129 (259/259, tüm yerel kapılar PASS); RC.7 ayrı sabit dağıtım d00bc71a34c701060f69fb469b9cde7743453604. Aktif R10 [iş planı](docs/ui/ORBIT-UI-WORK-PLAN.md), [tasarım](docs/ui/ORBIT-SIGNATURE-R12.md), [7 tur denetim](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 Precision Graphite görsel hedefleri tarihsel, işlev/güvenlik/erişilebilirlik sözleşmesi korunur. Kanonik AC yalnız bu dosyada. R10 ilk üretim dilimi sonrası 29/73; son başarılı Foundation CI 53322357830 (260/260), sonraki Foundation 03 CI açık.
+Durum: **R10 UYGULAMA AÇIK** · 29/73 kesin AC (%39,73) · 6/12 paket · ORBIT UI %13 kesin (UI-01/02 PASS; UI-03/04 kısmi) · RELEASE_READY=false  
+Güncel başlangıç: `3ea6d609195bb06466d06af17c5ec736aec7e1f0` CI 53316547129 (259/259, tüm yerel kapılar PASS); RC.7 ayrı sabit dağıtım d00bc71a34c701060f69fb469b9cde7743453604. Aktif R10 [iş planı](docs/ui/ORBIT-UI-WORK-PLAN.md), [tasarım](docs/ui/ORBIT-SIGNATURE-R12.md), [7 tur denetim](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 Precision Graphite görsel hedefleri tarihsel, işlev/güvenlik/erişilebilirlik sözleşmesi korunur. Kanonik AC yalnız bu dosyada. R10 ilk üretim dilimi sonrası 29/73; son başarılı Foundation CI 53323315914 (260/260), sonraki Foundation 04 CI açık.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -627,6 +627,8 @@ Kullanıcı onayı 02.01.2027. [ORBIT Signature R12](docs/ui/ORBIT-SIGNATURE-R12
 - R10 [Foundation 02](docs/ui/ORBIT-FOUNDATION-02.md): CI 53321337907/job 165130597100 SUCCESS: 259/259, fail/skip 0; DOM/layout/perf/package/R09 PASS, computed contrast 104/104; ZIP_REFERENCE 41 files/341723 source B/113409 ZIP B, SHA-256 615e31250a5849ba1a6e60812ff3f56aae7f3d9df1c20f53b2fd99cfbb2abd5f; manifest/non-UI scope PASS. İki artifact hash/CRC ve 6 ekran karşılaştırması; UI-01 PASS. Dar başlık kırılması ve görsel yoğunluk düzeltiliyor; 16/32/48/128 raster master, yalnız mevcut 48 path production. Yeni Node/range layout test, CI açık. 5% kesin UI, 29/73, 6/12, RELEASE_READY=false.
 
 - R10 [Foundation 03](docs/ui/ORBIT-FOUNDATION-03.md): CI 53322357830/job 165133822444 SUCCESS, 260/260, fail/skip 0; Chromium, performance, package, R09 scope PASS; ZIP_REFERENCE 41 files, 342177 source B, 114306 ZIP B, SHA-256 2263fab312f8c734c75901974d77d5f83fb4d8466818bc7f0243f31c0fc70ad5. Artifact 18475079990 hash/CRC ve 104 computed pairs, 3/3 stop/brand fit; dar başlık 164→114px, 253→151px. Tema ara renk geçişi giderildi, 9 özgün yerel SVG ve paint/semantics regression eklendi; yeni CI açık. 5% kesin UI, 29/73, 6/12, RELEASE_READY=false.
+
+- R10 [Foundation 04](docs/ui/ORBIT-FOUNDATION-04.md): CI 53323315914/job 165136860200 SUCCESS; 260/260, fail/skip 0; Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 files/345295 source B/114858 ZIP B/SHA-256 a7ebc52bdcac900104b6a61789a1377094f8984ec0ba3b45bfe491d6299407ad. UI-02 yerel marka PASS, artifact SHA/CRC/104 contrast ve 3/3 stop/brand; dar nav icon hizası, pressed token ve ortak bileşen düzeltmeleri. 13% kesin UI, yeni CI açık; 29/73, 6/12. RELEASE_READY=false.
 
 ## 9. Referanslar
 

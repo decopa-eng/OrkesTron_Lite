@@ -152,19 +152,24 @@ try{
     const original=[["--text","--canvas",4.5],["--text","--surface",4.5],["--muted","--surface",4.5],["--muted","--canvas",4.5],["--primary-text","--primary",4.5],["--link","--surface",4.5],["--link","--selected",4.5],["--text","--selected",4.5],["--danger","--surface",4.5],["--waiting","--surface",4.5],["--success","--surface",4.5],["--border","--surface",3],["--focus","--surface",3],["--focus","--canvas",3]];
     const orbit=["--text","--secondary","--muted","--link","--brand","--success","--waiting","--danger","--border","--focus"].flatMap(fg=>["--canvas","--surface","--raised","--selected","--input"].map(bg=>[fg,bg,["--border","--focus"].includes(fg)?3:4.5]));
     orbit.push(["--primary-text","--primary",4.5]);
-    const pairs=[...new Map([...original,...orbit,["--primary-text","--primary-hover",4.5]].map(p=>[p.slice(0,2).join("/"),p])).values()];
+    const pairs=[...new Map([...original,...orbit,["--primary-text","--primary-hover",4.5],["--primary-text","--primary-pressed",4.5]].map(p=>[p.slice(0,2).join("/"),p])).values()];
     return pairs.map(([fg,bg,min])=>{
       const a=lum(css.getPropertyValue(fg)),b=lum(css.getPropertyValue(bg));
       return {fg,bg,min,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
     });
    })()`);
-   assert.ok(pairs.length>=52,"ORBIT semantic color matrix");
+   assert.ok(pairs.length>=53,"ORBIT semantic color matrix");
    const paint=await evaluate(`(()=>{
     const root=getComputedStyle(document.documentElement),nav=document.getElementById("nav-sessions"),refresh=document.getElementById("refresh"),icons=[...document.querySelectorAll(".orbit-icon")];
     const rgb=token=>{const h=root.getPropertyValue(token).trim().slice(1);return "rgb("+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(", ")+")"};
     return {nav:getComputedStyle(nav).backgroundColor===rgb("--selected"),refresh:getComputedStyle(refresh).backgroundColor===rgb("--surface"),instant:[nav,refresh].every(b=>getComputedStyle(b).transitionDuration==="0s"),icons:icons.length,decorative:icons.every(i=>i.getAttribute("aria-hidden")==="true"&&i.getAttribute("focusable")==="false"),labels:[...document.querySelectorAll(".workspace-nav button,.settings-categories button")].every(b=>b.textContent.trim().length>0)};
    })()`);
    assert.deepEqual(paint,{nav:true,refresh:true,instant:true,icons:9,decorative:true,labels:true},theme+" actual control colors and local icon semantics");
+   const navLayout=await evaluate(`(()=>{
+    const buttons=[...document.querySelectorAll(".workspace-nav button")],rects=buttons.map(b=>b.getBoundingClientRect()),marks=buttons.map(b=>b.querySelector("svg").getBoundingClientRect()),labels=buttons.map(b=>b.querySelector("span").getBoundingClientRect());
+    return {equalHeight:Math.max(...rects.map(r=>r.height))-Math.min(...rects.map(r=>r.height))<1,iconTop:Math.max(...marks.map(r=>r.top))-Math.min(...marks.map(r=>r.top))<1,stacked:marks.every((r,i)=>r.bottom<=labels[i].top+1),inside:labels.every((r,i)=>r.left>=rects[i].left-1&&r.right<=rects[i].right+1)};
+   })()`);
+   assert.deepEqual(navLayout,{equalHeight:true,iconTop:true,stacked:true,inside:true},theme+" narrow navigation visual alignment");
    for(const p of pairs)assert.ok(p.ratio>=p.min,theme+" contrast "+JSON.stringify(p));
    checks.push({theme,pairs:pairs.map(p=>({...p,ratio:Number(p.ratio.toFixed(2))}))});
    await evaluate("window.scrollTo(0,0);document.activeElement.blur();true");
