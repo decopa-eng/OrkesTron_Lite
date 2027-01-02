@@ -1,7 +1,7 @@
 // One native alarm for pending local deadlines, never a dispatch authority.
 export const ALARM_NAME="ol.local-deadline";
 export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),report=async()=>{},recheck}){
- let tail=Promise.resolve(),scheduled=null,initialized=false;
+ let tail=Promise.resolve(),scheduled=null,nativeScheduled=null,initialized=false;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  // Native alarm times must be finite, non-negative, representable numbers.
  function deadline(delay){
@@ -11,6 +11,7 @@ export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),repor
   if(!Number.isFinite(due)||due>Number.MAX_SAFE_INTEGER)throw Error("SCHEDULER_UNAVAILABLE");
   return due;
  }
+ const validAlarm=a=>a?.name===ALARM_NAME&&Number.isFinite(a.scheduledTime)&&a.scheduledTime>=0&&a.scheduledTime<=Number.MAX_SAFE_INTEGER&&a.periodInMinutes==null;
  async function sync(){
   try{
    // Refresh durable deadlines first so a transition to READY cannot happen
@@ -26,7 +27,7 @@ export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),repor
    const due=localDue===null?coordinatorDue:coordinatorDue===null?localDue:Math.min(localDue,coordinatorDue);
    if(due===null){
     if(!initialized||scheduled!==null)await alarms.clear(ALARM_NAME);
-    initialized=true;scheduled=null;return {status:"IDLE"};
+    initialized=true;scheduled=null;nativeScheduled=null;return {status:"IDLE"};
    }
    // Chrome/Edge may round or delay alarms. A wake merely checks the current state.
    const when=Math.max(deadline(1000),due);
@@ -35,16 +36,23 @@ export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),repor
    // an existing due hint during normal sync; no polling or new authority.
    if(!needsAlarm&&typeof alarms.get==="function"){
     const actual=await alarms.get(ALARM_NAME);
-    needsAlarm=!actual||actual.name!==ALARM_NAME||!Number.isFinite(actual.scheduledTime)||Math.abs(actual.scheduledTime-scheduled)>1000||actual.periodInMinutes!==undefined;
+    needsAlarm=!validAlarm(actual)||nativeScheduled===null||Math.abs(actual.scheduledTime-nativeScheduled)>1000;
    }
    if(needsAlarm){
-    await alarms.create(ALARM_NAME,{when});scheduled=when;
+    await alarms.create(ALARM_NAME,{when});
+    // Retain the native timestamp separately: browsers may adjust the requested time.
+    if(typeof alarms.get==="function"){
+     const actual=await alarms.get(ALARM_NAME);
+     if(!validAlarm(actual))throw Error("SCHEDULER_UNAVAILABLE");
+     nativeScheduled=actual.scheduledTime;
+    }else nativeScheduled=null;
+    scheduled=when;
    }
    initialized=true;return {status:"SCHEDULED",when:scheduled};
-  }catch{scheduled=null;initialized=false;try{await alarms?.clear?.(ALARM_NAME)}catch{}try{await report("SCHEDULER_UNAVAILABLE")}catch{}return {status:"UNAVAILABLE"}}
+  }catch{scheduled=null;nativeScheduled=null;initialized=false;try{await alarms?.clear?.(ALARM_NAME)}catch{}try{await report("SCHEDULER_UNAVAILABLE")}catch{}return {status:"UNAVAILABLE"}}
  }
  return {sync:()=>serial(sync),onAlarm:name=>serial(async()=>{
   if(name!==ALARM_NAME)return {status:"IGNORED"};
-  scheduled=null;return sync();
+  scheduled=null;nativeScheduled=null;return sync();
  })};
 }
