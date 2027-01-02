@@ -1,4 +1,10 @@
 const EN=Object.freeze({
+  "Yedek 512 KiB sınırını aşıyor.": "Backup exceeds the 512 KiB limit.",
+  "Yedek dosyası okunamadı. Önceki metin korundu; yeniden önizleyin.": "Could not read the backup file. Previous text was retained; preview again.",
+  "Yedek geçerli JSON değil.": "Backup is not valid JSON.",
+  "Yedek biçimi veya sürümü desteklenmiyor.": "Backup format or version is unsupported.",
+  "Kayıt biçimi geçersiz.": "Invalid record format.",
+  "Yedeği uygulamadan önce yeniden önizleyin.": "Preview the backup again before applying it.",
   "Çalışma alanına geç":"Skip to workspace",
   "Durdurma doğrulanıyor…":"Verifying stop…",
   "Durdurma doğrulanamadı. Tümünü durdurmayı yeniden deneyin.":"Stop could not be verified. Try Stop all again.",

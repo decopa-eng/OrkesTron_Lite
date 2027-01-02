@@ -11,3 +11,5 @@ Node v22.16.0, mevcut ve aday handler satırlarının birebir metniyle izole stu
 Ek arayüz incelemesi: 335 locale EN anahtarı; duplicate 0; düz literal t("...") çağrıları ve statik HTML text/placeholder/aria-label eşleme taramasında eksik 0 (marka metni hariç). Bu tarama dinamik tüm çeviri yollarının nihai kabulü değildir; locale/popup kapsam durumu PARTIAL korunur. HTML/CSS tam davranış incelemesi ve IPC açık.
 
 RC.6 saha paketi değişmedi; 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN; 35/73 ürün AC, 7/12 paket. RELEASE_READY=false.
+
+**CI:** Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS.

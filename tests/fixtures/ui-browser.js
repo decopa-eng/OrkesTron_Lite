@@ -316,6 +316,11 @@ if(benchmark.has("records")){
  click("select-all");check($("selection-count").textContent==="2 selected","English dynamic selection");
  click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"English batch preview");
  check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");click("batch-cancel");check($("batch-panel").hidden&&$("batch-start").disabled,"explicit batch cancel");click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"second batch preview");navigate("commands");navigate("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");navigate("settings");click("settings-appearance");
+ click("settings-back");click("settings-backup");
+ $("backup-text").value="{";$("backup-text").dispatchEvent(new Event("input"));
+ click("backup-preview");await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="INVALID_BACKUP","English invalid backup");
+ check($("error-text").textContent==="Backup is not valid JSON."&&$("backup-apply").disabled,"English specific backup error");
+ click("clear-error");click("settings-back");click("settings-appearance");
  change("theme","dark");await until(()=>document.documentElement.dataset.theme==="dark"&&!$("start").disabled,"dark theme");
  change("font-scale","1.5");await until(()=>getComputedStyle(document.documentElement).fontSize==="21px"&&!$("start").disabled,"150 percent text");
  $("compact").checked=true;$("compact").dispatchEvent(new Event("change"));await until(()=>document.documentElement.dataset.compact==="true"&&!$("start").disabled,"compact layout");
@@ -335,6 +340,7 @@ if(benchmark.has("records")){
  const selectBackupFile=file=>{const transfer=new DataTransfer();transfer.items.add(file);$("backup-file").files=transfer.files;$("backup-file").dispatchEvent(new Event("change"))};
  selectBackupFile(new File(["x".repeat(512*1024+1)],"oversized.json"));
  await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="BACKUP_TOO_LARGE","oversized backup rejected");
+ check($("error-text").textContent==="Yedek 512 KiB sınırını aşıyor.","Turkish size error");
  check($("backup-apply").disabled&&!$("backup-summary").textContent&&$("backup-text").value===oldBackupText,"oversized backup invalidates previous approval");
  click("clear-error");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup explicitly previewed after oversized file");
@@ -342,7 +348,8 @@ if(benchmark.has("records")){
  try{
   Object.defineProperty(File.prototype,"text",{configurable:true,value:async()=>{throw Error("READ_FAILED")}});
   selectBackupFile(new File(["{}"],"unreadable.json"));
-  await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="READ_FAILED","unreadable backup rejected");
+  await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="BACKUP_READ_FAILED","unreadable backup rejected");
+  check($("error-text").textContent==="Yedek dosyası okunamadı. Önceki metin korundu; yeniden önizleyin.","Turkish read error");
   check($("backup-apply").disabled&&!$("backup-summary").textContent&&$("backup-text").value===oldBackupText,"failed backup read invalidates previous approval");
  }finally{if(fileReadDescriptor)Object.defineProperty(File.prototype,"text",fileReadDescriptor);else delete File.prototype.text}
  click("clear-error");
@@ -351,6 +358,12 @@ if(benchmark.has("records")){
  await until(()=>!$("backup-preview").disabled&&$("backup-text").value===oldBackupText+" ","replacement backup loaded");
  check($("backup-apply").disabled&&!$("backup-summary").textContent,"valid replacement also requires new approval");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"replacement backup explicitly previewed");
+ const unsupportedBackup=JSON.parse($("backup-text").value);unsupportedBackup.version=99;
+ $("backup-text").value=JSON.stringify(unsupportedBackup);$("backup-text").dispatchEvent(new Event("input"));
+ click("backup-preview");await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="UNSUPPORTED_BACKUP","unsupported backup version");
+ check($("error-text").textContent==="Yedek biçimi veya sürümü desteklenmiyor."&&$("backup-apply").disabled,"Turkish unsupported backup error");
+ click("clear-error");$("backup-text").value=oldBackupText;$("backup-text").dispatchEvent(new Event("input"));
+ click("backup-preview");await until(()=>!$("backup-apply").disabled,"valid backup restored for remaining checks");
  $("backup-text").dispatchEvent(new Event("input"));check($("backup-apply").disabled,"backup input invalidation");
  const backupTransport=chrome.runtime.sendMessage;let finishBackup;
  try{

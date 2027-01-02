@@ -578,6 +578,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 yedek dosyası seçiminde eski önizleme/onay kusuru: oversize veya file.text() rejection önceki onayı açık bırakıyordu; invalidateBackup boyut/async read öncesine alındı. Node v22.16.0 birebir handler satırı stub testi önce 1/3, sonra 3/3 PASS; Chromium fixture üç senaryo eklendi, yeni CI açık. [AUD-04-BACKUP-FILE-04](docs/audit/AUD-04-BACKUP-FILE-04.md). UI dışında üretim kaynağı değişmedi. 335 locale anahtarı, literal/static eşleme eksik 0 (marka hariç), duplicate 0; tam dinamik denetim ayrı. 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS. AUD-04 yedek hata görünürlüğü: altı TR/EN açıklama, yerel BACKUP_READ_FAILED, önceki onay iptali korunur. Chromium fixture genişletildi; yeni CI açık. [AUD-04-BACKUP-ERROR-05](docs/audit/AUD-04-BACKUP-ERROR-05.md). UI dışında üretim kaynağı değişmedi; 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
