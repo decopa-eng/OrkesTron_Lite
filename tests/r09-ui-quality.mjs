@@ -18,7 +18,7 @@ assert.deepEqual(actual,expected,"R09 non-UI production inventory changed");
 const auditChanges=new Map([
  ["src/services/worker-boundary.js","3a253e94f245cee2123fab1e8acf56093132c8569c0173ce93ef851b758bfeaf"],
  ["src/services/feature-gate.js","2efd31520126791ea79b3b6419926a9c8d4a80d8dc82fe3532353e840c0e60b1"],
- ["src/services/protection.js","62b8b214c6c9299fa0438bd4862889cf8dff092e99c522040a49d745534b0fb2"],
+ ["src/services/protection.js","f20f9b74ac55d403ca82b3217172d4abffc2b0488f2611da397442f3dcc7d9d0"],
  ["src/services/browser-status.js","5833d9fe87cc26b9b8b14a1ef523258fbad5670daf23d63d37ed2380a230bce5"],
  ["src/services/local-scheduler.js","039a6b13a356d3abe67b3ad16e3b959900099ab2a2b0f38ff1c24e4c8979c3c4"],
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],

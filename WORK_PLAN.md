@@ -580,6 +580,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS. AUD-04 yedek hata görünürlüğü: altı TR/EN açıklama, yerel BACKUP_READ_FAILED, önceki onay iptali korunur. Chromium fixture genişletildi; yeni CI açık. [AUD-04-BACKUP-ERROR-05](docs/audit/AUD-04-BACKUP-ERROR-05.md). UI dışında üretim kaynağı değişmedi; 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). AUD-03 pending navigation: sekme koruması bırakma yükümlülüğü geçici gezinmede kayboluyordu; geçici pendingUrl kesin route değişiminden ayrıldı. İzole gerçek kaynak fixture önce 1/3, sonra 3/3 PASS; üç Node regresyonu eklendi, yeni CI açık. [AUD-03-PENDING-NAVIGATION-08](docs/audit/AUD-03-PENDING-NAVIGATION-08.md). SHA-256 pin f20f9b74ac55d403ca82b3217172d4abffc2b0488f2611da397442f3dcc7d9d0; 16 non-UI pin sayısı değişmedi. Edge saha açık; 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

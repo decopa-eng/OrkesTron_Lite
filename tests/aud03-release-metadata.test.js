@@ -23,3 +23,19 @@ test('AUD-03 known different identity discards obligation without changing the f
 test('AUD-03 explicit tab removal clears an unresolved missing-URL obligation',async()=>{
  const f=await owned();delete f.row.url;await f.p.sync();assert.ok(f.local.db[PROTECTION_KEY].leases[1]);await f.p.tabRemoved(1);assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});assert.deepEqual(f.writes,[[1,false]]);
 });
+
+test('AUD-03 pending navigation retains release obligation until canceled navigation resolves',async()=>{
+ const f=await owned();f.row.pendingUrl='https://example.com/';
+ const result=await f.p.sync();assert.equal(result.protectedTabs,0);assert.equal(result.fault,'TAB_RESTORE_UNVERIFIED');
+ assert.ok(f.local.db[PROTECTION_KEY].leases[1]);assert.deepEqual(f.writes,[[1,false]]);
+ delete f.row.pendingUrl;await f.p.sync();
+ assert.deepEqual(f.writes,[[1,false],[1,true]]);assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});
+});
+test('AUD-03 completed foreign navigation abandons retained obligation without a foreign write',async()=>{
+ const f=await owned();f.row.pendingUrl='https://example.com/';await f.p.sync();
+ assert.ok(f.local.db[PROTECTION_KEY].leases[1]);f.row.url=f.row.pendingUrl;delete f.row.pendingUrl;
+ await f.p.sync();assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});assert.deepEqual(f.writes,[[1,false]]);
+});
+test('AUD-03 same committed URL permits ordinary verified release',async()=>{
+ const f=await owned();await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});
+});

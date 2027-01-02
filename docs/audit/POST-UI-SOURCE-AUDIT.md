@@ -65,7 +65,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/feature-gate.js` | 2805 | PARTIAL — exact local preference record CI 53289249771 PASS |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
 | `src/services/messaging.js` | 12990 | OPEN |
-| `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS |
+| `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS; pending navigation fixture 3/3 PASS, new CI pending |
 | `src/services/sessions.js` | 32980 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
@@ -78,6 +78,8 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/ui/popup.js` | 57296 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
 | `src/ui/presentation.js` | 1181 | REVIEWED — local presentation/fixture CI 53290380308; native Edge NOT_TESTED |
 
-[AUD-04-BACKUP-FILE-04](AUD-04-BACKUP-FILE-04.md): eski yedek onayı dosya okuma hatasında açık kalıyordu; Chromium fixture ve CI 53291260009 PASS, Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS. [AUD-04-BACKUP-ERROR-05](AUD-04-BACKUP-ERROR-05.md): TR/EN hata görünürlüğü, yeni CI açık. Popup/locale PARTIAL; kaynak kapsamı 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN.
+[AUD-04-BACKUP-FILE-04](AUD-04-BACKUP-FILE-04.md): eski yedek onayı dosya okuma hatasında açık kalıyordu; Chromium fixture ve CI 53291260009 PASS, Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS. [AUD-04-BACKUP-ERROR-05](AUD-04-BACKUP-ERROR-05.md): TR/EN hata görünürlüğü, CI 53291752369 PASS. Popup/locale PARTIAL; kaynak kapsamı 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN.
 
 RELEASE_READY=false.
+
+[AUD-03-PENDING-NAVIGATION-08](AUD-03-PENDING-NAVIGATION-08.md): Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). Geçici pendingUrl bırakma kaydı düzeltmesi; izole fixture 3/3 PASS, yeni CI açık. 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; RELEASE_READY=false.

@@ -51,8 +51,8 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   const raw=await getTab(lease.tabId);
   // A failed read is not proof of closure. Keep the existing release
   // obligation until metadata returns or an explicit tab removal arrives.
-  if(!raw||(raw.id===lease.tabId&&raw.incognito!==true&&!raw.pendingUrl&&
-   (raw.url===undefined||raw.url===null||raw.url===""))){await warn("TAB_RESTORE_UNVERIFIED");return}
+  if(!raw||(raw.id===lease.tabId&&raw.incognito!==true&&
+   ((raw.pendingUrl&&raw.pendingUrl!==raw.url)||raw.url===undefined||raw.url===null||raw.url===""))){await warn("TAB_RESTORE_UNVERIFIED");return}
   if(!same(raw,lease)){
    // Never write into a different or unverifiable tab. Keep a warning; no retry on another identity.
    await warn("TAB_RESTORE_UNVERIFIED");await writeLease(lease,true);return;
