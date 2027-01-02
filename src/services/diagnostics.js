@@ -14,7 +14,15 @@ export function createDiagnostics({area,version,clock=()=>Date.now()}){
   const v={enabled,events};if(raw!==undefined&&JSON.stringify(raw)!==JSON.stringify(v))await save(v);
   return v;
  }
- async function save(v){while(v.events.length>MAX_EVENTS||size(v)>MAX_BYTES)v.events.shift();await area.set({[KEY]:v});return v}
+ async function save(v){
+  while(v.events.length>MAX_EVENTS||size(v)>MAX_BYTES)v.events.shift();
+  // Never report a privacy preference or deletion as applied without readback.
+  let failure;try{await area.set({[KEY]:v})}catch(e){failure=e}
+  const actual=(await area.get(KEY))[KEY];
+  if(!actual||Object.keys(actual).length!==2||actual.enabled!==v.enabled||!Array.isArray(actual.events)||actual.events.length!==v.events.length||
+   !v.events.every((e,i)=>valid(actual.events[i])&&actual.events[i].code===e.code&&actual.events[i].at===e.at))throw failure??Error("DIAGNOSTICS_UNAVAILABLE");
+  return v;
+ }
  async function append(codes){if(!codes.length)return;const v=await load(),at=clock(),before=v.events.length;for(const [code,detail] of codes){if(!CODES.has(code)||detail&&!v.enabled||v.events.some(e=>e.code===code&&at-e.at<60000))continue;v.events.push({code,at})}if(v.events.length!==before)await save(v)}
  async function safe(fn){try{return await fn()}catch{return {enabled:false,events:[],unavailable:true}}}
  return {

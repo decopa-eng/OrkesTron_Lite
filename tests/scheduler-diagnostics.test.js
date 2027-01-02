@@ -72,3 +72,24 @@ test("R08 scheduler retains the later coordinator-only deadline and clears it wh
  await s.sync();
  assert.deepEqual(calls,[["create",105000],["create",108000],["create",111000],["clear"]]);
 });
+
+test("R08 diagnostics preference and clear require durable readback, including lost acknowledgements",async()=>{
+ const db={},key="ol.diagnostics.v1";let mode="ok";
+ const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(mode==="drop")return;Object.assign(db,structuredClone(v));if(mode==="ack")throw Error("lost acknowledgement")}};
+ const d=createDiagnostics({area,version:"x",clock:()=>100000});
+ await d.record("CONNECTION_LOST");
+ mode="drop";
+ assert.equal((await d.setEnabled(true)).unavailable,true);
+ assert.equal(db[key].enabled,false);
+ assert.equal((await d.clear()).unavailable,true);
+ assert.equal(db[key].events.length,1);
+ mode="ack";
+ assert.deepEqual(await d.setEnabled(true),{enabled:true,count:1});
+ assert.deepEqual(await d.clear(),{enabled:true,count:0});
+ assert.deepEqual(await createDiagnostics({area,version:"x",clock:()=>100000}).status(),{enabled:true,count:0});
+ mode="drop";
+ assert.equal((await d.setEnabled(false)).unavailable,true);
+ assert.equal(db[key].enabled,true);
+ mode="ok";
+ assert.deepEqual(await d.setEnabled(false),{enabled:false,count:0});
+});
