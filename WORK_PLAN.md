@@ -588,6 +588,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 görünüm ayarı başarısız yazımda kontrol seçimi eski doğrulanmış değere dönmüyordu; mevcut refresh ile gerçek kayıt yeniden okunur, özgün hata korunur. [AUD-04-APPEARANCE-RECOVERY-06](docs/audit/AUD-04-APPEARANCE-RECOVERY-06.md); iki Chromium regresyonu eklendi, CI açık. Üretim değişikliği UI ile sınırlı; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN; 247/247 son CI, 35/73 AC, 7/12 paket ve RC.6 değişmedi. RELEASE_READY=false.
 
+- Görünüm CI: kaynak c9e0c2c201c3a16f0dbf465a1706b3da80380065, run 53293589244 job 165043305128 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). [AUD-01 yerel grup 06](docs/audit/AUD-01-LOCAL-GROUP-06.md): capabilities ve worker-boundary yerel kaynak/test eşlemesi REVIEWED; messaging 50 tür/458 izole parser kontrolü PASS, servis sonucu uçtan uca açık (PARTIAL). 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. Kaynak/test değişmedi; sağlayıcı veya runtime recovery yetkisi eklenmedi. RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

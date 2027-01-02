@@ -37,7 +37,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 |---|---:|---|
 | `manifest.json` | 928 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `package.json` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
-| `src/adapters/chatgpt/capabilities.js` | 206 | OPEN |
+| `src/adapters/chatgpt/capabilities.js` | 206 | REVIEWED — local disclosure defaults and four boolean combinations; provider authorization separate |
 | `src/adapters/chatgpt/live-probe.js` | 5020 | OPEN |
 | `src/adapters/chatgpt/live-send.js` | 23681 | OPEN |
 | `src/adapters/chatgpt/tabs.js` | 3557 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
@@ -64,12 +64,12 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/diagnostics.js` | 4149 | REVIEWED — envelope and timestamp fix, full CI 53284013316 PASS |
 | `src/services/feature-gate.js` | 2805 | REVIEWED — local preference/confirmation/revocation and CI 53292483071; no provider authorization |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
-| `src/services/messaging.js` | 12990 | OPEN |
+| `src/services/messaging.js` | 12990 | PARTIAL — 50 routes/458 local parser checks PASS; service outcome contracts open |
 | `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS; pending navigation CI 53292483071 PASS |
 | `src/services/sessions.js` | 32980 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
-| `src/services/worker-boundary.js` | 4591 | PARTIAL — dense journal records and readback CI 53289798132 PASS |
+| `src/services/worker-boundary.js` | 4591 | REVIEWED — local journal record/clock/write/revoke contract and CI 53293589244; not runtime recovery authority |
 | `src/ui/icon48.png` | 9332 | OPEN |
 | `src/ui/locale.js` | 22960 | REVIEWED — local dictionary/static binding, 341 keys and CI 53292483071; field separate |
 | `src/ui/model.js` | 3839 | REVIEWED — local UI model and search CI 53290380308; service/field separate |
@@ -88,4 +88,6 @@ RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-05](AUD-01-LOCAL-GROUP-05.md): üç statik UI kaynağı incelemesi, 170 ID / 341 locale / mevcut 66 layout sahnesi ve R09_A11Y CI 53292483071 PASS. 25/42 REVIEWED, 6/42 PARTIAL, 11/42 OPEN; native Edge ve dinamik popup/IPC ayrı. RELEASE_READY=false.
 
-[AUD-04-APPEARANCE-RECOVERY-06](AUD-04-APPEARANCE-RECOVERY-06.md): görünüm yazım hatası sonrası doğrulanmış kontrol/gerçek kayıt uzlaştırması; iki Chromium regresyonu, yeni CI açık. Popup PARTIAL; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN. RELEASE_READY=false.
+[AUD-04-APPEARANCE-RECOVERY-06](AUD-04-APPEARANCE-RECOVERY-06.md): görünüm yazım hatası sonrası doğrulanmış kontrol/gerçek kayıt uzlaştırması; iki Chromium regresyonu, CI 53293589244 PASS. Popup PARTIAL; 25/42 REVIEWED, 6 PARTIAL, 11 OPEN. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-06](AUD-01-LOCAL-GROUP-06.md): iki yerel kaynak REVIEWED, IPC zarfı PARTIAL; 458/458 izole parser kontrolü, dört capability kombinasyonu, mevcut sekiz journal testi CI PASS. Görünüm CI: kaynak c9e0c2c201c3a16f0dbf465a1706b3da80380065, run 53293589244 job 165043305128 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). 27/42 REVIEWED, 6/42 PARTIAL, 9/42 OPEN. Kaynak/test değişmedi; servis sonuçları ve saha açık. RELEASE_READY=false.
