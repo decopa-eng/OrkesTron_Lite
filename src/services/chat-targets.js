@@ -183,7 +183,18 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  async function transferRollover(sourceKey,id,tabId,key,config,h){
   requireConnected();const row=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
-  const result=await sessions.transferRollover(identityForKey(sourceKey),id,row.identity,{...config,scope:row.scope});
+  // A deliberately closed source is supported: its durable reservation
+  // retains the reviewed scope. A still-present source must not contradict
+  // that scope or be an unverifiable loading/suspended view.
+  const source=await sessions.status(identityForKey(sourceKey),id);
+  const views=await adapter.discover();requireConnected();
+  if(canceled(h))fail("SESSION_HALTED");
+  const sourceViews=views.filter(v=>v.chatKey===sourceKey||v.hintKey===sourceKey);
+  if(sourceViews.length&&!sourceViews.some(v=>v.identity&&v.chatKey===sourceKey&&v.scope===source.rolloverScope))fail("ROLLOVER_SCOPE_MISMATCH");
+  const fresh=await target(tabId,key);requireConnected();
+  if(canceled(h))fail("SESSION_HALTED");
+  if(fresh.scope!==row.scope||fresh.origin!==row.origin||fresh.windowId!==row.windowId)fail("IDENTITY_CHANGED");
+  const result=await sessions.transferRollover(identityForKey(sourceKey),id,fresh.identity,{...config,scope:fresh.scope});
   if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
   if(protection)await protection.sync();
   if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}

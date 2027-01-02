@@ -207,3 +207,30 @@ test("T07 stale pause must not cancel or stop a pending local handoff",async()=>
  const result=await moved;assert.equal(result.phase,"PAUSED");await assert.rejects(pause,/SESSION_NOT_FOUND/);
  assert.equal((await f.s.status(identity(2),a.id)).phase,"PAUSED");assert.equal(result.count,0);
 });
+
+test("R08 manual handoff refuses still-open source with changed or unavailable scope",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));
+ const config={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ for(const row of [f.tab(1,"g-p-other"),{...f.tab(1),status:"loading"},{...f.tab(1),discarded:true}]){
+  f.rows.set(1,row);
+  await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),config),/ROLLOVER_SCOPE_MISMATCH/);
+  const state=await f.s.status(identity(1),a.id);
+  assert.equal(state.rolloverPending.id,b.rolloverPending.id);
+  assert.equal(state.phase,"PAUSED");assert.equal((await f.s.list()).length,1);
+ }
+ f.rows.delete(1);
+ const moved=await f.targets.transferRollover(key(1),a.id,2,key(2),config);
+ assert.equal(moved.phase,"PAUSED");assert.equal(moved.count,0);
+});
+test("R08 manual handoff rejects candidate scope change during final metadata validation",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));
+ const list=f.targets.list; // The test uses native metadata only; no provider operations.
+ const config={operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+ const original=f.s.status;let changed=false;
+ f.s.status=async(...args)=>{const state=await original(...args);if(!changed){changed=true;f.rows.set(2,f.tab(2,"g-p-other"))}return state};
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),config),/IDENTITY_CHANGED/);
+ assert.equal((await f.s.list()).length,1);
+ assert.equal((await f.s.status(identity(1),a.id)).rolloverPending.id,b.rolloverPending.id);
+});
