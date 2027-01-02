@@ -85,3 +85,33 @@ test("T10 changed project scope drops protection even before session reconcile",
  f.rows.get(1).url="https://chatgpt.com/g/g-p-other/c/"+A;
  await f.p.sync();assert.equal((await f.p.status()).protectedTabs,0);assert.equal(f.powerCalls.at(-1),"release");
 });
+
+test("R08 transient missing tab metadata retains release obligation until verified restore",async()=>{
+ const f=fixture();await f.bind(1);
+ const original=f.args.tabs.get;let missing=true;
+ f.args.tabs.get=async id=>{if(id===1&&missing)throw Error("temporary read failure");return original(id)};
+ f.state[0].phase="STOPPED";
+ const failed=await f.p.sync();
+ assert.equal(failed.fault,"TAB_RESTORE_UNVERIFIED");
+ assert.equal(failed.protectedTabs,0);
+ assert.ok(f.local.db[PROTECTION_KEY].leases[1]);
+ assert.deepEqual(f.writes,[[1,false]]);
+ missing=false;await f.p.sync();
+ assert.deepEqual(f.writes,[[1,false],[1,true]]);
+ assert.deepEqual(f.local.db[PROTECTION_KEY].leases,{});
+});
+test("R08 worker initialization failed power release remains unresolved and blocks fresh request",async()=>{
+ const f=fixture();let releaseFails=true;const calls=[];
+ f.args.power={requestKeepAwake(x){calls.push(x)},releaseKeepAwake(){calls.push("release");if(releaseFails)throw Error("release failed")}};
+ const p=f.open();
+ await p.bind(tabMetadata(f.rows.get(1)),f.state[0]);
+ const failed=await p.setEnabled(true);
+ assert.equal(failed.powerStatus,"RELEASE_UNVERIFIED");
+ assert.ok(!calls.includes("system"));
+ releaseFails=false;
+ const restored=await p.sync();
+ assert.equal(restored.powerStatus,"REQUESTED");
+ assert.deepEqual(calls.slice(-2),["release","system"]);
+ f.state[0].phase="STOPPED";
+ assert.equal((await p.sync()).powerStatus,"OFF");
+});

@@ -31,7 +31,12 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
  async function hasPower(){try{const api=getPower();return !!api?.requestKeepAwake&&!!api?.releaseKeepAwake&&await permissions.contains({permissions:["power"]})}catch{return false}}
  async function releasePower(force=false){
   if(!held&&!force)return;
-  try{const api=getPower();if(!api?.releaseKeepAwake&&held)throw Error("POWER_RELEASE_UNVERIFIED");if(api?.releaseKeepAwake)await api.releaseKeepAwake();held=false;powerStatus="OFF"}catch{powerStatus="RELEASE_UNVERIFIED";fault="POWER_RELEASE_UNVERIFIED"}
+  try{
+   const api=getPower();
+   if(!api?.releaseKeepAwake&&held)throw Error("POWER_RELEASE_UNVERIFIED");
+   if(api?.releaseKeepAwake){held=true;await api.releaseKeepAwake()}
+   held=false;powerStatus="OFF";
+  }catch{held=true;powerStatus="RELEASE_UNVERIFIED";fault="POWER_RELEASE_UNVERIFIED"}
  }
  async function getTab(id){
   // Absence of host metadata is not proof of closure or identity.
@@ -44,6 +49,9 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
  async function releaseLease(lease){
   if(!await hasHost()){await warn("TAB_RESTORE_UNVERIFIED");return}
   const raw=await getTab(lease.tabId);
+  // A failed read is not proof of closure. Keep the existing release
+  // obligation until metadata returns or an explicit tab removal arrives.
+  if(!raw){await warn("TAB_RESTORE_UNVERIFIED");return}
   if(!same(raw,lease)){
    // Never write into a different or unverifiable tab. Keep a warning; no retry on another identity.
    await warn("TAB_RESTORE_UNVERIFIED");await writeLease(lease,true);return;
@@ -113,6 +121,12 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
    if(same(raw,lease)&&raw.autoDiscardable===true)await writeLease(lease,true); // external override, no automatic reacquire
    else if(same(raw,lease)&&raw.autoDiscardable===false)verifiedCount++;
    else await warn("TAB_PROTECTION_UNVERIFIED");
+  }
+  // A failed release is an unresolved obligation, not a fresh request.
+  // Retry only during ordinary reconciliation; never request again while uncertain.
+  if(powerStatus==="RELEASE_UNVERIFIED"){
+   await releasePower(true);
+   if(powerStatus==="RELEASE_UNVERIFIED")return snapshot();
   }
   const permitted=await hasPower();
   if(!ledger.enabled||!valid||!host||!permitted){
