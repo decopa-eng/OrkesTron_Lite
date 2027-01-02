@@ -1,8 +1,9 @@
 import {translate,createStaticLocale} from "./locale.js";
-import {applyAppearance,openNativePanel,openStandalone} from "./presentation.js";
+import {applyAppearance,applySurface,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
 import {MAX_PROMPT_LENGTH,validatePrompt} from "../prompts/validation.js";
 import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
+applySurface(document,chrome,globalThis);
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
 const t=text=>translate(language,text);

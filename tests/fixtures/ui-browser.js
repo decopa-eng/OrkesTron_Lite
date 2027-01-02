@@ -55,6 +55,7 @@ Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writ
 window.confirm=()=>true;
 const benchmark=new URL(location.href).searchParams;
 if(benchmark.has("records")){
+ if(benchmark.get("surface")==="popup")chrome.extension={getViews:({type})=>type==="popup"?[globalThis]:[]};
  // Local synthetic native-tab fixture, shared by both exact UI source versions.
  const n=Number(benchmark.get("records")),prefix=benchmark.get("baseline")==="1"?"/baseline":"";
  if(![100,500].includes(n))throw Error("invalid benchmark size");

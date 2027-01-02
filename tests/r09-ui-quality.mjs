@@ -171,7 +171,34 @@ try{
    const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
    await writeFile(join(visualDir,name+"-1200-light.png"),Buffer.from(shot.data,"base64"));
   }
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",screenshots:5};
+  // Reproduce the missing intrinsic sizing input at the reported ~65px
+  // viewport; the real browser toolbar autosizer is not emulated by CDP.
+  await client.call("Emulation.setDeviceMetricsOverride",{width:65,height:600,deviceScaleFactor:1,mobile:false});
+  await client.call("Page.navigate",{url:address+"/fixture?records=100&surface=popup"});
+  let popupReady=false;
+  for(let i=0;i<200;i++){popupReady=await evaluate("!!window.r09Benchmark");if(popupReady)break;await sleep(50)}
+  assert.ok(popupReady,"popup context fixture ready");
+  const intrinsic=await evaluate(`(()=>({surface:document.documentElement.dataset.surface,width:document.documentElement.getBoundingClientRect().width,body:document.body.getBoundingClientRect().width}))()`);
+  assert.equal(intrinsic.surface,"popup");assert.equal(intrinsic.width,420);assert.equal(intrinsic.body,420);
+  const popupLayouts=[];
+  for(const scale of [1,2]){
+   await client.call("Emulation.setDeviceMetricsOverride",{width:420,height:600,deviceScaleFactor:1,mobile:false});
+   await evaluate(`document.documentElement.style.setProperty("--font-scale",${JSON.stringify(String(scale))});true`);
+   const p=await evaluate(`(()=>{const root=document.documentElement,b=document.getElementById("emergency"),r=b.getBoundingClientRect();return {width:root.clientWidth,overflow:root.scrollWidth>root.clientWidth+1,stopWidth:r.width,stopHeight:r.height}})()`);
+   assert.ok(!p.overflow&&p.stopWidth>=36&&p.stopHeight>=36,"popup viewport "+JSON.stringify({scale,p}));
+   popupLayouts.push({scale,...p});
+  }
+  await evaluate("document.documentElement.style.setProperty('--font-scale','1');window.scrollTo(0,0);true");
+  const popupShot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+  await writeFile(join(visualDir,"toolbar-popup-420.png"),Buffer.from(popupShot.data,"base64"));
+  await client.call("Emulation.setDeviceMetricsOverride",{width:320,height:900,deviceScaleFactor:1,mobile:false});
+  await client.call("Page.navigate",{url:address+"/fixture?records=100"});
+  let responsiveReady=false;
+  for(let i=0;i<200;i++){responsiveReady=await evaluate("!!window.r09Benchmark");if(responsiveReady)break;await sleep(50)}
+  assert.ok(responsiveReady,"responsive context fixture ready");
+  const responsive=await evaluate(`(()=>({surface:document.documentElement.dataset.surface,width:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1}))()`);
+  assert.deepEqual(responsive,{surface:"responsive",width:320,overflow:false});
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}

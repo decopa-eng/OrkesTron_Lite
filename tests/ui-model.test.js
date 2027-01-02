@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {applySurface} from "../src/ui/presentation.js";
 import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
@@ -50,3 +51,12 @@ test("R09 command filters preserve catalog, use recent order and combine search"
  assert.deepEqual(filterCommands(lib,"","custom").map(c=>c.id),["custom-a"]);
  assert.equal(filterCommands(lib,"no-match").length,0);assert.equal(lib.items.length,3);
 });
+
+ test("R09 native action popup width is isolated to the actual popup view",()=>{
+  const doc={documentElement:{dataset:{}}},self={},other={};
+  const browser={extension:{getViews:options=>{assert.deepEqual(options,{type:"popup"});return [other,self]}}};
+  assert.equal(applySurface(doc,browser,self),"popup");assert.equal(doc.documentElement.dataset.surface,"popup");
+  assert.equal(applySurface(doc,browser,{}),"responsive");
+  assert.equal(applySurface(doc,{},self),"responsive");
+  assert.equal(applySurface(doc,{extension:{getViews(){throw Error("unsupported")}}},self),"responsive");
+ });
