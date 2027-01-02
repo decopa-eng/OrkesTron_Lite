@@ -11,3 +11,5 @@ Düzeltme: aynı native tab ID ve incognito olmayan görünümde farklı pending
 Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli).
 
 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN. RC.6, 35/73 ürün AC, 7/12 paket değişmedi. RELEASE_READY=false.
+
+**CI:** Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli).

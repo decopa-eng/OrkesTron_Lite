@@ -46,8 +46,8 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/core/delivery-evidence.js` | 3014 | OPEN |
 | `src/core/response-monitor.js` | 2721 | OPEN |
 | `src/core/rollover-evidence.js` | 1998 | OPEN |
-| `src/core/rollover-policy.js` | 4820 | OPEN |
-| `src/core/rollover-transfer.js` | 4028 | PARTIAL — first fix CI PASS |
+| `src/core/rollover-policy.js` | 4820 | REVIEWED — local policy/estimate/elapsed and existing CI 53292483071; field separate |
+| `src/core/rollover-transfer.js` | 4028 | REVIEWED — local record/transaction contract and CI 53292483071; provider/field separate |
 | `src/core/session-clock.js` | 668 | REVIEWED — local boundary fix and full CI 53282483190 PASS |
 | `src/core/session-record.js` | 2501 | REVIEWED — local boundary fix and full CI 53282483190 PASS |
 | `src/core/settings-schema.js` | 7657 | REVIEWED — local schema/migration/recovery and existing CI 53290380308; field separate |
@@ -62,10 +62,10 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/chat-targets.js` | 18211 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
 | `src/services/command-library.js` | 5175 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/services/diagnostics.js` | 4149 | REVIEWED — envelope and timestamp fix, full CI 53284013316 PASS |
-| `src/services/feature-gate.js` | 2805 | PARTIAL — exact local preference record CI 53289249771 PASS |
+| `src/services/feature-gate.js` | 2805 | REVIEWED — local preference/confirmation/revocation and CI 53292483071; no provider authorization |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
 | `src/services/messaging.js` | 12990 | OPEN |
-| `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS; pending navigation fixture 3/3 PASS, new CI pending |
+| `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS; pending navigation CI 53292483071 PASS |
 | `src/services/sessions.js` | 32980 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
@@ -82,4 +82,6 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 
 RELEASE_READY=false.
 
-[AUD-03-PENDING-NAVIGATION-08](AUD-03-PENDING-NAVIGATION-08.md): Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). Geçici pendingUrl bırakma kaydı düzeltmesi; izole fixture 3/3 PASS, yeni CI açık. 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; RELEASE_READY=false.
+[AUD-03-PENDING-NAVIGATION-08](AUD-03-PENDING-NAVIGATION-08.md): Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). Geçici pendingUrl bırakma kaydı düzeltmesi; CI 53292483071 PASS. 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-04](AUD-01-LOCAL-GROUP-04.md): üç ek yerel kaynak/test eşlemesi; Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). 22/42 REVIEWED, 7/42 PARTIAL, 13/42 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.

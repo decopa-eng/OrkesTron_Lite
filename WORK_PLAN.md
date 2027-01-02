@@ -582,6 +582,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). AUD-03 pending navigation: sekme koruması bırakma yükümlülüğü geçici gezinmede kayboluyordu; geçici pendingUrl kesin route değişiminden ayrıldı. İzole gerçek kaynak fixture önce 1/3, sonra 3/3 PASS; üç Node regresyonu eklendi, yeni CI açık. [AUD-03-PENDING-NAVIGATION-08](docs/audit/AUD-03-PENDING-NAVIGATION-08.md). SHA-256 pin f20f9b74ac55d403ca82b3217172d4abffc2b0488f2611da397442f3dcc7d9d0; 16 non-UI pin sayısı değişmedi. Edge saha açık; 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
 
+- Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). [AUD-01 yerel grup 04](docs/audit/AUD-01-LOCAL-GROUP-04.md): rollover-policy, rollover-transfer, feature-gate kaynak/test eşlemesi tamamlandı; 22/42 REVIEWED, 7/42 PARTIAL, 13/42 OPEN. Yeni doğrulanmış kusur yok; kaynak/test değişmedi, başarılı CI tekrarlanmadı. Canlı sağlayıcı/IPC/Edge ayrı açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
