@@ -307,6 +307,7 @@ function editorControls(){
  const c=currentCommand(),dirty=editorDirty(),valid=!!$("command-name").value.trim()&&$("command-name").value.length<=100&&validatePrompt(editedText()).ok;
  $("command-length").textContent=editedText().length+" / "+MAX_PROMPT_LENGTH+" "+t("UTF-16 birimi");
  const status=editorConflict?"Kayıt değişti. Taslağı kopya olarak kaydedin veya güncel kaydı yükleyin.":!c?"Komut seçin.":dirty?"Kaydedilmemiş değişiklikler":c.kind==="custom"?"Kişisel komut":"Hazır komut · yalnız kopya düzenlenebilir";
+ $("command-editor-status").dataset.state=editorConflict?"conflict":dirty?"dirty":"clean";
  $("command-editor-status").textContent=t(status)+(c&&library.defaultId===c.id?" · "+t("Varsayılan"):"")+(c&&library.favorites.includes(c.id)?" · "+t("Favori"):"")+(c&&library.recent.includes(c.id)?" · "+t("Son kullanılan"):"");
  setDisabled("command-new",isBusy()||!valid);
  setDisabled("command-edit",isBusy()||!valid||!dirty||editorConflict||c?.kind!=="custom");
@@ -315,6 +316,7 @@ function editorControls(){
  setDisabled("command-reload",isBusy()||!library||!dirty&&!editorConflict);
  $("command-favorite").textContent=t(c&&library.favorites.includes(c.id)?"Favoriden çıkar":"Favoriye ekle");
  setDisabled("command-favorite",isBusy()||!c);
+ $("command-default").textContent=t(c&&library.defaultId===c.id?"Mevcut varsayılan":"Varsayılan yap");
  setDisabled("command-default",isBusy()||!c||library.defaultId===c.id);
  $("command-new").classList.toggle("primary",$("command-edit").disabled);
  $("command-edit").classList.toggle("primary",!$("command-edit").disabled);

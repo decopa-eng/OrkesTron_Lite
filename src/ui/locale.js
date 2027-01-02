@@ -237,6 +237,7 @@ const EN=Object.freeze({
   "Sonraki başlangıç talimatı": "Next start instruction",
   "Çoklu seçim": "Multi-select",
   "Varsayılan yap": "Set default",
+  "Mevcut varsayılan": "Current default",
   "Dinamik komut oluşturucu": "Dynamic prompt builder",
   "Görev": "Task",
   "Derinlik": "Depth",

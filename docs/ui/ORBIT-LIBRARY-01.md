@@ -1,0 +1,7 @@
+# ORBIT Library 01 — Oturum merkezi kapanışı ve komut çalışma alanı
+
+02.01.2027 · kaynak `936e9b12e13e35a7fa11d770f367e77c2b23098c`. CI 53332432109/job 165165865496 SUCCESS; 264/264, fail/skip 0; Chromium/performance/package/R09 PASS; 100/500 review=[]; ZIP_REFERENCE 41 files/359906 source B/118717 ZIP B/SHA-256 57e0ab6a492e43d88a77be2fb4be4c9a9b0a46b3375989d7643a46c90e58b006.
+
+UI-06 yerel kabul PASS: Sessions 01–04 ve son CI ile grouped identity/scope, search/filter/selection, stale/local records, detail, exact manual clipboard, immutable snapshot, future variant, batch targets/results, global stop, intervention ve manual handoff/attestation regresyonları doğrulandı. Gerçek Edge ve sağlayıcı/nihai ürün kabulü ayrı. UI-01–06 PASS, %58 kesin UI, 29/73 ürün AC, 6/12 T paketleri.
+
+UI-07 IN_PROGRESS: eski komut görünümünde geniş ekranda liste ve editör dikey istifleniyor; varsayılan komut düğmesi zaten varsayılan olduğunda da “Varsayılan yap” yazıyor. Liste/filtre ve editör ayrı çalışma bölgesi, doğrulanmış responsive page >=1200 CSS px yan yana, diğer yüzeyler tek sütun; native select, DOM order, mevcut action ID ve event bağları korunur. Yazma ve tercih işlemleri ayrılır. Clean/dirty/conflict görünür durum stili, mevcut varsayılan gerçek durum etiketi. Hiçbir command text/ID, data, revision, confirmation, library service, IPC, permissions veya feature gate değişmedi. 181/181 ID aynı sıra, JS syntax PASS. Chromium fixture dirty/clean/default labels ve geniş geometri ekli; yeni CI açık, UI-07 henüz PASS değil. UI-08 açık. RELEASE_READY=false.

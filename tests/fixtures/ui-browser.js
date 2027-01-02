@@ -332,14 +332,19 @@ if(benchmark.has("records")){
  document.documentElement.dataset.ux=JSON.stringify(ux);
  navigate("commands");
  check(!$("commands-panel").hidden&&$("builder-panel").hidden,"library workspace default");
+ const initialLibraryId=$("library-command").value,defaultOption=[...$("library-command").options].find(o=>o.textContent.endsWith(" · Varsayılan"));
+ check(!!defaultOption,"persisted default is present in native list");change("library-command",defaultOption.value);
+ check($("command-default").textContent==="Mevcut varsayılan"&&$("command-default").disabled,"current default has truthful action label");change("library-command",initialLibraryId);
  change("library-filter","builtin");check($("library-count").textContent.startsWith("10 /"),"ten built-ins");
  change("library-filter","all");change("library-command",custom.id);
  check($("command-edit").disabled&&!$("command-delete").disabled,"clean custom editor");
+ check($("command-editor-status").dataset.state==="clean","clean editor state");
  $("library-search").value="no-match";$("library-search").dispatchEvent(new Event("input"));
  check($("library-command").value===custom.id&&$("library-count").textContent.startsWith("0 /"),"filter preserves editor identity");
  $("library-search").value="";$("library-search").dispatchEvent(new Event("input"));
  $("command-name").value="Exact copy";$("command-name").dispatchEvent(new Event("input"));
  check(!$("command-edit").disabled&&$("command-delete").disabled,"dirty custom editor");
+ check($("command-editor-status").dataset.state==="dirty","dirty editor visibly marked");
  click("command-new");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Exact copy"&&c.text==="  Türkçe 😀\r\nSatır\n")&&!$("command-delete").disabled,"copy retains exact CRLF");
  const newId=$("library-command").value;check(newId!==custom.id,"new command selected");
  $("command-text").value="edited";$("command-text").dispatchEvent(new Event("input"));click("command-edit");
@@ -348,6 +353,7 @@ if(benchmark.has("records")){
  check($("command-favorite").textContent==="Favoriye ekle","favorite action before selection");
  click("command-favorite");await until(()=>db["ol.settings"].data.favoriteCommands.includes(newId)&&!$("command-favorite").disabled,"favorite");
  check($("command-favorite").textContent==="Favoriden çıkar","favorite action follows persisted state");
+ check($("command-default").textContent==="Varsayılan yap"&&!$("command-default").disabled,"nondefault action label");
  change("library-filter","favorites");check($("library-command").value===newId,"favorite filter");
  change("library-filter","all");click("command-delete");await until(()=>!db["ol.settings"].data.commands[newId]&&!$("builder-reset").disabled,"custom delete");
  change("library-command","OP-01");check($("command-delete").disabled&&$("command-edit").disabled,"builtin immutable");

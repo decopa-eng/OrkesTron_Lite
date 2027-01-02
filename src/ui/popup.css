@@ -221,7 +221,19 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 .command-nav button{background:transparent;border-color:transparent;color:var(--secondary);border-radius:7px}
 .command-nav button:not(:disabled):hover{background:var(--raised)}
 .command-nav button[aria-current=page]{background:var(--selected);color:var(--link);border-bottom:2px solid var(--link);font-weight:650}
+.library-workspace{display:grid;gap:12px;min-width:0}
+.library-browser,.library-editor{display:grid;gap:8px;min-width:0;align-content:start}
+.library-editor{border-top:1px solid var(--divider);padding-top:12px}
+.library-preference-actions{padding-top:8px;border-top:1px solid var(--divider)}
+#command-editor-status{padding:8px 10px;background:var(--raised);border-radius:8px;overflow-wrap:anywhere}
+#command-editor-status[data-state=dirty],#command-editor-status[data-state=conflict]{color:var(--waiting);border-inline-start:2px solid var(--waiting)}
 #library-command{min-height:8rem;padding:4px}
+@media(min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] .library-workspace{grid-template-columns:minmax(210px,1fr) minmax(0,1.5fr);gap:16px}
+ html[data-view-context=page][data-surface=responsive] .library-browser .form-grid{grid-template-columns:minmax(0,1fr)}
+ html[data-view-context=page][data-surface=responsive] .library-editor{border-top:0;border-inline-start:1px solid var(--divider);padding-top:0;padding-inline-start:16px}
+ html[data-view-context=page][data-surface=responsive] #library-command{min-height:14rem}
+}
 #library-command option{padding:4px;white-space:normal}
 .subtle{color:var(--muted);font-size:.9rem}
 #command-text,#builder-output{min-height:8rem;line-height:1.5}
