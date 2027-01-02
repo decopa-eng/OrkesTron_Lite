@@ -306,7 +306,10 @@ async function run(fn,{reload=true}={}){
  catch(e){problem(e)}
  finally{busy=false;controls();renderList();if(document.activeElement===document.body){const restore=focusKey?[...$("chats").querySelectorAll("[data-focus-key]")].find(x=>x.dataset.focusKey===focusKey):focusId?$(focusId):null;if(restore&&!restore.disabled&&restore.getClientRects().length)restore.focus({preventScroll:true})}if(refreshQueued)requestRefresh()}
 }
-function chooseTarget(key){if(isBusy())return;setDetail(!selectionMode);$("live-probe-result").textContent="";$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false}).then(()=>{if(activeArea==="sessions"&&primary===key&&!selectionMode&&narrow())$("target-heading").focus()})}
+function chooseTarget(key){if(isBusy())return;setDetail(!selectionMode);$("live-probe-result").textContent="";$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";invalidSettings=false;clearNumericErrors();primary=key;preview=null;closeBatch();renderList();renderTarget();void run(updatePreview,{reload:false}).then(()=>{if(activeArea==="sessions"&&primary===key&&!selectionMode){
+ const heading=$("target-heading"),rect=heading.getBoundingClientRect(),clearance=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0;
+ if(narrow()||rect.top<clearance||rect.bottom>innerHeight)heading.focus();
+ }})}
 function saveTarget(){
  const r=row();if(!r)return;
  invalidSettings=true;preview=null;closeBatch();controls();
@@ -492,9 +495,9 @@ chrome.tabs?.onReplaced?.addListener((added,removed)=>{if(knownTab(removed))requ
 chrome.permissions?.onRemoved?.addListener(requestRefresh);
 chrome.permissions?.onAdded?.addListener(requestRefresh);
 // Measure the actual sticky header, not a guessed fixed height. No polling.
-const header=document.querySelector(".app-header");
-const syncHeaderClearance=()=>{const sticky=getComputedStyle(header).position==="sticky";document.documentElement.style.setProperty("--header-clearance",sticky?Math.ceil(header.getBoundingClientRect().height+8)+"px":"0px")};
-if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncHeaderClearance);observer.observe(header)}
+const header=document.querySelector(".app-header"),brandRow=header.querySelector(".brand-row");
+const syncHeaderClearance=()=>{const sticky=getComputedStyle(header).position==="sticky"?header:getComputedStyle(brandRow).position==="sticky"?brandRow:null;document.documentElement.style.setProperty("--header-clearance",sticky?Math.ceil(sticky.getBoundingClientRect().height+8)+"px":"0px")};
+if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncHeaderClearance);observer.observe(header);observer.observe(brandRow)}
 globalThis.addEventListener("resize",syncHeaderClearance);syncHeaderClearance();
 await run(async()=>{await refresh();loadLibraryForm();await resetBuilder()},{reload:false});
 

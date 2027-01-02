@@ -137,14 +137,41 @@ try{
   })()`);
   assert.equal(media.forced,true);assert.equal(media.reduced,true);assert.equal(media.canvas,"canvas");assert.equal(media.focus,"highlight");assert.equal(media.outline,"solid");assert.equal(media.overflow,false);
   await client.call("Emulation.setEmulatedMedia",{features:[]});
-  await client.call("Emulation.setDeviceMetricsOverride",{width:1200,height:900,deviceScaleFactor:1,mobile:false});
-  await evaluate("document.documentElement.dataset.theme='light';window.scrollTo(0,0);true");
+  const scrollStop=[];
+  for(const [width,height,scale] of [[320,900,1],[320,440,2],[1200,900,1]]){
+   await client.call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   await evaluate(`document.documentElement.style.setProperty("--font-scale",${JSON.stringify(String(scale))});window.scrollTo(0,0);true`);
+   await sleep(80);
+   const result=await evaluate(`(()=>{
+    if(innerWidth>=768)document.getElementById("chats").scrollTop=100000;
+    else window.scrollTo(0,document.documentElement.scrollHeight);
+    const b=document.getElementById("emergency"),r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    return {scroll:innerWidth>=768?document.getElementById("chats").scrollTop:window.scrollY,visible:r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(x,y)),clearance:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0};
+   })()`);
+   assert.ok(result.scroll>0&&result.visible&&result.clearance>=36,"stop reachable after scroll "+JSON.stringify({width,height,scale,result}));
+   scrollStop.push({width,height,scale,...result});
+  }
+  await evaluate("document.documentElement.style.setProperty('--font-scale','1');document.documentElement.dataset.theme='light';window.scrollTo(0,0);true");
+  const listAccess=await evaluate(`(()=>{
+   const l=document.getElementById("chats"),b=[...l.querySelectorAll('[data-focus-key^="choose:"]')].at(-1);
+   l.scrollTop=l.scrollHeight;
+   const r=b.getBoundingClientRect(),lr=l.getBoundingClientRect();
+   const visible=r.top>=lr.top&&r.bottom<=lr.bottom+1;
+   b.click();return {visible,scroll:l.scrollTop,limited:l.scrollHeight>l.clientHeight};
+  })()`);
+  assert.ok(listAccess.visible&&listAccess.scroll>0&&listAccess.limited,"wide list last row accessible");
+  let detailReady=false;
+  for(let i=0;i<100;i++){detailReady=await evaluate("document.getElementById('target-heading').textContent.includes('0100')&&!document.getElementById('start').disabled");if(detailReady)break;await sleep(30)}
+  assert.ok(detailReady,"last list row opens correct detail");
+  const detailVisible=await evaluate(`(()=>{const h=document.getElementById("target-heading").getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0;return h.top>=top-1&&h.bottom<=innerHeight})()`);
+  assert.equal(detailVisible,true,"wide selected detail visible");
+  await evaluate("document.getElementById('chats').scrollTop=0;window.scrollTo(0,0);true");
   for(const [id,name] of [["nav-sessions","sessions"],["nav-commands","commands"],["nav-settings","settings"]]){
    await evaluate(`document.getElementById(${JSON.stringify(id)}).click();window.scrollTo(0,0);true`);
    const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
    await writeFile(join(visualDir,name+"-1200-light.png"),Buffer.from(shot.data,"base64"));
   }
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,screenshots:5};
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",screenshots:5};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}

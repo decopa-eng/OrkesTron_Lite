@@ -79,6 +79,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 #batch-toolbar{border-top:1px solid var(--divider);padding-top:8px}
 @media(min-width:768px){
  .session-grid{grid-template-columns:minmax(270px,2fr) minmax(0,3fr)}
+ /* A bounded, independent list keeps the adjacent detail within reach. */
+ #chats{max-height:min(48vh,540px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
  .back-button{display:none}
 }
 @media(max-width:767px){
@@ -108,9 +110,12 @@ html[data-compact=true] .chat-row{padding-block:4px}
  .workspace-nav button{font-size:.93rem}
  .actions{gap:5px}
 }
-/* Sticky header must never obscure a focused control. At narrow widths or
- short viewports, prefer native document flow over a tall fixed obstruction. */
-@media(max-height:600px),(max-width:479px){.app-header{position:static}}
+/* Keep Stop all reachable during scrolling. On short viewports only the
+ brand/stop row sticks; the navigation stays in normal document flow. */
+@media(max-height:600px){
+ .app-header{display:contents;position:static}
+ .app-header>.brand-row{position:sticky;top:0;z-index:2;background:var(--canvas);padding-block:4px 8px;border-bottom:1px solid var(--divider)}
+}
 html{scroll-padding-block-start:var(--header-clearance,0px)}
 #workspace-content{height:0;min-width:0;margin-block:-6px}
 .skip-link{position:absolute;left:12px;top:4px;z-index:5;transform:translateY(-200%);padding:8px 12px;background:var(--surface);color:var(--link);border:2px solid var(--focus);border-radius:6px}
