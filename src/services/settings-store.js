@@ -116,15 +116,17 @@ export function createSettingsStore(area,{makeToken=()=>crypto.randomUUID()}={})
     prepareImport:text=>serial(async()=>{
       pending=null;
       const incoming=decodeBackup(text),current=await read(),token=makeToken();
-      pending={token,revision:current.revision,incoming};
+      pending={token,current,incoming};
       return {token,revision:current.revision,summary:describeBackup(current.data,incoming)};
     }),
     applyImport:(token,confirmed)=>serial(async()=>{
       if(confirmed!==true||!pending||pending.token!==token)fail("IMPORT_CONFIRMATION_REQUIRED");
       const preview=pending;pending=null;
-      const current=await read();
-      if(current.revision!==preview.revision)fail("IMPORT_STALE");
-      return mutate(d=>({...preview.incoming,checkpoints:d.checkpoints}));
+      // Check the exact preview base at the mutation read, not a preceding read.
+      return mutate((d,revision)=>{
+        if(revision!==preview.current.revision||!equal(d,preview.current.data))fail("IMPORT_STALE");
+        return {...preview.incoming,checkpoints:d.checkpoints};
+      });
     })
   };
 }

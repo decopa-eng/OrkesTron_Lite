@@ -19,7 +19,7 @@ const auditChanges=new Map([
  ["src/core/settings-schema.js","4d31dc1616af9b929e6eefb0e4293ac17862df44e59c4cd649e32f9c94378b2e"],
  ["src/core/rollover-transfer.js","3b8a071da0d9adc2623f55a44ee1c0bcbd95a5aa87223801c47a979d42b871f7"],
  ["src/prompts/builder.js","142a685097c1d8e046ed6ae0bc6769078a7f318de99fa89e2da1bdcfb6d39f00"],
- ["src/services/settings-store.js","cec0de82f256776c74d62f77dd9821e72e345814eeeb67159f66083db2a20f2e"]
+ ["src/services/settings-store.js","62a8b6e7aec1685838267e621f97b3164f30f5bb3b2bde575c48468277140dc2"]
 ]);
 const changed=[];
 for(const p of expected){
