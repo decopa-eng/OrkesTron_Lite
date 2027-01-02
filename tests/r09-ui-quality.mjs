@@ -1,5 +1,5 @@
 import {createServer} from "node:http";
-import {readFile,mkdtemp,rm,readdir} from "node:fs/promises";
+import {readFile,mkdtemp,rm,readdir,mkdir,writeFile} from "node:fs/promises";
 import {resolve,join,extname} from "node:path";
 import {tmpdir} from "node:os";
 import {spawn,execFileSync} from "node:child_process";
@@ -53,6 +53,7 @@ try{
  const debug="http://127.0.0.1:"+port;
  const version=await (await fetch(debug+"/json/version")).json();
  const evidence=[];
+ const visualDir=join(root,"r09-visual");await mkdir(visualDir,{recursive:true});
  for(const n of [100,500]){
   const byVersion={baseline:{initial:[],warm:null},current:{initial:[],warm:null}};
   // Alternate pinned/current for cold starts to reduce order bias.
@@ -84,6 +85,69 @@ try{
   for(const name of ["search","clearSearch","selection","eventRefresh"])if(row.current[name].p95>Math.max(100,row.baseline[name].p95*1.2))review.push(name);
   row.review=review;evidence.push(row);
  }
+ // One real Chromium page for targeted accessibility/media and screenshot evidence.
+ const target=await (await fetch(debug+"/json/new?"+encodeURIComponent("about:blank"),{method:"PUT"})).json();
+ const client=cdp(target.webSocketDebuggerUrl);await client.ready;
+ try{
+  await client.call("Page.enable");
+  await client.call("Emulation.setDeviceMetricsOverride",{width:320,height:900,deviceScaleFactor:1,mobile:false});
+  await client.call("Page.navigate",{url:address+"/fixture?records=100&baseline=0"});
+  const evaluate=async(expression)=>{
+   const v=await client.call("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
+   if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description??v.exceptionDetails.text);
+   return v.result.value;
+  };
+  let ready=false;
+  for(let retry=0;retry<200;retry++){ready=await evaluate("!!window.r09Benchmark");if(ready)break;await sleep(50)}
+  assert.ok(ready,"visual fixture ready");
+  // Real Tab, not a programmatic .focus() substitute.
+  await client.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+  await client.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+  assert.equal(await evaluate("document.activeElement.classList.contains('skip-link')"),true,"first Tab reaches skip");
+  await client.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+  await client.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+  assert.equal(await evaluate("document.activeElement.id"),"workspace-content","native skip target");
+  const checks=[];
+  for(const theme of ["light","dark"]){
+   await client.call("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:theme},{name:"forced-colors",value:"none"},{name:"prefers-reduced-motion",value:"no-preference"}]});
+   const pairs=await evaluate(`(()=>{
+    const el=document.documentElement;el.dataset.theme="system";
+    const css=getComputedStyle(el);
+    function lum(value){
+     const hex=value.trim().replace("#","");if(!/^[0-9a-f]{6}$/i.test(hex))throw Error("non-hex token "+value);
+     const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+     return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+    }
+    return [["--text","--canvas",4.5],["--text","--surface",4.5],["--muted","--surface",4.5],["--muted","--canvas",4.5],["--primary-text","--primary",4.5],["--link","--surface",4.5],["--link","--selected",4.5],["--text","--selected",4.5],["--danger","--surface",4.5],["--waiting","--surface",4.5],["--success","--surface",4.5],["--border","--surface",3],["--focus","--surface",3],["--focus","--canvas",3]].map(([fg,bg,min])=>{
+      const a=lum(css.getPropertyValue(fg)),b=lum(css.getPropertyValue(bg));
+      return {fg,bg,min,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+    });
+   })()`);
+   for(const p of pairs)assert.ok(p.ratio>=p.min,theme+" contrast "+JSON.stringify(p));
+   checks.push({theme,pairs:pairs.map(p=>({...p,ratio:Number(p.ratio.toFixed(2))}))});
+   await evaluate("window.scrollTo(0,0);document.activeElement.blur();true");
+   const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+   await writeFile(join(visualDir,"sessions-320-"+theme+".png"),Buffer.from(shot.data,"base64"));
+  }
+  await client.call("Emulation.setEmulatedMedia",{features:[{name:"forced-colors",value:"active"},{name:"prefers-reduced-motion",value:"reduce"}]});
+  const media=await evaluate(`(()=>{
+   const root=document.documentElement;root.dataset.theme="dark";
+   const style=getComputedStyle(root),button=getComputedStyle(document.querySelector("#nav-sessions"));
+   return {forced:matchMedia("(forced-colors: active)").matches,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,canvas:style.getPropertyValue("--canvas").trim().toLowerCase(),focus:style.getPropertyValue("--focus").trim().toLowerCase(),outline:button.outlineStyle,overflow:root.scrollWidth>root.clientWidth+1};
+  })()`);
+  assert.equal(media.forced,true);assert.equal(media.reduced,true);assert.equal(media.canvas,"canvas");assert.equal(media.focus,"highlight");assert.equal(media.outline,"solid");assert.equal(media.overflow,false);
+  await client.call("Emulation.setEmulatedMedia",{features:[]});
+  await client.call("Emulation.setDeviceMetricsOverride",{width:1200,height:900,deviceScaleFactor:1,mobile:false});
+  await evaluate("document.documentElement.dataset.theme='light';window.scrollTo(0,0);true");
+  for(const [id,name] of [["nav-sessions","sessions"],["nav-commands","commands"],["nav-settings","settings"]]){
+   await evaluate(`document.getElementById(${JSON.stringify(id)}).click();window.scrollTo(0,0);true`);
+   const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+   await writeFile(join(visualDir,name+"-1200-light.png"),Buffer.from(shot.data,"base64"));
+  }
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,screenshots:5};
+  await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("R09_A11Y "+JSON.stringify(report));
+ }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
  console.log("R09_UI_PERF "+JSON.stringify({environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:BASE,clock:"real Chromium performance.now; layout flush; event refresh includes debounce",evidence}));
 }finally{
  if(browser){browser.kill("SIGTERM");await Promise.race([new Promise(r=>browser.once("close",r)),sleep(1500)])}

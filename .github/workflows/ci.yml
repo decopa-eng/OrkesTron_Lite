@@ -33,3 +33,10 @@ jobs:
           path: .r09-baseline
           persist-credentials: false
       - run: node tests/r09-ui-quality.mjs .r09-baseline
+      - name: Upload synthetic UI evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: R09-synthetic-visual-evidence
+          path: r09-visual/
+          if-no-files-found: error
+          retention-days: 14

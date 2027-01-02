@@ -162,6 +162,7 @@ const EN=Object.freeze({
   "Destek/izin yok":"Unsupported or permission denied",
   "Güç bırakma doğrulanamadı":"Power release unverified",
   "Kapalı":"Off",
+  "Etkin":"On",
   "Koruma doğrulanamadı; Edge sekme/enerji ayarını kontrol edin.":"Protection could not be verified; check Edge tab/power settings.",
   "Sekme uykuya alındı":"Tab suspended",
   "Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.":"Tab suspended. Open the tab in the browser and explicitly resume the session.",

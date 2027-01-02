@@ -97,9 +97,9 @@ function renderDefaults(){
  $("default-turns-value").textContent=String(d.turnLimit);
  $("default-delay-value").textContent=String(d.delaySeconds);
  $("default-mode-value").textContent=t(d.mode==="manual"?"Manuel":d.mode==="confirm"?"Onaylı":"Otomatik");
- $("default-sound-value").textContent=t(d.sound?"Açık":"Kapalı");
+ $("default-sound-value").textContent=t(d.sound?"Etkin":"Kapalı");
  const p=d.rollover;
- $("default-rollover-value").textContent=!p.enabled?t("Kapalı"):[t("Açık"),t(p.method==="confirm"?"Kullanıcı kontrollü":"Otomatik — kullanılamıyor"),...(p.length?[t("Sohbet uzunluğu koşulu")]:[]),...(p.turns?[p.turnInterval+t(" tur")]:[]),...(p.time?[p.seconds+t(" sn")]:[])].join(" · ");
+ $("default-rollover-value").textContent=!p.enabled?t("Kapalı"):[t("Etkin"),t(p.method==="confirm"?"Kullanıcı kontrollü":"Otomatik — kullanılamıyor"),...(p.length?[t("Sohbet uzunluğu koşulu")]:[]),...(p.turns?[p.turnInterval+t(" tur")]:[]),...(p.time?[p.seconds+t(" sn")]:[])].join(" · ");
 }
 function openDefaultTarget(){
  if(isBusy()||!row()?.chatKey)return;
