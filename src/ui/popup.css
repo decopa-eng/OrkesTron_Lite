@@ -81,7 +81,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 [aria-invalid=true]{border-color:var(--danger)!important}
 .notice,#error{border:1px solid var(--divider);padding:8px 10px;border-radius:8px;background:var(--surface);font-size:.9rem;overflow-wrap:anywhere}
 #mode,#protection-status,#status{color:var(--secondary)}
-#mode{background:var(--raised);border-inline-start:2px solid var(--border)}
+/* One compact status surface. Preserve all mode warnings and live status text.
+   The only actionable item stays in normal DOM/keyboard order. */
+.work-context{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 10px;background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius);min-width:0}
+.work-context #mode{flex:1 0 100%;padding:2px 0 2px 8px;border:0;border-inline-start:2px solid var(--border);border-radius:0;background:transparent}
+.work-context #protection-status{flex:1 1 10rem;min-width:0;padding:3px 0;border:0;background:transparent}
+.work-context .window-tools{flex:0 1 auto;max-width:100%;margin-inline-start:auto}
+.work-context .window-tools button{padding-inline:4px;min-height:32px}
+@media(min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] .work-context{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:4px
+ }
+ html[data-view-context=page][data-surface=responsive] .work-context #mode{grid-column:1}
+ html[data-view-context=page][data-surface=responsive] .work-context #protection-status{grid-column:1}
+ html[data-view-context=page][data-surface=responsive] .work-context .window-tools{grid-column:2;grid-row:1/3;align-self:center}
+}
 #status:empty,#protection-status:empty,#batch-copy-note:empty,#batch-results:empty,#rollover-session:empty,#live-probe-result:empty,#builder-warnings:empty,#backup-summary:empty{display:none}
 #error{border-color:var(--danger)}
 #error-code{overflow-wrap:anywhere}

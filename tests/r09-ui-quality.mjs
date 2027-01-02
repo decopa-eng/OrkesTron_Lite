@@ -212,7 +212,12 @@ try{
     return {context:root.dataset.viewContext,leftRail:nr.right<=wr.left+1,vertical:buttons.every((r,i)=>!i||r.top>=buttons[i-1].bottom-1),headerAbove:br.bottom<=nr.top+1&&br.bottom<=wr.top+1,stop:stop.getBoundingClientRect().width>=36&&!stop.disabled,overflow:root.scrollWidth>root.clientWidth+1,alternatives:!document.getElementById("open-panel").hidden&&document.getElementById("open-page").hidden};
    })()`);
    assert.deepEqual(shell,{context:"page",leftRail:true,vertical:true,headerAbove:true,stop:true,overflow:false,alternatives:true},"wide standalone shell "+width);
-   wideShell.push({width,...shell});
+   const group=await evaluate(`(()=>{
+    const box=document.querySelector(".work-context"),nodes=["mode","protection-status","window-tools"].map(id=>document.getElementById(id)),r=box.getBoundingClientRect();
+    return nodes.every(n=>{const q=n.getBoundingClientRect();return q.width>0&&q.height>0&&q.left>=r.left&&q.right<=r.right+1&&q.top>=r.top&&q.bottom<=r.bottom+1});
+   })()`);
+   assert.equal(group,true,"wide status group contains all existing notices and view control");
+   wideShell.push({width,...shell,statusGroup:group});
   }
   await client.call("Emulation.setDeviceMetricsOverride",{width:1200,height:900,deviceScaleFactor:1,mobile:false});
   await sleep(80);
@@ -267,7 +272,17 @@ try{
   assert.ok(Math.abs(responsive.body-responsive.width)<=1,"responsive body fills available client width");
   assert.equal(responsive.overflow,false,"responsive viewport has no horizontal overflow");
   assert.equal(await evaluate(`document.documentElement.dataset.viewContext==="embedded"&&document.getElementById("open-panel").hidden&&!document.getElementById("open-page").hidden`),true,"embedded sidebar has only standalone alternative");
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
+  // Capture the actual embedded context separately from a narrow standalone tab.
+  const statusContext=await evaluate(`(()=>{
+   const panel=document.querySelector(".work-context"),mode=document.getElementById("mode"),protection=document.getElementById("protection-status"),tools=document.getElementById("window-tools"),r=panel.getBoundingClientRect();
+   const inside=el=>{const q=el.getBoundingClientRect();return q.width>0&&q.height>0&&q.left>=r.left&&q.right<=r.right+1&&q.top>=r.top&&q.bottom<=r.bottom+1};
+   return {mode:inside(mode)&&mode.textContent.trim().length>0,protection:inside(protection)&&protection.getAttribute("role")==="status"&&protection.textContent.trim().length>0,tools:inside(tools),height:r.height,context:document.documentElement.dataset.viewContext};
+  })()`);
+  assert.ok(statusContext.mode&&statusContext.protection&&statusContext.tools&&statusContext.context==="embedded","compact context retains mode, protection and alternative action "+JSON.stringify(statusContext));
+  await evaluate("document.documentElement.dataset.theme='dark';window.scrollTo(0,0);true");
+  const embeddedShot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+  await writeFile(join(visualDir,"sidebar-320-dark.png"),Buffer.from(embeddedShot.data,"base64"));
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,statusContext,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:7};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
