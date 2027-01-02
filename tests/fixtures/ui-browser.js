@@ -103,6 +103,7 @@ if(benchmark.has("records")){
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
  check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","local overview counts grouped rows and unknown attention");
+ check($("sessions-view").dataset.recordState==="verified"&&$("session-record-note").hidden&&$("chat-count").textContent==="(3)","verified initial record has no stale warning");
  check($("chats").querySelectorAll(".chat-progress").length===0&&$("chats").querySelectorAll(".chat-state").length===3,"idle rows have state but no fabricated meter");
  check($("chats").querySelectorAll('.chat-state[data-tone="danger"]').length===1,"unknown identity retains explicit attention tone");
  check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
@@ -247,10 +248,13 @@ if(benchmark.has("records")){
   copied="stale preparation sentinel";click("copy");
   await until(()=>!!finishPreparation,"preparation reply held");
   chrome.tabs.onUpdated.emit(1,{title:"Alpha"},tabs.get(1));
+  check($("sessions-view").dataset.recordState==="stale"&&!$("session-record-note").hidden&&$("chat-count").textContent==="(Bilinmiyor)","pending event marks last recorded status and total unknown");
+  check(localMeter()&&getComputedStyle(localMeter()).display==="none","stale progress is not painted");
   finishPreparation();
   await until(()=>!$("refresh").disabled&&$("error-code").textContent==="SESSION_HALTED","stale preparation rejected");
   check(copied==="stale preparation sentinel","invalidated preparation cannot write clipboard");
   await until(()=>!$("copy").disabled,"fresh view restored");
+  check($("sessions-view").dataset.recordState==="verified"&&$("session-record-note").hidden&&$("chat-count").textContent==="(3)"&&localMeter()&&getComputedStyle(localMeter()).display!=="none","verified refresh restores total and local progress");
  }finally{chrome.runtime.sendMessage=copyTransport}
  check((await sessions.list())[0].count===0,"stale preparation is not delivery");
  
@@ -543,7 +547,7 @@ if(benchmark.has("records")){
   const unchangedRow=$("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row");
   const renamedRow=$("chats").querySelector('[data-focus-key="choose:chatgpt:'+B+'"]').closest(".chat-row");
   tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));
-  check($("overview-active").textContent==="Bilinmiyor"&&$("overview-attention").textContent==="Bilinmiyor","queued refresh invalidates overview immediately");await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
+  check($("overview-active").textContent==="Bilinmiyor"&&$("overview-attention").textContent==="Bilinmiyor"&&$("chat-count").textContent==="(Bilinmiyor)"&&!$("session-record-note").hidden,"queued refresh invalidates overview and total immediately");await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
   check($("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row")===unchangedRow,"unchanged row survives metadata refresh");
   check(!renamedRow.isConnected,"changed row does not retain stale content");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");

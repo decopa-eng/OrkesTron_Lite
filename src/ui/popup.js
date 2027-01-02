@@ -119,7 +119,7 @@ function renderList(){
  const list=$("chats"),scroll=list.scrollTop,focused=document.activeElement?.dataset?.focusKey;
  const v=visible();selected=pruneSelection(selected,v);
  $("selection-count").textContent=selected.size+t(" seçili");
- $("chat-count").textContent="("+v.length+(v.length!==rows.length?"/"+rows.length:"")+")";
+ renderSessionOverview(v.length);
  $("empty").hidden=v.length>0;
  $("empty").textContent=t(discoveryFailed||view?.offline?"Sohbet listesi doğrulanamadı. Yenileyin.":rows.length?"Eşleşen sohbet yok.":"Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.");
  const keep=new Set(v.map(r=>r.key));
@@ -167,8 +167,17 @@ function renderList(){
   if(el&&!el.disabled&&el.getClientRects().length)el.focus({preventScroll:true});
  }
 }
-function renderSessionOverview(){
+function renderSessionOverview(visibleCount){
  const overview=sessionOverview(rows,!viewStale&&!discoveryFailed&&view?.offline!==true&&view!==null);
+ const workspace=$("sessions-view"),note=$("session-record-note"),heading=$("chat-count");
+ const state=overview?"verified":"stale";
+ if(workspace.dataset.recordState!==state)workspace.dataset.recordState=state;
+ const message=t(rows.length?"Son kayıtlar gösteriliyor; güncel oturum durumu doğrulanmadı.":"Oturum durumu henüz doğrulanmadı.");
+ if(note.textContent!==message)note.textContent=message;
+ if(note.hidden!==!!overview)note.hidden=!!overview;
+ const n=overview?(visibleCount??visible().length):null;
+ const count=overview?"("+n+(n!==rows.length?"/"+rows.length:"")+")":"("+t("Bilinmiyor")+")";
+ if(heading.textContent!==count)heading.textContent=count;
  for(const [id,key] of [["overview-active","active"],["overview-attention","attention"]]){
   const el=$(id),value=overview?String(overview[key]):t("Bilinmiyor");
   if(el.textContent!==value)el.textContent=value;

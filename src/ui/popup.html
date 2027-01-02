@@ -22,8 +22,9 @@
 <div id="error" role="alert" hidden><span id="error-text"></span> <button id="clear-error" type="button">Kapat</button><details><summary>Teknik ayrıntı</summary><code id="error-code"></code></details></div>
 <button id="pending-handoff" class="attention" type="button" hidden>Bekleyen sohbet devrini incele</button>
 <div id="workspace-content" tabindex="-1"></div>
-<div id="sessions-view" class="workspace" role="region" aria-labelledby="nav-sessions">
-<div class="heading session-toolbar"><h2 id="chat-heading">Sohbetler <span id="chat-count"></span></h2><button id="refresh" type="button">Yenile</button></div>
+<div id="sessions-view" class="workspace" role="region" aria-labelledby="nav-sessions" data-record-state="stale">
+<div class="heading session-toolbar"><h2 id="chat-heading">Sohbetler <span id="chat-count">(Bilinmiyor)</span></h2><button id="refresh" type="button">Yenile</button></div>
+<p id="session-record-note" class="notice">Oturum durumu henüz doğrulanmadı.</p>
 <div class="session-grid">
 <section id="list-panel" aria-labelledby="chat-heading">
 <dl class="session-overview" aria-label="Tüm listenin yerel durumu"><div><dt>Yerel etkin</dt><dd id="overview-active" data-state="unknown">Bilinmiyor</dd></div><div><dt>Müdahale</dt><dd id="overview-attention" data-state="unknown">Bilinmiyor</dd></div></dl>

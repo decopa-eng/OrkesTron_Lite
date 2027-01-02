@@ -145,6 +145,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .chat-progress{display:block;width:100%;height:4px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--border);color:var(--link)}
 .chat-progress::-webkit-progress-bar{background:var(--border);border-radius:4px}
 .chat-progress::-webkit-progress-value{background:var(--link);border-radius:4px}
+/* Keep the last local record readable, but never paint a stale progress meter. */
+#sessions-view[data-record-state=stale] .chat-progress{display:none}
+#sessions-view[data-record-state=stale] .chat-state{color:var(--secondary)}
+#session-record-note{color:var(--waiting);border-inline-start:2px solid var(--waiting);overflow-wrap:anywhere}
 @media(forced-colors:active){.chat-progress{appearance:auto;forced-color-adjust:auto}}
 .chat-row .chat-focus{color:var(--link);min-height:32px;font-weight:500}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
