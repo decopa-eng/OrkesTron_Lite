@@ -7,15 +7,15 @@
 - HEAD de6d55b2af25c32da9a37d7213c67016569d109e; en son CI kaynak 45469ecce8acacebbff940fa1d98a665b3ecf054, 194/194, fail/skip 0, Chromium DOM/perf/ZIP PASS (run 53233749025, job 164852680339).
 - Dağıtım RC.3 farklı sabit kaynak db8472c7c2752e3c739a85e3cfd8a718f6d5d29f, iç SHA-256 9351b90e80c5f1677df81693e3aec6639b5c77689f3098987b6ca44557945b6a. Önceki F01–F06 RC.1 saha kanıtı. Hiçbiri R09 yeni UI PASS değildir.
 - Girişte manifest, src/core, src/services, src/adapters, src/prompts, background, message schema ve test kanıtını sabitle. UI dışında değişiklik gerektiren somut kusuru ayrı kaydet; kullanıcı onayı gereken kapsam genişlemesini uygulama. No new permissions/dependencies/schema; eski deneysel gate ve güvenlik kuralları değişmez.
-- Tasarım standardı ve başlangıç envanteri: [V2.0](PRECISION-GRAPHITE-V2.md), [DOM](R09-UI-INVENTORY.md). Yeni HTML/CSS/JS henüz yok. 10 önceki PASS yeni kapsam nedeniyle tekrar açık; 29/73, 6/12 kesin kabul. UI alt adımlarının yüzdesi ürün kabul oranı değildir.
+- Tasarım standardı ve başlangıç envanteri: [V2.0](PRECISION-GRAPHITE-V2.md), [DOM](R09-UI-INVENTORY.md). İlk HTML/CSS/JS kabuk ve fixture değişikliği eklendi; CI henüz doğrulanmadı. 10 önceki PASS yeni kapsam nedeniyle tekrar açık; 29/73, 6/12 kesin kabul. UI alt adımlarının yüzdesi ürün kabul oranı değildir.
 
 ## İş sırası ve teslimatlar
 
 | Adım | Bağımlılık | Mevcut AC bağlantısı | Teslimat ve yerel çıkış koşulu | Durum |
 |---|---|---|---|---|
-| UI-01 | — | T08-01–07, T10-01/03 | Mevcut 125 DOM id ve 51 doğrudan bind envanteri; dinamik id, event, message, state, permission, locale, mevcut fixture ve hedef görünüm eşleme. Her işlevin sahibi, eski→yeni ID/selector ve senaryo; kayıp/çakışma sıfır. Başlangıç envanteri hazır; dinamik eşleme ve kapsam kapısı açık. | IN_PROGRESS |
-| UI-02 | 01 | T09-04/05, T10-01/02 | CSS semantik token, ortak bileşen, sistem/açık/koyu, forced-colors, font ölçek, reduced-motion, yerel ikon kökeni; renk çiftleri ve focus hesap/fixture. | OPEN |
-| UI-03 | 01,02 | T08-01/05/06, T09-01/05 | Tek ortak kabuk, 3 çalışma alanı, global stop ve kritik hata her görünümde; hidden/focus, back, popup/sidebar/standalone, current action context; görünüm geçişinde hiçbir dış eylem yok. | OPEN |
+| UI-01 | — | T08-01–07, T10-01/03 | Mevcut 125 DOM id ve 51 doğrudan bind envanteri; dinamik id, event, message, state, permission, locale, mevcut fixture ve hedef görünüm eşleme. Her işlevin sahibi, eski→yeni ID/selector ve senaryo; kayıp/çakışma sıfır. Başlangıç ID, doğrudan/döngü/dinamik event ve literal API envanteri eklendi; kaynak sınırı korundu, CI doğrulaması bekliyor. | IN_PROGRESS |
+| UI-02 | 01 | T09-04/05, T10-01/02 | CSS semantik token, ortak bileşen, sistem/açık/koyu, forced-colors, font ölçek, reduced-motion, yerel ikon kökeni; renk çiftleri ve focus hesap/fixture. İlk semantik token/CSS uygulaması eklendi; gerçek durum ve ölçek doğrulaması açık. | IN_PROGRESS |
+| UI-03 | 01,02 | T08-01/05/06, T09-01/05 | Tek ortak kabuk, 3 çalışma alanı, global stop ve kritik hata her görünümde; hidden/focus, back, popup/sidebar/standalone, current action context; görünüm geçişinde hiçbir dış eylem yok. İlk üç alanlı kabuk, global stop, pending handoff ve nav fixture eklendi; CI bekliyor. | IN_PROGRESS |
 | UI-04 | 03 | T07-01, T08-02/03 | Liste/filtre/arama/tür/scope/duplicate, seçim modu ve görünür batch, doğru aktif hedef, boş/yükleme/hata, uzun başlık, focus/scroll; kaynak olmayan sentetik veri. | OPEN |
 | UI-05 | 04 | T07-02, T08-01/04/05/06/07 | Ayrıntı durum matrisi, tek primary, tam preview, devam/kapanış, sayaç/segment ve snapshot, sohbete özel ayar, native focus, manual clipboard, yanlış scope/paused/offline/halted/blocked; stop güvenli. | OPEN |
 | UI-06 | 03 | T04-01–04, T08-04 | Kütüphane tüm 10 hazır ve kişisel işlev, favori/recent/default, düzenleme/undo/silme teyidi ve tam Unicode/CRLF metin; mevcut API ve revizyon; kullanıcı metni korunur. | OPEN |

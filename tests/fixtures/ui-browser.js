@@ -16,6 +16,13 @@ async function until(fn,msg){for(let n=0;n<150;n++){if(fn())return;await new Pro
 const ux={};let actions=0;
 const click=id=>{actions++;$(id).click()};
 const begin=()=>{actions=0};
+const area=name=>{
+ const nav=$("nav-"+name);
+ if(nav.getAttribute("aria-current")!=="page")nav.click();
+ check(nav.getAttribute("aria-current")==="page"&&!$(name+"-view").hidden,"visible workspace "+name);
+ for(const other of ["sessions","commands","settings"])if(other!==name)check($(other+"-view").hidden,"inactive workspace "+other);
+ check($("emergency").getBoundingClientRect().width>0&&!$("emergency").disabled,"global stop on "+name);
+};
 const record=(name,max)=>{check(actions<=max,"UX "+name+" "+actions+">"+max);ux[name]=actions};
 const change=(id,value)=>{actions++;$(id).value=value;$(id).dispatchEvent(new Event("change",{bubbles:true}))};
 const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000000002",key="chatgpt:"+A;
@@ -50,13 +57,18 @@ try{
  await import("/src/ui/popup.js");
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
+ area("sessions");const originalNavSend=chrome.runtime.sendMessage;let navMessages=0;
+ chrome.runtime.sendMessage=m=>{navMessages++;return originalNavSend(m)};
+ try{area("commands");area("settings");area("sessions");check(navMessages===0,"navigation is presentation only")}finally{chrome.runtime.sendMessage=originalNavSend}
+ click("select-all");check($("selection-count").textContent==="2 seçili","nav selection initial");
+ area("commands");area("sessions");check($("selection-count").textContent==="0 seçili","hidden selection discarded");
  check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
  const beta=tabs.get(2);const normalUrl=beta.url;beta.url="https://chatgpt.com/g/g-p-test/c/"+B;click("refresh");await until(()=>$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"project chat type");beta.url=normalUrl;click("refresh");await until(()=>!$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"normal chat restored");
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
- check(!$("auto-feature").checked&&!$("confirmed-feature").checked,"both features default off");
+ area("settings");$("feature-panel").open=true;check(!$("auto-feature").checked&&!$("confirmed-feature").checked,"both features default off");
  $("auto-feature").checked=true;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===true&&!$("auto-feature").disabled,"explicit feature preference");
  check((await sessions.list()).length===0,"feature preference does not start");
- $("auto-feature").checked=false;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===false&&!$("auto-feature").disabled,"feature revoke");
+ $("auto-feature").checked=false;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===false&&!$("auto-feature").disabled,"feature revoke");area("sessions");
  // Actual Chromium DOM classifier, separate from synthetic native execution transport.
  const probeFrame=document.createElement("iframe");document.body.append(probeFrame);
  await until(()=>probeFrame.contentDocument?.readyState==="complete","probe fixture document ready");
@@ -122,14 +134,14 @@ try{
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
- $("appearance-panel").open=true;$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");
+ area("settings");$("appearance-panel").open=true;$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");area("sessions");
  click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");
  check((await sessions.list())[0].count===0,"copy is not delivery");
  begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);check(tabs.get(1).autoDiscardable===true,"pause restore");check(powerCalls.at(-1)==="release","pause power release");
  click("resume");await until(()=>!$("copy").disabled,"resume");
  begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
  begin();click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);check(tabs.get(1).autoDiscardable===true,"stop restore");check(powerCalls.at(-1)==="release","stop power release");
- $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("start").disabled,"power opt-out");
+ area("settings");$("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("start").disabled,"power opt-out");area("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");
@@ -148,22 +160,21 @@ try{
  check(document.querySelectorAll("main").length===1,"single dashboard");ux.mainScreens=1;
  check(!$("error").hidden,"persistent error until dismissal");click("clear-error");check($("error").hidden,"explicit error dismissal");
  document.documentElement.dataset.ux=JSON.stringify(ux);
- $("builder-panel").open=true;await until(()=>$("builder-output").value.length>0,"builder preview");
+ area("commands");$("builder-panel").open=true;await until(()=>$("builder-output").value.length>0,"builder preview");
  change("builder-task","audit");await until(()=>$("builder-warnings").textContent.includes("atlandı"),"builder read only");
  $("builder-name").value="Builder test";click("builder-save");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Builder test")&&!$("start").disabled,"builder save");
- $("appearance-panel").open=true;
  change("builder-extra","  Extra draft 😀");
- await until(()=>$("builder-output").value.includes("Extra draft"),"builder draft");
+ await until(()=>$("builder-output").value.includes("Extra draft"),"builder draft");area("settings");$("appearance-panel").open=true;
  change("language","en");await until(()=>document.documentElement.lang==="en"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"English UI");
  check($("emergency").textContent==="Stop all","English static button");
  check($("mode").textContent.includes("unavailable"),"English mode disclosure");
  check($("builder-task").value==="audit","draft task preserved");
  check($("builder-extra").value==="  Extra draft 😀","draft extra preserved");
  check($("builder-warnings").textContent.includes("read-only"),"English warnings");
- check($("preview").value.includes("Türkçe"),"custom text untranslated");
+ check($("preview").value.includes("Türkçe"),"custom text untranslated");check($("nav-sessions").textContent==="Sessions","English navigation");area("sessions");
  click("select-all");check($("selection-count").textContent==="2 selected","English dynamic selection");
  click("batch-review");await until(()=>!$("batch-panel").hidden&&!$("batch-start").disabled,"English batch preview");
- check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");click("batch-cancel");
+ check($("batch-items").querySelectorAll("textarea").length===2,"batch full previews");area("commands");area("sessions");check($("batch-panel").hidden&&$("batch-start").disabled,"navigation invalidates batch");area("settings");
  change("theme","dark");await until(()=>document.documentElement.dataset.theme==="dark"&&!$("start").disabled,"dark theme");
  change("font-scale","1.5");await until(()=>getComputedStyle(document.documentElement).fontSize==="21px"&&!$("start").disabled,"150 percent text");
  $("compact").checked=true;$("compact").dispatchEvent(new Event("change"));await until(()=>document.documentElement.dataset.compact==="true"&&!$("start").disabled,"compact layout");
@@ -171,7 +182,7 @@ try{
  click("open-panel");await until(()=>panelWindow===7,"native panel API fixture");
  click("open-page");await until(()=>standalone==="chrome-extension://fixture/src/ui/popup.html","standalone API fixture");
  change("language","tr");await until(()=>document.documentElement.lang==="tr"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"Turkish restored");
- check($("emergency").textContent==="Tümünü durdur","Turkish static restored");
+ check($("emergency").textContent==="Tümünü durdur","Turkish static restored");area("sessions");
  // Manual rollover via real extension UI and handler; native tabs and user actions simulated.
  $("advanced-chat").open=true;$("rollover-enabled").checked=true;$("rollover-enabled").dispatchEvent(new Event("change"));
  await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.rollover.enabled,"R07 enable");
@@ -180,7 +191,7 @@ try{
  $("rollover-turns").checked=false;$("rollover-turns").dispatchEvent(new Event("change"));await until(()=>!$("start").disabled&&$("rollover-interval-box").hidden&&db["ol.settings"].data.chats[key].settings.rollover.turnInterval===10,"R07 inactive invalid field recover");
  click("start");await until(()=>!$("copy").disabled,"R07 ready");
  $("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");
- await until(()=>!$("handoff-panel").hidden&&$("resume").disabled&&!$("handoff-cancel").disabled,"R07 reserved");
+ await until(()=>!$("handoff-panel").hidden&&$("resume").disabled&&!$("handoff-cancel").disabled,"R07 reserved");area("commands");check(!$("pending-handoff").hidden,"pending transfer visible across workspaces");click("pending-handoff");area("sessions");check($("pending-handoff").hidden,"transfer link redundant in sessions");
  const C="00000000-0000-0000-0000-000000000003",ck="chatgpt:"+C;
  tabs.set(6,tab(6,C,"New chat"));tabs.delete(1);tabs.delete(3);click("refresh");
  await until(()=>$("handoff-candidate").options.length===2&&!$("handoff-candidate").disabled,"R07 closed source candidate");
@@ -198,7 +209,7 @@ try{
  const clone=document.documentElement.cloneNode(true);clone.querySelectorAll("script,#fixture-result").forEach(n=>n.remove());clone.querySelectorAll("details").forEach(n=>n.open=true);
  iframe.srcdoc="<!doctype html>"+clone.outerHTML;
  await until(()=>iframe.contentDocument?.readyState==="complete"&&iframe.contentDocument.querySelector("main")&&getComputedStyle(iframe.contentDocument.querySelector("main")).display==="grid","320px layout ready");
- const doc=iframe.contentDocument;check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"320px layout overflows");
+ const doc=iframe.contentDocument;for(const name of ["sessions","commands","settings"]){for(const other of ["sessions","commands","settings"])doc.getElementById(other+"-view").hidden=name!==other;check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"320px layout overflows "+name)}doc.getElementById("settings-view").hidden=true;doc.getElementById("sessions-view").hidden=false;
  check(doc.querySelector("#emergency").getBoundingClientRect().width>0,"emergency visible at narrow width");
  iframe.style.width="640px";await new Promise(r=>setTimeout(r,50));check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,"640px layout overflows");iframe.remove();
  tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
@@ -229,7 +240,7 @@ try{
   return [{frameId:0,documentId:docId,result:payload}];
  }});
  Object.assign(targets,createChatTargets({adapter,store,sessions,library,protection,manualRollover:true,liveSend:live,confirmedEnabled:confirmedGate.enabled}));
- $("confirmed-feature").checked=true;$("confirmed-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.confirmed.v1"]?.confirmed===true&&!$("confirmed-feature").disabled,"explicit confirmed preference");
+ area("settings");$("feature-panel").open=true;$("confirmed-feature").checked=true;$("confirmed-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.confirmed.v1"]?.confirmed===true&&!$("confirmed-feature").disabled,"explicit confirmed preference");area("sessions");
  click("refresh");await until(()=>$("target-heading").textContent==="Alpha"&&!$("session-mode").disabled&&!$("session-mode").querySelector('option[value="confirm"]').disabled,"confirmed mode available");
  $("rollover-enabled").checked=false;$("rollover-enabled").dispatchEvent(new Event("change"));await until(()=>!$("start").disabled&&!db["ol.settings"].data.chats[key].settings.rollover.enabled,"confirmed no rollover");
  change("session-mode","confirm");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.mode==="confirm","confirmed settings");

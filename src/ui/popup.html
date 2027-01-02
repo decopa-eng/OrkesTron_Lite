@@ -2,12 +2,21 @@
 <html lang="tr">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OrkesTron Lite</title><link rel="stylesheet" href="popup.css"></head>
 <body><main>
-<header><div><h1>OrkesTron Lite</h1><small>Yerel kontrol merkezi</small></div><button id="emergency" class="danger" type="button">Tümünü durdur</button></header>
-<div class="actions"><button id="open-panel" type="button">Yan paneli aç</button><button id="open-page" type="button">Ayrı sayfada aç</button></div>
+<header class="app-header">
+<div class="brand-row"><div class="brand"><h1>OrkesTron <span>Lite</span></h1><small>Yerel kontrol merkezi</small></div><button id="emergency" class="danger" type="button">Tümünü durdur</button></div>
+<nav class="workspace-nav" aria-label="Çalışma alanları">
+<button id="nav-sessions" type="button" aria-current="page" aria-controls="sessions-view">Oturumlar</button>
+<button id="nav-commands" type="button" aria-controls="commands-view">Komutlar</button>
+<button id="nav-settings" type="button" aria-controls="settings-view">Ayarlar</button>
+</nav>
+</header>
+<div class="window-tools"><button id="open-panel" type="button">Yan paneli aç</button><button id="open-page" type="button">Ayrı sayfada aç</button></div>
 <p id="mode" class="notice">Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.</p>
 <p id="protection-status" class="notice" role="status"></p>
 <p id="status" role="status" aria-live="polite">Durum okunuyor…</p>
 <div id="error" role="alert" hidden><span id="error-text"></span> <button id="clear-error" type="button">Kapat</button><details><summary>Teknik ayrıntı</summary><code id="error-code"></code></details></div>
+<button id="pending-handoff" class="attention" type="button" hidden>Bekleyen sohbet devrini incele</button>
+<div id="sessions-view" class="workspace" role="region" aria-labelledby="nav-sessions">
 <section aria-labelledby="chat-heading">
 <div class="heading"><h2 id="chat-heading">Sohbetler <span id="chat-count"></span></h2><button id="refresh" type="button">Yenile</button></div>
 <label for="search">Sohbet ara</label><input id="search" type="search" placeholder="Sohbet başlığı">
@@ -38,8 +47,10 @@
 <small>Koşullar saklanır; canlı limit, tur ve süre tetikleme henüz kullanılamıyor. Manuel devir için yeni sohbeti ve bağlamı siz hazırlarsınız.</small><p id="rollover-summary"></p></div> <button id="reset" type="button">Sohbet ayarını sıfırla</button> <button id="set-defaults" type="button">Bu ayarları varsayılan yap</button></details>
 <div id="rollover-actions" hidden><label>Mevcut sohbet durumu<select id="rollover-limit-kind"><option value="none">Limit yok</option><option value="length">Sohbet uzunluk sınırı</option><option value="quota">Hesap/model kotası</option><option value="unknown">Bilinmeyen limit</option></select></label><label><input id="rollover-safe" type="checkbox"> Yanıt bitti, taslak boş, bağlantı ve durum güvenli.</label><button id="rollover-begin" type="button">Devir için duraklat</button></div>
 </section>
-<section id="handoff-panel" hidden aria-labelledby="handoff-heading"><h2 id="handoff-heading">Bekleyen sohbet devri</h2><p>Yeni sohbeti aynı kapsamda kendiniz açın, bağlamı aktarın ve listeyi yenileyin. Eklenti sohbet içeriğini doğrulamaz.</p><label>Kaynak devir<select id="handoff-source"></select></label><label>Yeni hedef<select id="handoff-candidate"></select></label><label><input id="handoff-new" type="checkbox"> Yeni sohbeti ben açtım ve kapsamı kontrol ettim.</label><label><input id="handoff-context" type="checkbox"> Görev, açık işler, kararlar ve son çalışma noktası aktarıldı.</label><label><input id="handoff-safe" type="checkbox"> Taslak boş, yanıt bitmiş, bağlantı güvenli ve kullanım kotası yok.</label><div class="actions"><button id="handoff-commit" type="button">Yerel oturumu aktar</button><button id="handoff-cancel" type="button">Devri iptal et ve durdur</button></div><small>Aktarım sonrası açık sürdürme gerekir. Gönderim yapılmaz.</small></section>
-<details id="commands-panel"><summary>Komut kütüphanesi ve kişisel komutlar</summary>
+<section id="handoff-panel" hidden aria-labelledby="handoff-heading"><h2 id="handoff-heading" tabindex="-1">Bekleyen sohbet devri</h2><p>Yeni sohbeti aynı kapsamda kendiniz açın, bağlamı aktarın ve listeyi yenileyin. Eklenti sohbet içeriğini doğrulamaz.</p><label>Kaynak devir<select id="handoff-source"></select></label><label>Yeni hedef<select id="handoff-candidate"></select></label><label><input id="handoff-new" type="checkbox"> Yeni sohbeti ben açtım ve kapsamı kontrol ettim.</label><label><input id="handoff-context" type="checkbox"> Görev, açık işler, kararlar ve son çalışma noktası aktarıldı.</label><label><input id="handoff-safe" type="checkbox"> Taslak boş, yanıt bitmiş, bağlantı güvenli ve kullanım kotası yok.</label><div class="actions"><button id="handoff-commit" type="button">Yerel oturumu aktar</button><button id="handoff-cancel" type="button">Devri iptal et ve durdur</button></div><small>Aktarım sonrası açık sürdürme gerekir. Gönderim yapılmaz.</small></section>
+</div>
+<div id="commands-view" class="workspace" role="region" aria-labelledby="nav-commands" hidden>
+<details id="commands-panel" open><summary>Komut kütüphanesi ve kişisel komutlar</summary>
 <label>Komut<select id="library-command"></select></label><label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="5"></textarea></label>
 <div class="actions"><button id="command-new" type="button">Yeni / kopya kaydet</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriyi değiştir</button><button id="command-default" type="button">Varsayılan yap</button></div>
 </details>
@@ -49,6 +60,8 @@
 <p id="builder-warnings"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="5"></textarea></label>
 <label>Kişisel komut adı<input id="builder-name" maxlength="100"></label><div class="actions"><button id="builder-reset" type="button">Sıfırla</button><button id="builder-copy" type="button">Metni kopyala</button><button id="builder-save" type="button">Kişisel komut kaydet</button></div>
 </details>
+</div>
+<div id="settings-view" class="workspace" role="region" aria-labelledby="nav-settings" hidden>
 <details id="appearance-panel"><summary>Görünüm ve bildirim</summary><div class="form-grid"><label>Dil<select id="language"><option value="tr">Türkçe</option><option value="en">English</option></select></label><label>Tema<select id="theme"><option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label><label>Yazı boyutu<select id="font-scale"><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.4">140%</option><option value="1.5">150%</option></select></label></div><label><input id="compact" type="checkbox"> Kompakt görünüm</label><label><input id="visual-notifications" type="checkbox"> Görsel bildirimler</label><label><input id="system-awake" type="checkbox"> Etkin oturumlarda bilgisayar uykusunu önle (isteğe bağlı)</label><small>Ekran kapanabilir. Pil tüketimi artabilir. Zorunlu uyku engellenemez.</small><small>Sekme koruması dondurmayı garanti etmez. Edge performans ayarlarında ChatGPT’yi uyku istisnasına ekleyebilirsiniz.</small></details>
 <details id="feature-panel"><summary>Deneysel özellikler ve yetki</summary><label><input id="confirmed-feature" type="checkbox"> Onaylı gönderimi etkinleştir</label><label><input id="auto-feature" type="checkbox"> Otomatik devamı etkinleştir</label><small>Yalnız yazılı yetkiniz bu işlevi kapsıyorsa açın. Bu tercih izin belgesi değildir ve oturum başlatmaz. Otomatik sohbet devri henüz kullanılamıyor. Durdurma, kota ve güvenlik korumaları değişmez.</small></details>
 <details id="diagnostic-panel"><summary>Teknik tanılama</summary><label><input id="diagnostic-enabled" type="checkbox"> Ayrıntılı yerel durum kaydı (isteğe bağlı)</label><small>Yalnız teknik kod ve zaman; sohbet metni veya kimliği yok. En çok 100 olay, 64 KiB, 24 saat.</small><p id="diagnostic-status"></p><div class="actions"><button id="diagnostic-export" type="button">Tanılama dışa aktar</button><button id="diagnostic-clear" type="button">Tanılamayı temizle</button></div></details>
@@ -57,4 +70,5 @@
 <div class="actions"><button id="backup-export" type="button">JSON dışa aktar</button><label>JSON dosyası<input id="backup-file" type="file" accept=".json,application/json"></label></div>
 <label>JSON<textarea id="backup-text" rows="3"></textarea></label><button id="backup-preview" type="button">Geri yükleme önizlemesi</button><p id="backup-summary"></p><button id="backup-apply" type="button" disabled>Onayla ve geri yükle</button>
 </details>
+</div>
 </main><script type="module" src="popup.js"></script></body></html>

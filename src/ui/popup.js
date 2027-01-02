@@ -11,6 +11,8 @@ let windowId=null;
 const names={IDLE:"Başlatılmadı",READY:"Yerel oturum hazır",WAITING:"Bekleme",AWAITING_EVIDENCE:"Kanıt bekleniyor",PAUSED:"Duraklatıldı",STOPPED:"Durduruldu",COMPLETE:"Tamamlandı",INTERVENTION_REQUIRED:"Müdahale gerekiyor",UNKNOWN_STATE:"Kimlik/durum bilinmiyor"};
 const errors={LIVE_PROBE_UNAVAILABLE:"Canlı kontrol okunamadı; sohbeti açıp yeniden kontrol edin.",SESSION_IDENTITY_CONFLICT:"Yerel sohbet kimliği uyuşmuyor; kayıt inceleme gerektiriyor.",SESSION_STALE:"Oturum değişti; listeyi yenileyin.",SESSION_NOT_FOUND:"Oturum bulunamadı; listeyi yenileyin.",SESSION_CONFIRMATION_REQUIRED:"İşlem için açık kullanıcı onayı gerekiyor.",WRITE_UNVERIFIED:"Yerel yazım doğrulanamadı; ilerlemeden önce kaydı kontrol edin.",WRITE_CONFLICT:"Yerel kayıt çakışması; mevcut veriyi kontrol edin.",SETTINGS_TOO_LARGE:"Yerel kayıt kapasitesi doldu; mevcut veriyi koruyarak ayarları inceleyin.",CONVERSATION_LENGTH_LIMIT:"Sohbet uzunluk sınırı; oturumu inceleyin.",UNKNOWN_LIMIT:"Limit türü bilinmiyor; oturum durdu.",ROLLOVER_PENDING:"Sohbet devri bekliyor.",ROLLOVER_UNCERTAIN:"Devir kesildi. Yeni hedefi yeniden doğrulayın.",ROLLOVER_STALE:"Devir kaydı değişti. Yenileyin.",ROLLOVER_SCOPE_MISMATCH:"Sohbet kapsamı farklı.",ROLLOVER_TARGET_CONFLICT:"Hedef yeni veya boş bir oturum değil.",ROLLOVER_CAPACITY:"Devir kayıt kapasitesi doldu; mevcut oturum korundu.",INVALID_ROLLOVER:"Devir kaydı geçersiz.",ROLLOVER_UNAVAILABLE:"Sohbet devri bu geliştirme sürümünde kullanılamıyor.",ROLLOVER_REQUIRED:"Devir eşiğine ulaşıldı; oturum inceleme gerektiriyor.",TAB_SUSPENDED:"Sekme uykuya alındı. Tarayıcıda sekmeyi açıp oturumu açıkça sürdürün.",PANEL_UNAVAILABLE:"Yerel yan panel açılamadı. Ayrı sayfayı kullanın.",INVALID_NUMBER:"Geçerli pozitif tam sayı girin.",INVALID_TEXT:"Metin veya ad boş ya da geçersiz.",EMPTY_PROMPT:"Komut boş olamaz.",PROMPT_TOO_LONG:"Komut 4.000 karakter sınırını aşıyor.",COMMAND_STALE:"Ayar değişti. Önizlemeyi yenileyin ve tekrar deneyin.",PREVIEW_MISMATCH:"Önizleme değişti. Yeniden kontrol edin.",MISSING_COMMAND:"Komut bulunamadı; yeni komut seçin.",MODE_BLOCKED:"Bu mod kullanılamıyor. Manuel modu seçin.",PERMISSION_DENIED:"ChatGPT sekme erişim iznini kontrol edin.",TAB_CLOSED:"Sekme kapandı. Listeyi yenileyin.",IDENTITY_CHANGED:"Sohbet kimliği değişti. Yeniden seçin.",CONNECTION_LOST:"Tarayıcı bağlantısı kesildi. Yenileyin.",UNKNOWN_STATE:"Hedef doğrulanamadı. Sohbeti açıp yenileyin.",SESSION_HALTED:"Güvenlik durdurması etkin. Tümünü durdurup açıkça yeniden başlatın.",SESSION_EXISTS:"Bu sohbet için açık oturum var.",SESSION_REVIEW_REQUIRED:"Önceki oturum inceleme gerektiriyor.",INVALID_TRANSITION:"İşlem bu oturum durumunda kullanılamıyor.",UNDO_UNAVAILABLE:"Geri alınabilir düzenleme yok.",IMPORT_STALE:"Yedek önizlemesi eskidi; yeniden önizleyin.",CLIPBOARD_UNAVAILABLE:"Pano yazılamadı. Seçili metni elle kopyalayın.",RESTART_REQUIRES_USER:"Yeniden başlatma sonrası açık sürdürme gerekli.",UNCERTAIN_OUTCOME:"Önceki sonuç belirsiz; kontrol edin.",STOPPED_UNCERTAIN:"Durduruldu; önceki sonuç belirsiz.",USAGE_LIMIT:"Kullanım sınırı; hizmeti kontrol edin.",CLOCK_CHANGED:"Saat değişti; oturumu inceleyin.",LEGACY_CHECKPOINT:"Eski kayıt; komut metni doğrulanamadı.",STORAGE_UNAVAILABLE:"Yerel kayıt doğrulanamadı."};
 const labels={general:"Genel",development:"Geliştirme",audit:"Denetim",debug:"Hata giderme",performance:"Performans",release:"Nihai ürün",research:"Araştırma",fast:"Hızlı",balanced:"Dengeli",deep:"Derin",minimal:"En kısa",short:"Kısa",detailed:"Ayrıntılı",rootCause:"Kök neden",finalProduct:"Nihai ürün",necessaryTests:"Gerekli testler",noRepetition:"Tekrar yok",preserveWorking:"Çalışanı koru",evidence:"Kanıt"};
+const areas=["sessions","commands","settings"];
+let activeArea="sessions";
 let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,invalidSettings=false,epoch=0,previewEpoch=0;
 const row=()=>rows.find(r=>r.key===primary);
 const chatType=r=>t(r?.chatType==="normal"?"Normal sohbet":r?.chatType==="project"?"Proje sohbeti":"Tür bilinmiyor");
@@ -25,7 +27,7 @@ const numericFields=["turn-limit","delay","rollover-interval","rollover-seconds"
 function clearNumericErrors(){for(const id of numericFields)$(id).removeAttribute("aria-invalid")}
 function clearHandoffChecks(){for(const id of ["handoff-new","handoff-context","handoff-safe"])$(id).checked=false}
 function renderHandoffCandidates(){const h=handoff();options("handoff-candidate",[["",t("Yeni hedef seçin")],...(h?.candidates??[]).map(c=>[String(c.tabId),(c.title||t("Başlıksız sohbet"))+" · "+c.chatKey.slice(-12)])],"");clearHandoffChecks();}
-function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)+(x.reason&&x.reason!=="NONE"?" · "+t(errors[x.reason]??x.reason):"")])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
+function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;$("pending-handoff").hidden=!h.length||activeArea==="sessions";options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)+(x.reason&&x.reason!=="NONE"?" · "+t(errors[x.reason]??x.reason):"")])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
 const visible=()=>filterRows(rows,$("search").value);
 function say(s){$("status").textContent=s}
 function problem(e){const code=e?.message??"UNKNOWN_STATE";$("error-text").textContent=t(errors[code]??"İşlem tamamlanamadı. Durumu kontrol edip yeniden deneyin.");$("error-code").textContent=code;$("error").hidden=false}
@@ -36,6 +38,20 @@ function btn(label,fn,cls=""){const b=document.createElement("button");b.type="b
 function textNode(tag,text,cls=""){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
 function setDisabled(id,value){$(id).disabled=!!value}
 function closeBatch(){batch=null;$("batch-panel").hidden=true}
+// Navigation is presentation-only. Hidden selection and transaction previews are discarded.
+function showArea(area){
+ if(busy||!areas.includes(area)||area===activeArea)return;
+ if(activeArea==="sessions"){selected.clear();closeBatch();clearHandoffChecks();$("rollover-safe").checked=false;selectionChanged();renderList()}
+ if(activeArea==="settings")invalidateBackup();
+ activeArea=area;
+ for(const name of areas){
+  $(name+"-view").hidden=name!==area;
+  if(name===area)$("nav-"+name).setAttribute("aria-current","page");
+  else $("nav-"+name).removeAttribute("aria-current");
+ }
+ $("pending-handoff").hidden=area==="sessions"||!(view?.handoffs?.length);
+ controls();
+}
 function selectionChanged(){selected=pruneSelection(selected,visible());closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls()}
 function renderList(){
  const list=$("chats"),scroll=list.scrollTop,focused=document.activeElement?.dataset?.focusKey;
@@ -92,7 +108,7 @@ function controls(){
  setDisabled("batch-start",busy||offline||!batch);setDisabled("select-all",busy);setDisabled("clear-selection",busy);
  for(const id of ["command-new","command-edit","command-undo","command-delete","command-favorite","command-default","builder-copy","builder-save","backup-preview","backup-export","backup-file","builder-reset"])setDisabled(id,busy);
  setDisabled("backup-apply",busy||!backupToken);
- for(const id of ["diagnostic-enabled","diagnostic-clear","diagnostic-export"])setDisabled(id,busy);$("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;
+ for(const id of ["diagnostic-enabled","diagnostic-clear","diagnostic-export"])setDisabled(id,busy);$("system-awake").disabled=busy;$("search").disabled=busy;for(const id of ["language","theme","font-scale","compact","visual-notifications"])setDisabled(id,busy);$("emergency").disabled=false;for(const area of areas)setDisabled("nav-"+area,busy);setDisabled("pending-handoff",busy);
 }
 function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}
@@ -129,7 +145,7 @@ function loadLibraryForm(){
  editorRevision=library.revision;editorOriginal=c.text;$("command-name").value=c.name;$("command-text").value=c.text;
 }
 async function refresh(){
- $("live-probe-result").textContent="";
+ closeBatch();$("live-probe-result").textContent="";
  preview=null;invalidSettings=true;controls();
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
@@ -178,6 +194,8 @@ async function clipboard(text,field){
  catch{$(field).value=text;$(field).focus();$(field).select();throw Error("CLIPBOARD_UNAVAILABLE")}
 }
 function bind(id,event,fn){$(id).addEventListener(event,fn)}
+for(const area of areas)bind("nav-"+area,"click",()=>showArea(area));
+bind("pending-handoff","click",()=>{showArea("sessions");if(activeArea==="sessions"&&!$("handoff-panel").hidden)$("handoff-heading").focus()});
 const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
 for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
 bind("auto-feature","change",()=>{const enabled=$("auto-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin otomatik gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("auto-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("auto-feature").checked=false;throw Error("PERMISSION_DENIED")}try{await api("ui.features.set",{enabled,confirmed:enabled})}catch(e){$("auto-feature").checked=false;throw e}})});

@@ -1,4 +1,9 @@
 const EN=Object.freeze({
+  "Çalışma alanları":"Workspaces",
+  "Oturumlar":"Sessions",
+  "Komutlar":"Commands",
+  "Ayarlar":"Settings",
+  "Bekleyen sohbet devrini incele":"Review pending conversation transfer",
   "Otomatik — deneysel":"Automatic — experimental",
   "Deneysel otomatik devam açık · Otomatik devir kapalı.":"Experimental automatic continuation enabled · Automatic rollover off.",
   "Deneysel özellikler ve yetki":"Experimental features and authorization",
