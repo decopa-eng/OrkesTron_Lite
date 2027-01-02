@@ -20,9 +20,10 @@ export function groupRows(view){
 export function needsAttention(r){
  return !r?.chatKey||r.scopeMatchesSession===false||r.session?.halted===true||r.status==="TAB_SUSPENDED"||r.session?.phase==="INTERVENTION_REQUIRED";
 }
-export function filterRows(rows,query,filter="all"){
- const q=query.trim().toLocaleLowerCase("tr");
- return rows.filter(r=>(!q||(r.title??"").toLocaleLowerCase("tr").includes(q))&&
+export function filterRows(rows,query,filter="all",language="tr"){
+ const locale=language==="en"?"en":"tr";
+ const q=query.trim().toLocaleLowerCase(locale);
+ return rows.filter(r=>(!q||(r.title??"").toLocaleLowerCase(locale).includes(q))&&
   (filter==="all"||filter==="active"&&!needsAttention(r)&&["READY","WAITING","AWAITING_EVIDENCE"].includes(sessionPhase(r))||
    filter==="attention"&&needsAttention(r)||filter==="favorites"&&r.favorite===true));
 }

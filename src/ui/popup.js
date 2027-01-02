@@ -39,7 +39,7 @@ function clearNumericErrors(){for(const id of numericFields)$(id).removeAttribut
 function clearHandoffChecks(){for(const id of ["handoff-new","handoff-context","handoff-safe"])$(id).checked=false}
 function renderHandoffCandidates(){const h=handoff();options("handoff-candidate",[["",t("Yeni hedef seçin")],...(h?.candidates??[]).map(c=>[String(c.tabId),(c.title||t("Başlıksız sohbet"))+" · "+c.chatKey.slice(-12)])],"");clearHandoffChecks();}
 function renderHandoffs(){const h=view?.handoffs??[],old=$("handoff-source").value; $("handoff-panel").hidden=!h.length;$("pending-handoff").hidden=!h.length||activeArea==="sessions";options("handoff-source",[["",t("Devir kaydı seçin")],...h.map(x=>[x.operationId,x.sourceKey.slice(-12)+" · "+x.count+"/"+x.turnLimit+" · "+t(names[x.phase]??x.phase)+(x.reason&&x.reason!=="NONE"?" · "+t(errors[x.reason]??x.reason):"")])],h.some(x=>x.operationId===old)?old:h.length===1?h[0].operationId:"");renderHandoffCandidates();}
-const visible=()=>filterRows(rows,$("search").value,$("chat-filter").value);
+const visible=()=>filterRows(rows,$("search").value,$("chat-filter").value,language);
 function rowStatus(r){return r.scopeMatchesSession===false?"Sohbet kapsamı farklı.":r.session?.halted?"Güvenlik durdurması etkin":r.status==="TAB_SUSPENDED"?"Sekme uykuya alındı":names[sessionPhase(r)]??"Bilinmiyor"}
 function say(s){$("status").textContent=s}
 function renderStopNotice(){
