@@ -12,7 +12,7 @@ function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
 }
-export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false,liveSend,automatic,automaticEnabled=()=>false,kick=()=>{},delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+export function createChatTargets({adapter,store,sessions,library,protection,manualRollover=false,liveSend,confirmedEnabled=()=>!!liveSend,automatic,automaticEnabled=()=>false,kick=()=>{},delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  let known=new Map(),tail=Promise.resolve(),stopEpoch=0,offline=globalThis.navigator?.onLine===false,queuedEvents=null;
  const requireConnected=()=>{if(offline)fail("CONNECTION_LOST")};const batches=new Set(),pendingActions=new Set();
  const cancelActions=keys=>{for(const h of pendingActions)if(keys.includes(h.source)||keys.includes(h.dest))h.canceled=true};
@@ -93,7 +93,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
   const handoffs=manualRollover?Object.entries(r.data.checkpoints).filter(([key,cp])=>cp.chatKey===key&&cp.transfer?.pending).map(([,cp])=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>!offline&&row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
-  return {revision:r.revision,offline,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:liveSend?"EXPERIMENTAL":"BLOCKED",automatic:automatic&&automaticEnabled()?"EXPERIMENTAL":"BLOCKED",providerState:"UNKNOWN"}};
+  return {revision:r.revision,offline,handoffs,rows:rows.map(row=>({...publicRow(row),settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:liveSend&&confirmedEnabled()?"EXPERIMENTAL":"BLOCKED",automatic:automatic&&automaticEnabled()?"EXPERIMENTAL":"BLOCKED",providerState:"UNKNOWN"}};
  }
  async function preview(tabId,key,language,variant){
   const row=await target(tabId,key),r=await store.read();
@@ -193,7 +193,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   emergencyStop:()=>{automatic?.cancel();liveSend?.invalidate();stopEpoch++;return serial(async()=>{try{return await sessions.emergencyStop()}finally{if(protection)await protection.failSafe()}})},
   prepare:(tabId,key,id,confirmed)=>queueAction(key,key,h=>prepare(tabId,key,id,confirmed,h),{masterId:id,kind:"prepare"}),
   change:(tabId,key,id,action,confirmed)=>{if(action==="resume")return queueAction(key,key,h=>change(tabId,key,id,action,confirmed,h),{masterId:id,kind:"resume"});if(action==="stop"||action==="pause"){automatic?.cancel(key,id);liveSend?.invalidate(undefined,key,id)}if(action==="stop"||action==="pause")for(const h of pendingActions)if((h.source===key||h.dest===key)&&h.masterId===id&&(action==="stop"||["prepare","resume"].includes(h.kind)))h.canceled=true;return serial(()=>change(tabId,key,id,action,confirmed))},
-  liveSend:(tabId,key,id,text,confirmed)=>{requireConnected();if(!liveSend)fail("MODE_BLOCKED");return liveSend.send(tabId,key,id,text,confirmed)},
+  liveSend:(tabId,key,id,text,confirmed)=>{requireConnected();if(!liveSend||!confirmedEnabled())fail("MODE_BLOCKED");return liveSend.send(tabId,key,id,text,confirmed)},
   focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),

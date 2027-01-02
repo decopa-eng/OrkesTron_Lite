@@ -62,7 +62,7 @@ function controls(){
  setDisabled("live-send",busy||offline||halted||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
  const option=$("session-mode").querySelector('option[value="confirm"]');option.disabled=!liveAvailable();option.textContent=t(liveAvailable()?"Onaylı — deneysel":"Onaylı — kullanılamıyor");
  const autoOption=$("session-mode").querySelector('option[value="auto"]');autoOption.disabled=!automaticAvailable();autoOption.textContent=t(automaticAvailable()?"Otomatik — deneysel":"Otomatik — kullanılamıyor");
- $("auto-feature").disabled=busy;
+ $("auto-feature").disabled=busy;$("confirmed-feature").disabled=busy;
  $("mode").textContent=t(automaticAvailable()?"Deneysel otomatik devam açık · Otomatik devir kapalı.":liveAvailable()?"Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.");
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
@@ -134,7 +134,7 @@ async function refresh(){
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
  try{renderProtection(await api("ui.protection.status"))}catch(e){problem(e)}
- try{const features=await api("ui.features.status");$("auto-feature").checked=features.automatic===true}catch(e){$("auto-feature").checked=false;problem(e)}
+ try{const features=await api("ui.features.status");$("auto-feature").checked=features.automatic===true;$("confirmed-feature").checked=features.confirmed===true}catch(e){$("auto-feature").checked=false;$("confirmed-feature").checked=false;problem(e)}
  if($("diagnostic-panel").open)try{renderDiagnostics(await api("ui.diagnostics.status"))}catch{}
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
@@ -181,6 +181,7 @@ function bind(id,event,fn){$(id).addEventListener(event,fn)}
 const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
 for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
 bind("auto-feature","change",()=>{const enabled=$("auto-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin otomatik gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("auto-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("auto-feature").checked=false;throw Error("PERMISSION_DENIED")}try{await api("ui.features.set",{enabled,confirmed:enabled})}catch(e){$("auto-feature").checked=false;throw e}})});
+bind("confirmed-feature","change",()=>{const enabled=$("confirmed-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin onaylı gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("confirmed-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("confirmed-feature").checked=false;throw Error("PERMISSION_DENIED")}try{await api("ui.features.confirmedSet",{enabled,confirmed:enabled})}catch(e){$("confirmed-feature").checked=false;throw e}})});
 bind("system-awake","change",()=>{const enabled=$("system-awake").checked;let permission;try{permission=enabled?chrome.permissions.request({permissions:["power"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("system-awake").checked=false;throw Error("PERMISSION_DENIED")}renderProtection(await api("ui.protection.set",{enabled}))},{reload:false})});
 bind("open-panel","click",()=>{void openNativePanel(chrome,windowId).catch(problem)});
 bind("open-page","click",()=>{void openStandalone(chrome).catch(problem)});
@@ -289,7 +290,7 @@ function requestRefresh(){
 document.addEventListener("focusout",()=>{if(refreshQueued)setTimeout(requestRefresh,0)});
 const knownTab=id=>view?.rows?.some(r=>r.tabId===id);
 const chatUrl=url=>typeof url==="string"&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url);
-chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&(changes["ol.settings"]||changes["ol.protection.v1"]||changes["ol.features.v1"]))requestRefresh()});
+chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&(changes["ol.settings"]||changes["ol.protection.v1"]||changes["ol.features.v1"]||changes["ol.features.confirmed.v1"]))requestRefresh()});
 chrome.tabs?.onUpdated?.addListener((id,change,tab)=>{
  if((knownTab(id)||chatUrl(change?.url)||chatUrl(tab?.url))&&["url","pendingUrl","title","status","discarded","frozen"].some(k=>Object.hasOwn(change??{},k)))requestRefresh();
 });

@@ -22,7 +22,8 @@ export function createSessions(store,{
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
  const autoAllowed=()=>typeof liveAutomatic==="function"?liveAutomatic()===true:liveAutomatic===true;
- const liveMode=mode=>mode==="confirm"&&liveConfirmed||mode==="auto"&&autoAllowed();
+ const confirmedAllowed=()=>typeof liveConfirmed==="function"?liveConfirmed()===true:liveConfirmed===true;
+ const liveMode=mode=>mode==="confirm"&&confirmedAllowed()||mode==="auto"&&autoAllowed();
  const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
  const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key);autoTransfers.delete(key)};
  const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear();autoTransfers.clear()};
@@ -174,7 +175,7 @@ export function createSessions(store,{
   return {chatKey:key,sessionId:id,operationId:next.data.checkpoints[key].session.pending};
  }
  async function complete(identity,evidence,strict=false,liveGuard=null){
-  assert(liveGuard?liveConfirmed||autoAllowed():syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
+  assert(liveGuard?confirmedAllowed()||autoAllowed():syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity);
   assert(evidence&&evidence.verified===true&&evidence.chatKey===key&&validToken(evidence.sessionId)&&validToken(evidence.operationId),"INVALID_EVIDENCE");
   const current=await store.read(),cp=checked(current.data,key,evidence.sessionId);
@@ -396,6 +397,19 @@ export function createSessions(store,{
   }));
   waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
+ async function revokeLiveMode(mode){
+  assert(["confirm","auto"].includes(mode),"INVALID_CHOICE");
+  const current=await store.read();
+  if(!Object.values(current.data.checkpoints).some(cp=>cp.settings.mode===mode&&ACTIVE.has(cp.session?.phase)))return;
+  await safetyWrite(()=>update(d=>{
+   const checkpoints={...d.checkpoints};
+   for(const [key,cp] of Object.entries(checkpoints))if(cp.settings.mode===mode&&ACTIVE.has(cp.session?.phase)){
+    clearLocal(key);
+    checkpoints[key]=cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED","RESTART_REQUIRES_USER");
+   }
+   return {...d,checkpoints};
+  }));
+ }
  async function nextLocalDeadline(){
   // Existing maps are the sole deadline source; no polling of stopped or manual-ready sessions.
   if(!waits.size&&!proofs.size)return null;
@@ -418,6 +432,7 @@ export function createSessions(store,{
   return nearest;
  }
  return {
+  revokeLiveMode:mode=>serial(()=>command(()=>revokeLiveMode(mode))),
   nextLocalDeadline:()=>serial(()=>command(nextLocalDeadline)),
   start:(identity,config,scope)=>serial(()=>command(()=>start(identity,config,scope))),
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"))),

@@ -2,6 +2,8 @@ const EN=Object.freeze({
   "Otomatik — deneysel":"Automatic — experimental",
   "Deneysel otomatik devam açık · Otomatik devir kapalı.":"Experimental automatic continuation enabled · Automatic rollover off.",
   "Deneysel özellikler ve yetki":"Experimental features and authorization",
+  "Onaylı gönderimi etkinleştir":"Enable confirmed sending",
+  "Yazılı yetkinizin onaylı gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?":"Confirm that your written authorization covers confirmed sending, usage limits still apply, and you accept the experimental status?",
   "Otomatik devamı etkinleştir":"Enable automatic continuation",
   "Yalnız yazılı yetkiniz bu işlevi kapsıyorsa açın. Bu tercih izin belgesi değildir ve oturum başlatmaz. Otomatik sohbet devri henüz kullanılamıyor. Durdurma, kota ve güvenlik korumaları değişmez.":"Enable only if your written authorization covers this feature. This preference is not proof of authorization and does not start a session. Automatic rollover is not available yet. Stop, quota and safety controls remain unchanged.",
   "Yazılı yetkinizin otomatik gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?":"Confirm that your written authorization covers automatic sending, usage limits still apply, and you accept the experimental status?",

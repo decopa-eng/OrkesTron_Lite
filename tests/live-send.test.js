@@ -14,12 +14,12 @@ async function fixture(options={}){
  let ms=0,id=0,clicks=0,granted=true,doc="doc-1",queue=[],calls=[],controller,baseline=sample();
  const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
  const store=createSettingsStore(area),library=createCommandLibrary(store),clock={monotonic:()=>ms,wall:()=>10000+ms};
- const sessions=createSessions(store,{liveConfirmed:true,liveAutomatic:options.autoGate??(options.auto===true),clock,makeId:()=>String(++id)});
+ const sessions=createSessions(store,{liveConfirmed:options.confirmGate??true,liveAutomatic:options.autoGate??(options.auto===true),clock,makeId:()=>String(++id)});
  const settings={...defaultSettings(),mode:options.auto?"auto":"confirm",turnLimit:options.limit??1};
  await store.saveChat(identity,settings,false);const p=await library.preview(settings.commandId,"tr","continue");
  const session=await sessions.start(identity,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"},"normal");
  const row={identity,origin,scope:"normal",windowId:1,tabId:1,active:true};
- controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,automaticEnabled:options.autoGate??(options.auto===true),nativeTimeoutMs:options.nativeTimeoutMs??5000,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
+ controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,automaticEnabled:options.autoGate??(options.auto===true),confirmedEnabled:options.confirmGate??true,nativeTimeoutMs:options.nativeTimeoutMs??5000,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
   assert.equal(config.world,"ISOLATED");assert.equal(config.func,livePageAction);calls.push(config);
   const [_,action,text,baseTurn,operationId]=config.args;
   if(config.target.frameIds)assert.deepEqual(config.target,{tabId:1,frameIds:[0]});else assert.deepEqual(config.target,{tabId:1,documentIds:["doc-1"]});
@@ -188,4 +188,20 @@ test("dynamic automatic gate revocation before native commit prevents click and 
  const result=await f.sessions.status(identity,f.session.id);
  assert.equal(f.clicks(),0);assert.equal(result.count,0);assert.equal(result.phase,"INTERVENTION_REQUIRED");
  assert.equal(a.size(),0);enabled=true;assert.equal((await a.pump()).started,0);
+});
+
+test("confirmed feature revocation before native commit prevents click and isolates the mode",async()=>{
+ let enabled=true;
+ const f=await fixture({confirmGate:()=>enabled,beforeCommit:async controller=>{enabled=false;controller.invalidateMode("confirm")}});
+ await assert.rejects(f.send());assert.equal(f.clicks(),0);
+ assert.equal((await f.sessions.status(identity,f.session.id)).count,0);
+ await assert.rejects(f.send(),/MODE_BLOCKED/);
+});
+test("confirmed preference off pauses ready session without rearming it on enable",async()=>{
+ let enabled=true;const f=await fixture({confirmGate:()=>enabled});
+ enabled=false;await f.sessions.revokeLiveMode("confirm");
+ assert.equal((await f.sessions.status(identity,f.session.id)).phase,"PAUSED");
+ await assert.rejects(f.send(),/MODE_BLOCKED/);
+ enabled=true;assert.equal((await f.sessions.status(identity,f.session.id)).phase,"PAUSED");
+ assert.equal(f.clicks(),0);
 });

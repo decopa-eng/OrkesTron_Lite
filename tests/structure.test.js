@@ -52,7 +52,9 @@ test("confirmed send has one explicit normal UI click and no assistant content e
 
 test("automatic continuation has a default-off local gate and no unconditional runtime grant",()=>{
  const bg=read("src/background.js");
- assert.doesNotMatch(bg,/automaticEnabled:\s*true|liveAutomatic:\s*true/);
+ assert.doesNotMatch(bg,/automaticEnabled:\s*true|liveAutomatic:\s*true|liveConfirmed:\s*true|confirmedEnabled:\s*true/);
+ assert.match(bg,/liveConfirmed:confirmedGate.enabled/);
+ assert.match(bg,/confirmedEnabled:confirmedGate.enabled/);
  assert.match(bg,/liveAutomatic:gate.enabled/);
  assert.match(bg,/automaticEnabled:gate.enabled/);
  assert.match(read("src/services/feature-gate.js"),/let enabled=false/);

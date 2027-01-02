@@ -33,8 +33,8 @@ const targets=createChatTargets({adapter,store,sessions,library,protection,manua
 let scriptGranted=false;
 let probeMs=0;
 const liveProbe=createLiveProbe({adapter,permissions:{async contains(){return scriptGranted}},delay:async n=>{probeMs+=n},clock:{monotonic:()=>probeMs,wall:()=>10000+probeMs},execute:async config=>{check(config.world==="ISOLATED"&&(config.target.frameIds?.[0]===0||config.target.documentIds?.[0]==="fixture-document"),"isolated probe");return [{frameId:0,documentId:"fixture-document",result:{state:"GENERATING_HINT"}}]}});
-const featureGate=createFeatureGate({area});
-const handler=createHandler({featureGate,liveProbe,storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
+const featureGate=createFeatureGate({area}),confirmedGate=createFeatureGate({area,field:"confirmed"});
+const handler=createHandler({featureGate,confirmedGate,liveProbe,storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
 let panelWindow=null,standalone=null;
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
 globalThis.chrome.windows={async getCurrent(){return {id:7}}};
@@ -53,7 +53,7 @@ try{
  check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
  const beta=tabs.get(2);const normalUrl=beta.url;beta.url="https://chatgpt.com/g/g-p-test/c/"+B;click("refresh");await until(()=>$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"project chat type");beta.url=normalUrl;click("refresh");await until(()=>!$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"normal chat restored");
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
- check(!$("auto-feature").checked,"automatic feature default off");
+ check(!$("auto-feature").checked&&!$("confirmed-feature").checked,"both features default off");
  $("auto-feature").checked=true;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===true&&!$("auto-feature").disabled,"explicit feature preference");
  check((await sessions.list()).length===0,"feature preference does not start");
  $("auto-feature").checked=false;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===false&&!$("auto-feature").disabled,"feature revoke");
@@ -213,7 +213,7 @@ try{
  let liveMs=0,obs=0,attempts=0;
  const origin="https://chatgpt.com",path="/c/"+A,docId="confirmed-document";
  const sample=(role,turn,user,match,generating,ready)=>({status:"OK",role,turn,user,match,generating,ready,draft:"empty"});
- const live=createLiveSend({adapter,permissions:{async contains(){return scriptGranted}},sessions,extensionId:"fixture",delay:async n=>{liveMs+=n},clock:{monotonic:()=>liveMs,wall:()=>10000+liveMs},execute:async config=>{
+ const live=createLiveSend({confirmedEnabled:confirmedGate.enabled,adapter,permissions:{async contains(){return scriptGranted}},sessions,extensionId:"fixture",delay:async n=>{liveMs+=n},clock:{monotonic:()=>liveMs,wall:()=>10000+liveMs},execute:async config=>{
   const [expected,action,text,baseline,operationId]=config.args;
   check(expected.origin===origin&&expected.path===path,"confirmed exact route");
   let payload;
@@ -228,7 +228,8 @@ try{
   else{obs++;payload=obs===1?sample("user","new-user","new-user",true,false,false):sample("assistant","new-assistant","new-user",true,obs===2,obs>2)}
   return [{frameId:0,documentId:docId,result:payload}];
  }});
- Object.assign(targets,createChatTargets({adapter,store,sessions,library,protection,manualRollover:true,liveSend:live}));
+ Object.assign(targets,createChatTargets({adapter,store,sessions,library,protection,manualRollover:true,liveSend:live,confirmedEnabled:confirmedGate.enabled}));
+ $("confirmed-feature").checked=true;$("confirmed-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.confirmed.v1"]?.confirmed===true&&!$("confirmed-feature").disabled,"explicit confirmed preference");
  click("refresh");await until(()=>$("target-heading").textContent==="Alpha"&&!$("session-mode").disabled&&!$("session-mode").querySelector('option[value="confirm"]').disabled,"confirmed mode available");
  $("rollover-enabled").checked=false;$("rollover-enabled").dispatchEvent(new Event("change"));await until(()=>!$("start").disabled&&!db["ol.settings"].data.chats[key].settings.rollover.enabled,"confirmed no rollover");
  change("session-mode","confirm");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.mode==="confirm","confirmed settings");

@@ -138,11 +138,12 @@ function snapshot(v){
  if(v.started!==undefined){const e=v.started;if(!e||Object.keys(e).length!==4||!token(e.turn)||!token(e.user)||e.turn!==v.turn||e.user!==v.user||v.role!=="assistant"||!v.match||!Number.isFinite(e.age)||!Number.isFinite(e.wallAge)||e.age<0||e.age>5000||e.wallAge<0||Math.abs(e.age-e.wallAge)>2000)fail("INVALID_EVIDENCE")}
  return v;
 }
-export function createLiveSend({adapter,permissions,execute,sessions,extensionId,automaticEnabled=false,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
+export function createLiveSend({adapter,permissions,execute,sessions,extensionId,automaticEnabled=false,confirmedEnabled=false,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
  const active=new Map();
  const autoAllowed=()=>typeof automaticEnabled==="function"?automaticEnabled()===true:automaticEnabled===true;
+ const confirmAllowed=()=>typeof confirmedEnabled==="function"?confirmedEnabled()===true:confirmedEnabled===true;
  const cancel=t=>{t.canceled=true;t.controller.abort()};
- const guard=t=>{if(t.canceled||active.get(t.key)!==t)fail("SESSION_HALTED");t.authority?.()};
+ const guard=t=>{if(t.canceled||active.get(t.key)!==t||!(t.mode==="auto"?autoAllowed():confirmAllowed()))fail("SESSION_HALTED");t.authority?.()};
  // A native Promise may never settle. Timeout or cancellation revokes the ticket;
  // late native results are ignored, never retried. Cleanup has its own bounded attempt.
  function bounded(t,fn){
@@ -211,7 +212,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  }
  async function send(tabId,key,id,expectedText,confirmed,automatic=null){
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
-  if(automatic&&!autoAllowed())fail("MODE_BLOCKED");
+  if(!(automatic?autoAllowed():confirmAllowed()))fail("MODE_BLOCKED");
   if(active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
   const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController(),mode:automatic?"auto":"confirm",authority:automatic?.guard,binding:automatic?.binding};active.set(key,t);
   try{
@@ -269,5 +270,5 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  return {send:(...args)=>send(...args.slice(0,5)),bindAutomatic,sendAutomatic:(binding,text,authority)=>{
   if(!autoAllowed()||typeof authority!=="function")return Promise.reject(Error("MODE_BLOCKED"));
   return send(binding.tabId,binding.key,binding.id,text,true,{binding,guard:authority});
- },authorize,invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
+ },authorize,invalidateMode:mode=>{for(const t of active.values())if(t.mode===mode)cancel(t)},invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
 }
