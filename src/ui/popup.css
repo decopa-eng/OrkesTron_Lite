@@ -236,6 +236,17 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 }
 #library-command option{padding:4px;white-space:normal}
 .subtle{color:var(--muted);font-size:.9rem}
+.builder-workspace{display:grid;gap:12px;min-width:0}
+.builder-config,.builder-preview{display:grid;gap:8px;min-width:0;align-content:start}
+.builder-preview{border-top:1px solid var(--divider);padding-top:12px}
+#builder-length[data-state=stale]{color:var(--waiting)}
+#builder-length[data-state=ready]{color:var(--secondary)}
+@media(min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] .builder-workspace{grid-template-columns:minmax(210px,1fr) minmax(0,1.5fr);gap:16px}
+ html[data-view-context=page][data-surface=responsive] .builder-config .form-grid{grid-template-columns:minmax(0,1fr)}
+ html[data-view-context=page][data-surface=responsive] .builder-preview{border-top:0;border-inline-start:1px solid var(--divider);padding-top:0;padding-inline-start:16px}
+ html[data-view-context=page][data-surface=responsive] #builder-output{min-height:16rem}
+}
 #command-text,#builder-output{min-height:8rem;line-height:1.5}
 #builder-length,#command-length{display:block;font-variant-numeric:tabular-nums}
 #builder-warnings:not(:empty){border-left:3px solid var(--waiting);padding:8px;color:var(--waiting)}

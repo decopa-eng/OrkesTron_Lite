@@ -364,7 +364,20 @@ if(benchmark.has("records")){
  $("builder-name").value="Builder test";$("builder-name").dispatchEvent(new Event("input"));click("builder-save");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Builder test")&&!$("start").disabled,"builder save");
  $("builder-extra").value="  Extra draft 😀";$("builder-extra").dispatchEvent(new Event("input"));check($("builder-copy").disabled&&$("builder-save").disabled,"stale builder preview disabled immediately");
  await until(()=>$("builder-output").value.includes("Extra draft"),"builder draft");navigate("settings");click("settings-appearance");
- change("language","en");await until(()=>document.documentElement.lang==="en"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"English UI");
+ const builderLanguageTransport=chrome.runtime.sendMessage;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.commands.list"?Promise.resolve({ok:false,error:"CONNECTION_LOST"}):builderLanguageTransport(m);
+  change("language","en");
+  await until(()=>document.documentElement.lang==="en"&&!$("refresh").disabled&&$("error-code").textContent==="CONNECTION_LOST","interrupted language refresh");
+  check($("builder-copy").disabled&&$("builder-save").disabled&&$("builder-output").value===""&&$("builder-length").dataset.state==="stale","old language preview cannot remain usable");
+  check($("builder-extra").value==="  Extra draft 😀"&&$("builder-task").value==="audit","interrupted language refresh retains draft");
+  change("builder-depth",$("builder-depth").value);
+  check($("builder-copy").disabled&&$("builder-output").value==="","stale language options cannot regenerate preview");
+ }finally{chrome.runtime.sendMessage=builderLanguageTransport}
+ click("refresh");
+ await until(()=>document.documentElement.lang==="en"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft")&&!$("builder-copy").disabled,"English UI");
+ check($("builder-length").dataset.state==="ready","recovered preview state");
+ click("clear-error");
  check($("emergency").textContent==="Stop all","English static button");
  check($("mode").textContent.includes("unavailable"),"English mode disclosure");
  check($("builder-task").value==="audit","draft task preserved");

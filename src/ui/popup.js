@@ -366,6 +366,7 @@ async function refresh(){
  viewStale=true;closeBatch();if(backupToken)invalidateBackup();$("live-probe-result").textContent="";
  preview=null;invalidSettings=true;controls();
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;latestPrefs=prefs;
+ if(changed)invalidateBuilder();
  localize(language);applyAppearance(document,prefs);
  try{await readProtection()}catch(e){problem(e)}
  try{const features=await api("ui.features.status");$("auto-feature").checked=features.automatic===true;$("confirmed-feature").checked=features.confirmed===true}catch(e){$("auto-feature").checked=false;$("confirmed-feature").checked=false;problem(e)}
@@ -378,7 +379,7 @@ async function refresh(){
  view=data;renderHandoffs();$("rollover-safe").checked=false;$("rollover-limit-kind").value="none";library=await api("ui.commands.list",{language});renderDefaults();
  rows=groupRows(view);
  if(!rows.some(r=>r.key===primary&&r.chatKey)){setDetail(false);primary=rows.find(r=>r.chatKey)?.key??null;preview=null}
- invalidSettings=false;clearNumericErrors();renderList();renderLibrary();await updatePreview();renderTarget();if(changed&&builderOptions)await resetBuilder(true);
+ invalidSettings=false;clearNumericErrors();renderList();renderLibrary();await updatePreview();renderTarget();if(builderOptions&&builderOptionsLanguage!==language)await resetBuilder(true);
  viewStale=discoveryFailed||view?.offline===true||refreshQueued||stopping;controls();
  say(viewStale?t("Sohbet listesi doğrulanamadı. Yenileyin."):"");
 }
@@ -522,11 +523,12 @@ bind("command-delete","click",()=>run(async()=>{if(!libId().startsWith("custom-"
 bind("command-favorite","click",()=>run(()=>api("ui.commands.favorite",{id:libId(),value:!library.favorites.includes(libId())})));
 bind("command-default","click",()=>run(()=>api("ui.commands.default",{id:libId()})));
 function builderConfig(){return {language,task:$("builder-task").value,depth:$("builder-depth").value,report:$("builder-report").value,principles:[...$("builder-principles").querySelectorAll("input:checked")].map(x=>x.value),extra:$("builder-extra").value}}
-let builderTicket=0,builderTimer=null;
+let builderTicket=0,builderTimer=null,builderOptionsLanguage=null;
 function builderControls(){
  if(!$("builder-length"))return;
  setDisabled("builder-copy",isBusy()||!builderPreview);
  setDisabled("builder-save",isBusy()||!builderPreview||!$("builder-name").value.trim()||$("builder-name").value.length>100);
+ $("builder-length").dataset.state=builderPreview?"ready":"stale";
  $("builder-length").textContent=builderPreview?builderPreview.text.length+" / "+MAX_PROMPT_LENGTH+" "+t("UTF-16 birimi"):t("Önizleme güncel değil.");
 }
 function invalidateBuilder(){
@@ -538,6 +540,7 @@ function scheduleBuilder(){
 }
 async function builderUpdate(){
  invalidateBuilder();const ticket=builderTicket;
+ if(builderOptionsLanguage!==language)return;
  try{const p=await api("ui.builder.preview",{config:builderConfig()});if(ticket!==builderTicket)return;builderPreview=p;$("builder-output").value=p.text;$("builder-warnings").textContent=p.warnings.map(w=>w.code==="READ_ONLY_PRINCIPLE_OMITTED"?t(labels[w.principle])+t(" salt okunur kapsamda atlandı."):t("Ek talimatın salt okunur kapsamını kontrol edin.")).join(" ")}
  catch(e){if(ticket===builderTicket){$("builder-output").value="";problem(e)}}
  finally{if(ticket===builderTicket)builderControls()}
@@ -547,7 +550,7 @@ async function resetBuilder(preserve=false){
  invalidateBuilder();const d=await api("ui.builder.defaults",{language});builderOptions=d.options;if(draft)d.config=draft;
  for(const [id,values,value] of [["builder-task",d.options.tasks,d.config.task],["builder-depth",d.options.depths,d.config.depth],["builder-report",d.options.reports,d.config.report]])options(id,values.map(x=>[x,t(labels[x]??x)]),value);
  $("builder-principles").replaceChildren(...d.options.principles.map(p=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.value=p;i.checked=d.config.principles.includes(p);i.addEventListener("change",builderUpdate);l.append(i," "+t(labels[p]));return l}));
- $("builder-extra").value=d.config.extra;await builderUpdate();
+ $("builder-extra").value=d.config.extra;builderOptionsLanguage=language;await builderUpdate();
 }
 for(const id of ["builder-task","builder-depth","builder-report","builder-extra"])bind(id,"change",builderUpdate);
 bind("builder-extra","input",scheduleBuilder);
