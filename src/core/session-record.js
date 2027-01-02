@@ -7,6 +7,7 @@ export function sessionRecord(v,count,limit){
  const keys=["id","text","phase","reason","pending"];
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==keys.length||!keys.every(k=>Object.hasOwn(v,k)))sessionError("INVALID_SESSION");
  if(!validToken(v.id)||!validatePrompt(v.text).ok||!PHASES.includes(v.phase)||!REASONS.includes(v.reason)||!(v.pending===null||validToken(v.pending)))sessionError("INVALID_SESSION");
+ if(!Number.isSafeInteger(count)||count<0||!Number.isSafeInteger(limit)||limit<1)sessionError("INVALID_SESSION");
  if(count>limit||(count===limit)!==(v.phase==="COMPLETE")||(v.phase==="AWAITING_EVIDENCE")!==(v.pending!==null))sessionError("INVALID_SESSION");
  if(v.phase==="INTERVENTION_REQUIRED"&&v.reason==="NONE")sessionError("INVALID_SESSION");
  if(["READY","WAITING","AWAITING_EVIDENCE","STOPPED","COMPLETE"].includes(v.phase)&&v.reason!=="NONE")sessionError("INVALID_SESSION");

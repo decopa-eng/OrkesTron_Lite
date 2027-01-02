@@ -1,6 +1,6 @@
 # UI sonrası uçtan uca kaynak denetimi — OLP-AUD-001
 
-Durum: **AUD-01 IN_PROGRESS**. 02.01.2027 kullanıcı talebi ve devam talimatı. RC.5 yerel teslimi doğrulandı; native Edge popup ve saha açık. Sabit kaynak/test SHA `0f038c66374df9369d1f5d351249b83ce5b3cc77`, CI 53248054892, artifact 18445846106. Doğrulanmış iç ZIP üzerinde [AST envanteri](AUD-01-RC5-INVENTORY.md): 37 JS, 1109 function-like node, 68 internal import edge; sözdizimi, eksik import ve modül çevrimi 0. Fonksiyon davranışı, çağrı/kabul eşlemesi ve satır incelemesi açık. AUD-02 ilk veri bütünlüğü dilimi yürütüldü: [AUD-02-DATA-INTEGRITY-01](AUD-02-DATA-INTEGRITY-01.md), 4 hedefli ve CI 53259521049 (201/201) PASS. İkinci dilim [AUD-02-BACKUP-02](AUD-02-BACKUP-02.md): iki stale/üzerine yazma vakası ve gereksiz read, üç yerel test PASS, aday CI açık. AUD-01 tüm fonksiyon/AC eşlemesi henüz tamamlanmadı. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
+Durum: **AUD-01 IN_PROGRESS**. 02.01.2027 kullanıcı talebi ve devam talimatı. RC.5 yerel teslimi doğrulandı; native Edge popup ve saha açık. Sabit kaynak/test SHA `0f038c66374df9369d1f5d351249b83ce5b3cc77`, CI 53248054892, artifact 18445846106. Doğrulanmış iç ZIP üzerinde [AST envanteri](AUD-01-RC5-INVENTORY.md): 37 JS, 1109 function-like node, 68 internal import edge; sözdizimi, eksik import ve modül çevrimi 0. Fonksiyon davranışı, çağrı/kabul eşlemesi ve satır incelemesi açık. AUD-02 ilk veri bütünlüğü dilimi yürütüldü: [AUD-02-DATA-INTEGRITY-01](AUD-02-DATA-INTEGRITY-01.md), 4 hedefli ve CI 53259521049 (201/201) PASS. İkinci dilim [AUD-02-BACKUP-02](AUD-02-BACKUP-02.md): iki stale/üzerine yazma vakası ve gereksiz read, üç yerel test ve CI 53260016005 (204/204) PASS. Üçüncü dilim [AUD-02-CORE-03](AUD-02-CORE-03.md): geçersiz yerel saat ve sayaç sınırları, 3/3 hedefli PASS, aday CI açık. AUD-01 tüm fonksiyon/AC eşlemesi henüz tamamlanmadı. Bu kayıt yeni özellik veya yeni ürün kapsamı onayı değildir; mevcut 73 AC tek ürün kabul sayacı olarak kalır. Mevcut R09/RC.3 kanıtları korunur.
 
 ## Amaç ve sınırlar
 
@@ -48,8 +48,8 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; H
 | `src/core/rollover-evidence.js` | 1998 | OPEN |
 | `src/core/rollover-policy.js` | 4820 | OPEN |
 | `src/core/rollover-transfer.js` | 4028 | PARTIAL — first fix CI PASS |
-| `src/core/session-clock.js` | 668 | OPEN |
-| `src/core/session-record.js` | 2501 | OPEN |
+| `src/core/session-clock.js` | 668 | REVIEWED — local boundary fix and regression PASS, CI pending |
+| `src/core/session-record.js` | 2501 | REVIEWED — local boundary fix and regression PASS, CI pending |
 | `src/core/settings-schema.js` | 7657 | PARTIAL — first fix CI PASS |
 | `src/core/state.js` | 239 | OPEN |
 | `src/prompts/builder.js` | 7609 | PARTIAL — first fix CI PASS |
@@ -67,7 +67,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; H
 | `src/services/messaging.js` | 12990 | OPEN |
 | `src/services/protection.js` | 10998 | OPEN |
 | `src/services/sessions.js` | 32980 | OPEN |
-| `src/services/settings-store.js` | 7581 | PARTIAL — first fix CI PASS; import snapshot/transaction fix local PASS, CI pending |
+| `src/services/settings-store.js` | 7581 | PARTIAL — first and import fixes CI PASS |
 | `src/services/storage.js` | 132 | OPEN |
 | `src/services/worker-boundary.js` | 4591 | OPEN |
 | `src/ui/icon48.png` | 9332 | OPEN |

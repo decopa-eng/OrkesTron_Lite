@@ -6,8 +6,11 @@ export function clockSample(clock){
  return {mono,wall};
 }
 export function waitState(start,now,delaySeconds){
+ const valid=o=>o!=null&&Number.isFinite(o.mono)&&o.mono>=0&&Number.isFinite(o.wall);
+ const invalid={status:"CLOCK_CHANGED",remainingMs:0};
+ if(!valid(start)||!valid(now)||!Number.isSafeInteger(delaySeconds)||delaySeconds<3||delaySeconds>300)return invalid;
  const mono=now.mono-start.mono,wall=now.wall-start.wall;
- if(mono<0||wall<0||Math.abs(mono-wall)>CLOCK_TOLERANCE_MS)return {status:"CLOCK_CHANGED",remainingMs:0};
+ if(!Number.isFinite(mono)||!Number.isFinite(wall)||mono<0||wall<0||Math.abs(mono-wall)>CLOCK_TOLERANCE_MS)return invalid;
  const remainingMs=Math.max(0,delaySeconds*1000-mono);
  return {status:remainingMs===0?"READY":"WAITING",remainingMs};
 }
