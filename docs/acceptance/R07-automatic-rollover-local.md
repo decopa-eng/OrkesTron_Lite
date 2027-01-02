@@ -1,0 +1,10 @@
+# R07 — Otomatik devir yerel işlem zinciri
+
+2027-01-02 Türkiye saati · kaynak `9c32abfcfa70a0eee7277171010ffd039b7c59e4`.
+
+- Mevcut tek policy ve master kullanılır. Otomatik devirde manuel override yok: tur/süre/typed length koşulları ve tamamlanma önceliği mevcut evaluateRollover üzerinden. İki taze aynı belge/turn, güvenli taslak, bağlantı, saat, gözlem kararlılığı; quota/unknown reddi. İkinci sıfır ilerlemeli segmentte otomatik devir yok.
+- Mevcut seri store'da revizyon, master, scope, excluded/history ve policy doğrulamasıyla tek durable rezervasyon. Fixture guard'a ve source document'a bağlı geçici commit ticket. Exact candidate identity/document, source/master/operation/scope ve context method receipt; receipt biçimi gerçek bağlam aktarımı kanıtı değildir. Hatalı/eskimiş receipt tek fırsatı tüketir, pending kayıt ROLLOVER_UNCERTAIN. Restart/stop sonrası eski yetki yok. Yeni aday mevcut checkpoint ile çakışamaz. Atomik yerel aktarım toplam/komut/ayarları korur, segment başlangıcı toplam, segment süresi sıfır, yeni durum PAUSED. Sonraki gönderim için ayrı yetki gerekir.
+- **Yalnız syntheticEvidence + syntheticContinuation fixture.** Background, runtime message ve production chat-targets yolu bağlı değil. Gerçek yeni sohbet açma, bağlam aktarma ve otomatik sürdürme yapılmadı. Gerçek sağlayıcı mekanizması/uygunluk teyidi henüz doğrulanmadı. Hiçbir kullanıcı içeriği, geçmiş veya model çıktısı okunmadı. Yeni izin/bağımlılık yok.
+- [Foundation CI #59](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53225270512), job 164825287189, 156/156 Node PASS, 0 fail/skip, Chromium DOM ve performans ve deterministik ZIP PASS. 5 yeni grup, önceki 151 korunur. Test ZIP 40 dosya, 280686 kaynak bayt, 95378 ZIP bayt, SHA-256 261bab05f401dc41249ca324842751cbd92954305cd650b8cb16cdd7eeb3b220. Bu bellek içi test ZIP'i; yeni dağıtım değil. Linux 100 kayıt/30 liste, 30 okuma, mean 1.410 ms; gerçek Edge CPU/RAM kanıtı değil.
+
+39/73 kesin AC, 7/12 paket; T07-14/16–20 ve T12-06 açık. RELEASE_READY=false.
