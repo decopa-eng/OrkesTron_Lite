@@ -171,6 +171,7 @@ const EN=Object.freeze({
   "Korunan sekme: ":"Protected tabs: ",
   "Sistem uyanıklığı istendi":"System wakefulness requested",
   "Destek/izin yok":"Unsupported or permission denied",
+  "Güç koruması izni verilmedi. Mevcut tercih yeniden kontrol edildi.": "Power protection permission was not granted. The current preference was checked again.",
   "Güç bırakma doğrulanamadı":"Power release unverified",
   "Kapalı":"Off",
   "Etkin":"On",

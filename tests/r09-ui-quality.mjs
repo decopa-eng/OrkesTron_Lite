@@ -235,12 +235,16 @@ try{
   const detailVisible=await evaluate(`(()=>{const h=document.getElementById("target-heading").getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0;return h.top>=top-1&&h.bottom<=innerHeight})()`);
   assert.equal(detailVisible,true,"wide selected detail visible");
   await evaluate("document.getElementById('chats').scrollTop=0;window.scrollTo(0,0);true");
-  let libraryWide,builderWide;
+  let libraryWide,builderWide,settingsWide;
   for(const [id,name] of [["nav-sessions","sessions"],["nav-commands","commands"],["nav-settings","settings"]]){
    await evaluate(`document.getElementById(${JSON.stringify(id)}).click();window.scrollTo(0,0);true`);
    if(name==="commands"){
     libraryWide=await evaluate(`(()=>{const l=document.querySelector(".library-browser").getBoundingClientRect(),r=document.querySelector(".library-editor").getBoundingClientRect(),root=document.documentElement;return {sideBySide:l.width>0&&r.width>0&&l.right<=r.left+1&&Math.abs(l.top-r.top)<2,overflow:root.scrollWidth>root.clientWidth+1,nativeSelect:document.getElementById("library-command").tagName==="SELECT",oneEditor:document.querySelectorAll("#command-text").length===1}})()`);
     assert.deepEqual(libraryWide,{sideBySide:true,overflow:false,nativeSelect:true,oneEditor:true},"wide command workspace");
+   }
+   if(name==="settings"){
+    settingsWide=await evaluate(`(()=>{const r=[...document.querySelectorAll(".settings-categories button")].map(b=>b.getBoundingClientRect()),root=document.documentElement;return {count:r.length,twoColumns:r.length===6&&r[0].right<=r[1].left+1&&Math.abs(r[0].top-r[1].top)<1&&r[2].top>=r[0].bottom,targets:r.every(q=>q.width>=24&&q.height>=24),overflow:root.scrollWidth>root.clientWidth+1}})()`);
+    assert.deepEqual(settingsWide,{count:6,twoColumns:true,targets:true,overflow:false},"wide settings categories");
    }
    const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
    await writeFile(join(visualDir,name+"-1200-light.png"),Buffer.from(shot.data,"base64"));
@@ -295,7 +299,7 @@ try{
   await evaluate("document.documentElement.dataset.theme='dark';window.scrollTo(0,0);true");
   const embeddedShot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
   await writeFile(join(visualDir,"sidebar-320-dark.png"),Buffer.from(embeddedShot.data,"base64"));
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,libraryWide,builderWide,statusContext,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:8};
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,libraryWide,builderWide,settingsWide,statusContext,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:8};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}

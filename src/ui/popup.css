@@ -260,6 +260,14 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 .settings-categories button:last-child{border-bottom:0}
 .settings-categories strong{font-weight:600}
 .settings-categories small{font-weight:400}
+@media(min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] .settings-categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-view-context=page][data-surface=responsive] .settings-categories button{border:1px solid var(--border);border-radius:8px;padding:12px;min-height:64px}
+ html[data-view-context=page][data-surface=responsive] .settings-categories button:last-child{border-bottom:1px solid var(--border)}
+}
+@media(forced-colors:active) and (min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] .settings-categories button{border-color:ButtonText}
+}
 .settings-back{display:block;justify-self:start}
 .settings-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin:0}
 .settings-summary dt{color:var(--muted)}

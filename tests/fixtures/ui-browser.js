@@ -303,6 +303,23 @@ if(benchmark.has("records")){
  }finally{chrome.runtime.sendMessage=protectionRead}
  click("refresh");await until(()=>!$("refresh").disabled&&!$("system-awake").indeterminate,"protection read recovered");
  check(!$("system-awake").checked&&db["ol.protection.v1"].enabled===false,"recovered read shows actual preference");
+ const savedPowerRequest=chrome.permissions.request,powerTransport=chrome.runtime.sendMessage;
+ let deniedPowerWrites=0;
+ try{
+  chrome.runtime.sendMessage=m=>{if(m.type==="ui.protection.set")deniedPowerWrites++;return powerTransport(m)};
+  for(const reject of [false,true]){
+   chrome.permissions.request=()=>reject?Promise.reject(Error("synthetic permission rejection")):Promise.resolve(false);
+   $("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));
+   await until(()=>!$("system-awake").disabled&&$("error-code").textContent==="POWER_PERMISSION_DENIED","power permission denial/rejection settled");
+   check(!$("system-awake").checked&&!$("system-awake").indeterminate&&db["ol.protection.v1"].enabled===false&&deniedPowerWrites===0,"denied power permission restores verified preference without write");
+  }
+  chrome.permissions.request=()=>{throw Error("synthetic synchronous permission failure")};
+  chrome.runtime.sendMessage=m=>{if(m.type==="ui.protection.status")return Promise.reject(Error("CONNECTION_LOST"));if(m.type==="ui.protection.set")deniedPowerWrites++;return powerTransport(m)};
+  $("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));
+  await until(()=>!$("system-awake").disabled&&$("system-awake").indeterminate,"denied power permission with unavailable read");
+  check($("protection-detail").textContent==="Bilinmiyor"&&deniedPowerWrites===0&&db["ol.protection.v1"].enabled===false,"unknown power read is not a verified preference");
+ }finally{chrome.permissions.request=savedPowerRequest;chrome.runtime.sendMessage=powerTransport}
+ click("refresh");await until(()=>!$("refresh").disabled&&!$("system-awake").indeterminate&&!$("system-awake").checked,"power permission failure recovery");
  navigate("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
@@ -360,8 +377,12 @@ if(benchmark.has("records")){
  const turkishBuiltin=$("command-text").value;
  click("nav-builder");check($("commands-panel").hidden&&!$("builder-panel").hidden,"builder separate workspace");
  await until(()=>$("builder-output").value.length>0,"builder preview");
+ const defaultBuilderText=$("builder-output").value,defaultBuilderTask=$("builder-task").value;
  change("builder-task","audit");await until(()=>$("builder-warnings").textContent.includes("atlandı"),"builder read only");
+ const exactBuilderText=$("builder-output").value;copied=null;click("builder-copy");await until(()=>copied===exactBuilderText&&!$("builder-copy").disabled,"exact builder clipboard");
  $("builder-name").value="Builder test";$("builder-name").dispatchEvent(new Event("input"));click("builder-save");await until(()=>Object.values(db["ol.settings"].data.commands).some(c=>c.name==="Builder test")&&!$("start").disabled,"builder save");
+ click("builder-reset");await until(()=>!$("builder-reset").disabled&&$("builder-output").value===defaultBuilderText&&$("builder-task").value===defaultBuilderTask,"builder reset exact default");
+ change("builder-task","audit");await until(()=>$("builder-warnings").textContent.includes("atlandı"),"builder audit restored");
  $("builder-extra").value="  Extra draft 😀";$("builder-extra").dispatchEvent(new Event("input"));check($("builder-copy").disabled&&$("builder-save").disabled,"stale builder preview disabled immediately");
  await until(()=>$("builder-output").value.includes("Extra draft"),"builder draft");navigate("settings");click("settings-appearance");
  const builderLanguageTransport=chrome.runtime.sendMessage;
