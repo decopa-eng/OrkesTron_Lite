@@ -215,7 +215,7 @@ export function createSessions(store,{
   return {operationId,text:next.data.checkpoints[key].session.text};
  }
  // Strict continuation contract is callable only in offline fixtures. No runtime message or live port.
- function elapsedSample(o){return o?{mono:o.mono,wall:o.wall,binding:o.documentId,active:!o.suspended&&o.connection==="online"&&o.draft==="empty"&&limitKind(o)==="none"&&(o.generating||o.ready)&&o.role!=="unknown",verified:true}:null}
+ function elapsedSample(o){return o?{mono:o.mono,wall:o.wall,binding:o.documentId,active:!o.suspended&&o.connection==="online"&&o.draft==="empty"&&limitKind(o)==="none"&&(o.generating||o.ready)&&o.role!=="unknown"&&!!o.turn,verified:true}:null}
  async function recordElapsed(key,cp,previous,current){
   if(!cp.settings.rollover.enabled||!cp.settings.rollover.time)return cp;
   const segment=activeElapsed(cp.segment,elapsedSample(previous),elapsedSample(current));

@@ -249,3 +249,21 @@ test("R08 ambiguous untyped limit never becomes length or quota and cannot reser
  assert.equal(state.count,0);
  await assert.rejects(f.reserve(a),/INVALID_TRANSITION/);
 });
+
+test("T07-14 missing turn identity cannot accrue active elapsed or trigger time rollover",async()=>{
+ for(const generating of [false,true]){
+  const f=fixture(),policy={...defaultSettings().rollover,enabled:true,time:true,seconds:3};
+  const a=await f.s.start(A,await f.config(A,"confirm",10,policy));
+  await f.s.observeContinuationFixture(A,a.id,f.sample(1,0));
+  const unknown=await f.s.observeContinuationFixture(A,a.id,f.sample(2,1500,{turn:"",generating,ready:!generating}));
+  assert.equal(unknown.ready,false);assert.equal(unknown.rollover.status,generating?"WAIT":"NOT_DUE");
+  await f.s.observeContinuationFixture(A,a.id,f.sample(3,3000));
+  assert.equal((await f.s.status(A,a.id)).segmentActiveMs,0);
+  const first=await f.s.observeContinuationFixture(A,a.id,f.sample(4,4500));
+  assert.equal(first.rollover.status,"NOT_DUE");
+  assert.equal((await f.s.status(A,a.id)).segmentActiveMs,1500);
+  const due=await f.s.observeContinuationFixture(A,a.id,f.sample(5,6000));
+  assert.equal(due.rollover.status,"DUE");assert.deepEqual(due.rollover.reasons,["TIME"]);
+  assert.equal(due.ready,false);assert.equal((await f.s.status(A,a.id)).count,0);
+ }
+});
