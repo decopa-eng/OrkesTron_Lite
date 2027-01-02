@@ -45,23 +45,28 @@ for(const p of expected){
 assert.deepEqual(changed.sort(),[...auditChanges.keys()].sort(),"AUD-02 scope");
 console.log("R09_SCOPE "+JSON.stringify({baseline:BASE,unchangedProtectedFiles:expected.length-changed.length,auditChangedFiles:changed,manifest:true,package:true}));
 
+// R10 uses the same fixture and runner as R09 but a separate pinned baseline.
+// R09 scope checks above always run, and the ordinary R09 invocation is unchanged.
+const R10_BASE="3ea6d609195bb06466d06af17c5ec736aec7e1f0";
+const matched=process.argv[3]!==undefined,perfBaseline=matched?resolve(process.argv[3]):baseline;
+if(matched)assert.equal(execFileSync("git",["-C",perfBaseline,"rev-parse","HEAD"],{encoding:"utf8"}).trim(),R10_BASE);
 const profile=await mkdtemp(join(tmpdir(),"ol-r09-quality-"));
 const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,"http://localhost"),path=u.pathname;
   if(path==="/fixture"){
    const old=u.searchParams.get("baseline")==="1",prefix=old?"/baseline":"";
-   const html=(await readFile(join(old?baseline:root,"src/ui/popup.html"),"utf8")).replace('href="popup.css"','href="'+prefix+'/src/ui/popup.css"').replace('src="popup.js"','src="/tests/fixtures/ui-browser.js"');
+   const html=(await readFile(join(old?perfBaseline:root,"src/ui/popup.html"),"utf8")).replace('href="popup.css"','href="'+prefix+'/src/ui/popup.css"').replace('src="popup.js"','src="/tests/fixtures/ui-browser.js"');
    res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});res.end(html);return;
   }
   if(!/^\/(?:baseline\/)?src\/[a-zA-Z0-9_./-]+$/.test(path)&&path!=="/tests/fixtures/ui-browser.js"||path.includes("..")){res.writeHead(404);res.end();return}
-  const old=path.startsWith("/baseline/"),file=resolve(old?baseline:root,"."+(old?path.slice(9):path));
+  const old=path.startsWith("/baseline/"),file=resolve(old?perfBaseline:root,"."+(old?path.slice(9):path));
   res.writeHead(200,{"Content-Type":extname(file)===".css"?"text/css":"text/javascript; charset=utf-8"});
   res.end(await readFile(file));
  }catch{res.writeHead(404);res.end()}
 });
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let browser;
+let browser,browserClient;
 function cdp(url){
  const socket=new WebSocket(url);let serial=0;const pending=new Map();
  socket.addEventListener("message",event=>{const m=JSON.parse(event.data),p=pending.get(m.id);if(!p)return;clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
@@ -73,6 +78,28 @@ function stats(xs){
  const a=[...xs].sort((x,y)=>x-y),round=x=>Number(x.toFixed(2));
  return {median:round(a[Math.floor(a.length/2)]),p95:round(a[Math.ceil(a.length*.95)-1]),samples:a.length};
 }
+// Browser-process CPU time and aggregate RSS, not a native Edge extension measurement.
+// RSS counts shared pages in each process; compare like-for-like on this Linux runner.
+async function resources(){
+ const {processInfo}=await browserClient.call("SystemInfo.getProcessInfo");
+ assert.ok(processInfo.length>0,"Chromium process inventory");
+ const entries=await Promise.all(processInfo.map(async p=>{
+  const status=await readFile("/proc/"+p.id+"/status","utf8").catch(()=>null);
+  const rss=status?.match(/^VmRSS:\s+(\d+) kB$/m);
+  return {pid:p.id,cpuSeconds:p.cpuTime,rssBytes:rss?Number(rss[1])*1024:null};
+ }));
+ return {at:performance.now(),entries};
+}
+function resourceDelta(a,b){
+ const stable=a.entries.length===b.entries.length&&a.entries.every(p=>b.entries.some(q=>q.pid===p.pid));
+ const complete=[a,b].every(s=>s.entries.every(p=>Number.isFinite(p.cpuSeconds)&&Number.isFinite(p.rssBytes)));
+ const elapsedMs=b.at-a.at;
+ const rss=s=>s.entries.reduce((sum,p)=>sum+p.rssBytes,0);
+ const cpu=s=>s.entries.reduce((sum,p)=>sum+p.cpuSeconds,0);
+ const cpuMs=stable&&complete?(cpu(b)-cpu(a))*1000:null;
+ const valid=complete&&stable&&cpuMs>=0&&elapsedMs>0;
+ return {valid,stable,complete,elapsedMs,cpuMs:valid?cpuMs:null,cpuOneCorePercent:valid?cpuMs/elapsedMs*100:null,rssBeforeBytes:complete?rss(a):null,rssAfterBytes:complete?rss(b):null,processesBefore:a.entries.length,processesAfter:b.entries.length};
+}
 try{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const address="http://127.0.0.1:"+server.address().port;
@@ -83,7 +110,8 @@ try{
  const debug="http://127.0.0.1:"+port;
  const version=await (await fetch(debug+"/json/version")).json();
  const evidence=[];
- const visualDir=join(root,"r09-visual");await mkdir(visualDir,{recursive:true});
+ if(matched){browserClient=cdp(version.webSocketDebuggerUrl);await browserClient.ready}
+ const visualDir=join(root,"r09-visual");if(!matched)await mkdir(visualDir,{recursive:true});
  for(const n of [100,500]){
   const byVersion={baseline:{initial:[],warm:null},current:{initial:[],warm:null}};
   // Alternate pinned/current for cold starts to reduce order bias.
@@ -102,19 +130,57 @@ try{
     }
     assert.ok(state?.ready,label+" fixture not ready");byVersion[label].initial.push(state.initial);
     if(i===4){
+     let activeStart;
+     if(matched){
+      await client.call("Page.bringToFront");
+      await sleep(500);
+      const idleStart=await resources();await sleep(3000);const idleEnd=await resources();
+      byVersion[label].idle=resourceDelta(idleStart,idleEnd);activeStart=idleEnd;
+     }
      const v=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measure(30)",awaitPromise:true,returnByValue:true});
      if(v.exceptionDetails)throw Error(label+" benchmark: "+(v.exceptionDetails.exception?.description??v.exceptionDetails.text));
      byVersion[label].warm=v.result.value;
+     if(matched){
+      await client.call("Emulation.setDeviceMetricsOverride",{width:480,height:900,deviceScaleFactor:1,mobile:false});
+      const nav=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measureNavigation(30)",awaitPromise:true,returnByValue:true});
+      if(nav.exceptionDetails)throw Error(label+" navigation: "+(nav.exceptionDetails.exception?.description??nav.exceptionDetails.text));
+      Object.assign(byVersion[label].warm,nav.result.value);
+      byVersion[label].active=resourceDelta(activeStart,await resources());
+     }
     }
    }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
   }
   const row={records:n};
   for(const [k,v] of Object.entries(byVersion))row[k]={initial:stats(v.initial),...Object.fromEntries(Object.entries(v.warm).map(([name,xs])=>[name,stats(xs)]))};
   const review=[];
-  if(row.current.initial.median>row.baseline.initial.median*1.2)review.push("initial");
-  for(const name of ["search","clearSearch","selection","eventRefresh"])if(row.current[name].p95>Math.max(100,row.baseline[name].p95*1.2))review.push(name);
+  if(matched){
+   if(row.current.initial.median>row.baseline.initial.median*1.15)review.push("initial");
+   for(const name of ["search","clearSearch","selection","eventRefresh","detail","nav"]){
+    assert.equal(row.baseline[name].samples,30);assert.equal(row.current[name].samples,30);
+    if(row.current[name].p95>Math.max(row.baseline[name].p95*1.10,row.baseline[name].p95+5))review.push(name);
+   }
+   for(const label of ["baseline","current"]){
+    assert.equal(row[label].initial.samples,5);
+    row[label].idle=byVersion[label].idle;row[label].active=byVersion[label].active;
+   }
+   const a=row.baseline.idle,b=row.current.idle;
+   if(!a.valid||!b.valid||!row.baseline.active.valid||!row.current.active.valid)review.push("resource-sample-invalid");
+   else{
+    // Explicit noise floors: 0.5 percentage points of one CPU core and 8 MiB aggregate RSS.
+    if(b.cpuOneCorePercent>a.cpuOneCorePercent*1.15&&b.cpuOneCorePercent-a.cpuOneCorePercent>0.5)review.push("idleCPU");
+    if(b.rssAfterBytes>a.rssAfterBytes*1.15&&b.rssAfterBytes-a.rssAfterBytes>8*1024*1024)review.push("idleRAM");
+   }
+  }else{
+   if(row.current.initial.median>row.baseline.initial.median*1.2)review.push("initial");
+   for(const name of ["search","clearSearch","selection","eventRefresh"])if(row.current[name].p95>Math.max(100,row.baseline[name].p95*1.2))review.push(name);
+  }
   row.review=review;evidence.push(row);
  }
+ if(matched){
+  const report={environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:R10_BASE,source:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),clock:"real Chromium performance.now, same synthetic data and runner",resources:"Chromium process aggregate RSS, CDP CPU seconds; idle 3000ms, active 30 iterations per action; not native Edge",noiseFloors:{cpuPercentagePoints:0.5,rssBytes:8*1024*1024},evidence};
+  const dir=join(root,"r10-perf");await mkdir(dir,{recursive:true});await writeFile(join(dir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("R10_UI_PERF "+JSON.stringify(report));
+ }else{
  // One real Chromium page for targeted accessibility/media and screenshot evidence.
  const target=await (await fetch(debug+"/json/new?"+encodeURIComponent("about:blank"),{method:"PUT"})).json();
  const client=cdp(target.webSocketDebuggerUrl);await client.ready;
@@ -330,7 +396,9 @@ try{
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
  console.log("R09_UI_PERF "+JSON.stringify({environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:BASE,clock:"real Chromium performance.now; layout flush; event refresh includes debounce",evidence}));
+ }
 }finally{
+ browserClient?.close();
  if(browser){browser.kill("SIGTERM");await Promise.race([new Promise(r=>browser.once("close",r)),sleep(1500)])}
  server.close();await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
 }

@@ -92,6 +92,26 @@ if(benchmark.has("records")){
      });
     }
     return times;
+   },
+   async measureNavigation(iterations=30){
+    const times={detail:[],nav:[]};
+    const measure=async(name,fn)=>{const start=performance.now();await fn();document.body.getBoundingClientRect();times[name].push(performance.now()-start)};
+    for(let i=0;i<iterations;i++){
+     $("back-to-list").click();
+     check($("sessions-view").dataset.detail==="false","benchmark list before detail");
+     await measure("detail",async()=>{
+      $("chats").querySelectorAll('[data-focus-key^="choose:"]')[i%2].click();
+      await until(()=>!$("start").disabled&&$("preview").value.length>0,"benchmark detail ready");
+      check($("sessions-view").dataset.detail==="true"&&$("target-panel").getClientRects().length>0,"benchmark detail visible");
+      $("target-panel").getBoundingClientRect();
+     });
+     await measure("nav",()=>{
+      navigate("commands");$("commands-view").getBoundingClientRect();
+      navigate("settings");$("settings-view").getBoundingClientRect();
+      navigate("sessions");$("sessions-view").getBoundingClientRect();
+     });
+    }
+    return times;
    }
   };
   result.textContent="PASS";
