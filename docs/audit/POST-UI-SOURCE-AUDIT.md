@@ -42,10 +42,10 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/adapters/chatgpt/live-send.js` | 23681 | OPEN |
 | `src/adapters/chatgpt/tabs.js` | 3557 | REVIEWED — local metadata/permission/resolve/focus and CI 53295362663; FIELD-RC5-02 native field separate |
 | `src/background.js` | 7004 | PARTIAL — local IPC outcome/notification wiring CI 53296269963 PASS; remaining worker/live contracts open |
-| `src/core/continuation-lifecycle.js` | 3583 | OPEN |
-| `src/core/delivery-evidence.js` | 3014 | OPEN |
-| `src/core/response-monitor.js` | 2721 | OPEN |
-| `src/core/rollover-evidence.js` | 1998 | OPEN |
+| `src/core/continuation-lifecycle.js` | 3583 | REVIEWED — pure local lifecycle and existing fixture CI 53297109827; live execution separate |
+| `src/core/delivery-evidence.js` | 3014 | REVIEWED — local ordered metadata proof contract and fixture CI 53297109827; real delivery separate |
+| `src/core/response-monitor.js` | 2721 | REVIEWED — local observation schema/identity/limit and fixture CI 53297109827; native observations separate |
+| `src/core/rollover-evidence.js` | 1998 | REVIEWED — local handoff metadata/receipt and fixture CI 53297109827; context proof separate |
 | `src/core/rollover-policy.js` | 4820 | REVIEWED — local policy/estimate/elapsed and existing CI 53292483071; field separate |
 | `src/core/rollover-transfer.js` | 4028 | REVIEWED — local record/transaction contract and CI 53292483071; provider/field separate |
 | `src/core/session-clock.js` | 668 | REVIEWED — local boundary fix and full CI 53282483190 PASS |
@@ -104,4 +104,6 @@ RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-08](AUD-01-LOCAL-GROUP-08.md): PNG ham dosya/CRC/görsel doğrulama tamamlandı, background yerel bağlantı PARTIAL. Toplu sonuç CI: kaynak c49c07f741e9175d17132b2d53d71ecf73673828 / run 53296269963 / job 165051703185 SUCCESS, Node 255/255, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.
 
-[AUD-04-SELECTED-STOP-OUTCOME-10](AUD-04-SELECTED-STOP-OUTCOME-10.md): seçili stop sonucu/fault sınıflandırması, izole 8/8 PASS, yeni CI açık. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. RELEASE_READY=false.
+[AUD-04-SELECTED-STOP-OUTCOME-10](AUD-04-SELECTED-STOP-OUTCOME-10.md): seçili stop sonucu/fault sınıflandırması, izole 8/8 PASS, CI 53297109827 PASS. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-09](AUD-01-LOCAL-GROUP-09.md): dört saf çekirdek metadata/kanıt kaynak eşlemesi; 5 lifecycle + 19 strict fixture testi, Seçili stop CI: kaynak b0aa04632ed845789eb6970a231a4f2beef549b4 / run 53297109827 / job 165054341169 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. Kaynak/test değişmedi; native/sağlayıcı ayrı. RELEASE_READY=false.
