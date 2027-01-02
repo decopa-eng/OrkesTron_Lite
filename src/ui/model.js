@@ -20,6 +20,18 @@ export function groupRows(view){
 export function needsAttention(r){
  return !r?.chatKey||r.scopeMatchesSession===false||r.session?.halted===true||r.status==="TAB_SUSPENDED"||r.session?.phase==="INTERVENTION_REQUIRED";
 }
+// A read-only overview of grouped local rows, not provider activity.
+// Never turn an unavailable or stale discovery into a reassuring zero.
+export function sessionOverview(rows,verified){
+ if(verified!==true||!Array.isArray(rows))return null;
+ let active=0,attention=0;
+ for(const row of rows){
+  if(needsAttention(row))attention++;
+  else if(["READY","WAITING","AWAITING_EVIDENCE"].includes(sessionPhase(row)))active++;
+ }
+ return {active,attention};
+}
+
 export function filterRows(rows,query,filter="all",language="tr"){
  const locale=language==="en"?"en":"tr";
  const q=query.trim().toLocaleLowerCase(locale);

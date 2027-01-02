@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {applySurface,configureWindowTools,openNativePanel,openStandalone} from "../src/ui/presentation.js";
-import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -90,4 +90,12 @@ test("ORBIT local session visuals do not imply delivery for absent, uncertain or
   assert.deepEqual(sessionVisual(row),{tone:"danger",progress:null});
  for(const patch of [{count:-1},{count:21},{count:"1"},{count:NaN},{turnLimit:0},{turnLimit:1.5},{phase:"UNKNOWN_STATE"}])
   assert.equal(sessionVisual({...base,session:{...base.session,...patch}}).progress,null);
+});
+
+test("ORBIT overview counts grouped local states only and never converts stale data into zero",()=>{
+ const rows=groupRows({rows:[row(1,"a","A"),row(2,"a","A duplicate"),row(3,"b","B"),row(4,null,"Unknown"),row(5,"c","C",{scopeMatchesSession:false}),row(6,"d","D"),row(7,"e","E")],sessions:[{chatKey:"a",phase:"READY"},{chatKey:"b",phase:"WAITING"},{chatKey:"c",phase:"READY"},{chatKey:"d",phase:"PAUSED"},{chatKey:"e",phase:"READY",halted:true}]});
+ assert.deepEqual(sessionOverview(rows,true),{active:2,attention:3});
+ assert.deepEqual(sessionOverview([],true),{active:0,attention:0});
+ for(const verified of [false,undefined,null,1])assert.equal(sessionOverview(rows,verified),null);
+ assert.equal(sessionOverview(null,true),null);
 });

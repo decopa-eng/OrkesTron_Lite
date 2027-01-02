@@ -51,6 +51,8 @@ const EN=Object.freeze({
   "Tümü":"All",
   "Etkin oturumlar":"Active sessions",
   "Müdahale":"Attention",
+  "Yerel etkin": "Local active",
+  "Tüm listenin yerel durumu": "Local status of the entire list",
   "Favoriler":"Favorites",
   "Seç":"Select",
   "Sohbetlere dön":"Back to chats",

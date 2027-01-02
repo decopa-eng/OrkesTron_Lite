@@ -102,6 +102,7 @@ if(benchmark.has("records")){
  await import("/src/ui/popup.js");
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
+ check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","local overview counts grouped rows and unknown attention");
  check($("chats").querySelectorAll(".chat-progress").length===0&&$("chats").querySelectorAll(".chat-state").length===3,"idle rows have state but no fabricated meter");
  check($("chats").querySelectorAll('.chat-state[data-tone="danger"]').length===1,"unknown identity retains explicit attention tone");
  check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
@@ -114,6 +115,7 @@ if(benchmark.has("records")){
  check(originalRows.every((row,i)=>$("chats").children[i]===row),"selection exit reuses stable rows");
  change("chat-filter","attention");check($("chats").querySelectorAll(".chat-row").length===1&&$("chats").textContent.includes("Unknown"),"attention filter");
  change("chat-filter","active");check(!$("empty").hidden&&$("empty").textContent.includes("Eşleşen"),"empty filter distinct");
+ check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","overview is independent of visible filter");
  check($("selection-mode").disabled&&$("select-all").disabled&&$("clear-selection").hidden,"empty filter has no misleading selection actions");
  change("chat-filter","all");
  navigate("sessions");const originalNavSend=chrome.runtime.sendMessage;let navMessages=0;
@@ -224,7 +226,7 @@ if(benchmark.has("records")){
  $("search").value="";$("search").dispatchEvent(new Event("input"));check($("selection-count").textContent==="1 seçili","hidden selection restored");
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
- begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
+ begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("overview-active").textContent==="1","ready counts as local active");check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
  const localMeter=()=>[...$("chats").querySelectorAll(".chat-row")].find(el=>el.querySelector('[data-focus-key="choose:'+key+'"]'))?.querySelector(".chat-progress");
  check(localMeter()?.value===0&&localMeter()?.max===(await sessions.list()).find(s=>s.chatKey===key)?.turnLimit&&localMeter()?.getAttribute("aria-hidden")==="true","ready local meter has verified zero");
  check(!$("variant-label").hidden&&$("variant-title").textContent==="Sonraki başlangıç talimatı"&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot distinguishes future instruction");
@@ -540,7 +542,8 @@ if(benchmark.has("records")){
  iframe.remove();
   const unchangedRow=$("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row");
   const renamedRow=$("chats").querySelector('[data-focus-key="choose:chatgpt:'+B+'"]').closest(".chat-row");
-  tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
+  tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));
+  check($("overview-active").textContent==="Bilinmiyor"&&$("overview-attention").textContent==="Bilinmiyor","queued refresh invalidates overview immediately");await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
   check($("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row")===unchangedRow,"unchanged row survives metadata refresh");
   check(!renamedRow.isConnected,"changed row does not retain stale content");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");

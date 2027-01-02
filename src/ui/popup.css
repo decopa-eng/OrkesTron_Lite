@@ -104,6 +104,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .session-grid{display:grid;gap:var(--space);align-items:start;min-width:0}
 .session-toolbar{padding-inline:2px}
 #list-panel{min-width:0}
+.session-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:2px 0 8px;border-bottom:1px solid var(--divider);gap:8px;min-width:0}
+.session-overview>div{min-width:0;display:flex;flex-direction:column;gap:2px;padding-inline:4px}
+.session-overview>div+div{border-inline-start:1px solid var(--divider);padding-inline-start:12px}
+.session-overview dt{color:var(--secondary);font-size:.86rem;overflow-wrap:anywhere}
+.session-overview dd{margin:0;color:var(--text);font-size:1.32rem;line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.session-overview dd[data-state=active]{color:var(--link)}
+.session-overview dd[data-state=attention]{color:var(--danger)}
+.session-overview dd[data-state=unknown]{color:var(--secondary);font-size:.86rem;font-weight:500}
 #list-panel:not([data-selecting=true]) .chat-row{grid-template-columns:minmax(0,1fr) auto}
 #list-panel:not([data-selecting=true]) .chat-info{grid-column:1/-1}
 .chat-row[data-attention=true] .chat-reason{color:var(--danger)}

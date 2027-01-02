@@ -2,7 +2,7 @@ import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,applySurface,configureWindowTools,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
 import {MAX_PROMPT_LENGTH,validatePrompt} from "../prompts/validation.js";
-import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,sessionOverview,canStart,targetOf,configOf} from "./model.js";
 applySurface(document,chrome,globalThis);
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
@@ -167,7 +167,17 @@ function renderList(){
   if(el&&!el.disabled&&el.getClientRects().length)el.focus({preventScroll:true});
  }
 }
+function renderSessionOverview(){
+ const overview=sessionOverview(rows,!viewStale&&!discoveryFailed&&view?.offline!==true&&view!==null);
+ for(const [id,key] of [["overview-active","active"],["overview-attention","attention"]]){
+  const el=$(id),value=overview?String(overview[key]):t("Bilinmiyor");
+  if(el.textContent!==value)el.textContent=value;
+  const state=overview?(overview[key]>0?key:"neutral"):"unknown";
+  if(el.dataset.state!==state)el.dataset.state=state;
+ }
+}
 function controls(){
+ renderSessionOverview();
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
  renderStopNotice();
  $("target-panel").hidden=!r;if(!r)setDetail(false);
@@ -526,7 +536,7 @@ function editing(){return !!document.activeElement?.matches("input:not([type=che
 function requestRefresh(){
  $("live-probe-result").textContent="";
  // Invalidate stale presentation immediately, even if a focused edit defers the read.
- viewStale=true;refreshQueued=true;closeBatch();clearHandoffChecks();$("rollover-safe").checked=false;invalidateBackup();
+ viewStale=true;refreshQueued=true;renderSessionOverview();closeBatch();clearHandoffChecks();$("rollover-safe").checked=false;invalidateBackup();
  if(isBusy()||editing()||refreshTimer!==null)return;
  refreshTimer=setTimeout(()=>{
   refreshTimer=null;
