@@ -10,7 +10,7 @@ import {createTabAdapter} from "../src/adapters/chatgpt/tabs.js";
 const uuid=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const identity=n=>({provider:"chatgpt",conversationId:uuid(n),verified:true});
 const key=n=>"chatgpt:"+uuid(n);
-function fixture(synthetic=true){
+function fixture(synthetic=true,manualRollover=false){
  let id=0,ms=0,failMode=null;
  const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){if(failMode==="before"){failMode=null;throw Error("quota")}Object.assign(db,structuredClone(v));if(failMode==="after"){failMode=null;throw Error("ack lost")}}};
  const store=createSettingsStore(area),library=createCommandLibrary(store);
@@ -20,7 +20,7 @@ function fixture(synthetic=true){
  const rows=new Map(),tab=(n,scope="normal")=>({id:n,windowId:1,url:"https://chatgpt.com/"+(scope==="normal"?"":"g/"+scope+"/")+"c/"+uuid(n),title:"same"});
  rows.set(1,tab(1));
  const adapter=createTabAdapter({tabs:{async query(){return [...rows.values()]},async get(n){if(!rows.has(n))throw Error("closed");return rows.get(n)}},permissions:{async contains(){return true}}});
- const targets=createChatTargets({adapter,store,sessions:s,library});
+ const targets=createChatTargets({adapter,store,sessions:s,library,manualRollover});
  const start=async(n=1,limit=997)=>{const d=defaultSettings();await store.saveChat(identity(n),{...d,turnLimit:limit,rollover:{...d.rollover,enabled:true,turns:true,turnInterval:1}},false);const p=await library.preview("OP-01","tr","continue");return s.start(identity(n),{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"})};
  const begin=async(a,n=1,extra={})=>s.reserveRollover(identity(n),a.id,{scope:"normal",excluded:[key(n)],confirmed:true,safeState:true,revision:await revision(),...extra});
  const commit=async(a,b,from=1,to=2,extra={})=>s.transferRollover(identity(from),a.id,identity(to),{operationId:b.rolloverPending.id,scope:"normal",confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await revision(),...extra});
@@ -291,4 +291,18 @@ test("T07-20 successful or stale dismissal preserves scope of existing stop sema
  await assert.rejects(s.dismissIntervention(identity(1),a.id,false),/SESSION_CONFIRMATION_REQUIRED/);
  const stopped=await s.dismissIntervention(identity(1),a.id,true);
  assert.equal(stopped.phase,"STOPPED");assert.equal(stopped.count,0);assert.equal(stopped.rolloverPending,undefined);
+});
+
+test("T07-18 candidate listing excludes known scope conflicts without hiding safe duplicates",async()=>{
+ const f=fixture(false,true),a=await f.start();
+ const pending=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));f.rows.set(7,{...f.tab(2,"g-p-other"),id:7,status:"loading"});f.rows.set(3,f.tab(3));f.rows.set(8,{...f.tab(3),id:8});
+ const visible=async()=>{const result=await f.targets.list();assert.equal(result.handoffs[0].operationId,pending.rolloverPending.id);return result.handoffs[0].candidates.map(r=>r.tabId)};
+ assert.deepEqual(await visible(),[3,8]);
+ f.rows.delete(7);assert.deepEqual(await visible(),[2,3,8]);
+ f.rows.set(9,{...f.tab(1,"g-p-other"),id:9});assert.deepEqual(await visible(),[]);
+ f.rows.delete(9);f.rows.set(1,{...f.tab(1),status:"loading"});assert.deepEqual(await visible(),[]);
+ f.rows.delete(1);assert.deepEqual(await visible(),[2,3,8]);
+ assert.equal((await f.s.status(identity(1),a.id)).count,0);
+ assert.equal((await f.s.list()).length,1);
 });

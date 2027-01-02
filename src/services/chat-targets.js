@@ -97,7 +97,24 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  }
  async function list(){
   const rows=await scan(),state=await sessions.list(),r=await store.read();
-  const handoffs=manualRollover?Object.entries(r.data.checkpoints).filter(([key,cp])=>cp.chatKey===key&&cp.transfer?.pending).map(([,cp])=>{const p=cp.transfer.pending;return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates:rows.filter(row=>!offline&&row.identity&&row.scope===p.scope&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title}))}}):[];
+  const pending=manualRollover?Object.entries(r.data.checkpoints).filter(([key,cp])=>cp.chatKey===key&&cp.transfer?.pending):[];
+  // Candidate presentation is advisory and must not offer a known scope conflict.
+  // Build the index only for a pending handoff; no extra discovery or page access.
+  const scopeIndex=new Map();
+  if(pending.length)for(const row of rows){
+   const key=row.chatKey??row.hintKey,scope=row.scope??row.hintScope;
+   if(!key)continue;
+   let entry=scopeIndex.get(key);
+   if(!entry){entry={scopes:new Set(),verified:new Set()};scopeIndex.set(key,entry)}
+   if(scope!=null)entry.scopes.add(scope);
+   if(row.identity&&row.chatKey===key)entry.verified.add(row.scope);
+  }
+  const handoffs=pending.map(([,cp])=>{
+   const p=cp.transfer.pending,source=scopeIndex.get(cp.chatKey);
+   const sourceSafe=!source||source.verified.has(p.scope)&&source.scopes.size===1&&source.scopes.has(p.scope);
+   const candidates=!offline&&sourceSafe?rows.filter(row=>row.identity&&row.scope===p.scope&&scopeIndex.get(row.chatKey)?.scopes.size===1&&!p.excluded.includes(row.chatKey)&&!cp.transfer.history.includes(row.chatKey)&&!Object.hasOwn(r.data.checkpoints,row.chatKey)).map(row=>({tabId:row.tabId,chatKey:row.chatKey,title:row.title})):[];
+   return {sourceKey:cp.chatKey,masterId:cp.session.id,operationId:p.id,phase:cp.session.phase,reason:cp.session.reason,count:cp.count,turnLimit:cp.settings.turnLimit,candidates};
+  });
   const scopes=new Map(state.filter(s=>s.rolloverScope).map(s=>[s.chatKey,s.rolloverScope]));
   return {revision:r.revision,offline,handoffs,rows:rows.map(row=>({...publicRow(row),scopeMatchesSession:!scopes.has(row.chatKey)||scopes.get(row.chatKey)===row.scope,settings:row.identity?(r.data.chats[row.chatKey]?.settings??r.data.preferences.defaults):null,favorite:row.identity?(r.data.chats[row.chatKey]?.favorite??false):false})),sessions:state,capabilities:{manualPreparation:"AVAILABLE",manualRollover:manualRollover?"AVAILABLE":"BLOCKED",confirmed:liveSend&&confirmedEnabled()?"EXPERIMENTAL":"BLOCKED",automatic:automatic&&automaticEnabled()?"EXPERIMENTAL":"BLOCKED",providerState:"UNKNOWN"}};
  }
