@@ -27,3 +27,40 @@ test("confirmed and automatic preferences are independently default-off and inde
  await a.set(true,true);await c.set(false,false);assert.equal(a.enabled(),true);assert.equal(c.enabled(),false);
  assert.deepEqual(db[CONFIRMED_KEY],{version:1,confirmed:false});assert.deepEqual(db[FEATURE_KEY],{version:1,automatic:true});
 });
+
+test("disabled preference survives cleanup rejection in either mode and reload remains disabled",async()=>{
+ for(const [field,key] of [["automatic",FEATURE_KEY],["confirmed",CONFIRMED_KEY]]){
+  for(const asyncFailure of [false,true]){
+   const db={[key]:{version:1,[field]:true}};
+   const other=field==="automatic"?CONFIRMED_KEY:FEATURE_KEY,otherField=field==="automatic"?"confirmed":"automatic";
+   db[other]={version:1,[otherField]:true};
+   let calls=0;
+   const area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
+   const gate=createFeatureGate({area,field,onDisable:()=>{calls++;if(asyncFailure)return Promise.reject(Error("CLEANUP_FAILED"));throw Error("CLEANUP_FAILED")}});
+   assert.equal((await gate.status())[field],true);
+   const disabling=gate.set(false,false);
+   assert.equal(gate.enabled(),false);
+   await assert.rejects(disabling,/CLEANUP_FAILED/);
+   assert.equal(calls,1);
+   assert.deepEqual(db[key],{version:1,[field]:false});
+   assert.deepEqual(db[other],{version:1,[otherField]:true});
+   assert.equal((await createFeatureGate({area,field}).status())[field],false);
+  }
+ }
+});
+test("disabled preference is checked before pending cleanup settles",async()=>{
+ let stored={version:1,automatic:true},release,readBack;
+ const cleanup=new Promise(resolve=>{release=resolve});
+ const persisted=new Promise(resolve=>{readBack=resolve});
+ let wrote=false;
+ const area={async set(v){stored=structuredClone(v[FEATURE_KEY]);wrote=true},async get(){if(wrote)readBack();return {[FEATURE_KEY]:structuredClone(stored)}}};
+ const gate=createFeatureGate({area,onDisable:()=>cleanup});
+ await gate.status();
+ const disabling=gate.set(false,false);
+ try{
+  await persisted;
+  assert.equal(gate.enabled(),false);
+  assert.equal((await createFeatureGate({area}).status()).automatic,false);
+ }finally{release()}
+ await disabling;
+});

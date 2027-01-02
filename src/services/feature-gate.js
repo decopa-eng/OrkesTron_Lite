@@ -26,13 +26,20 @@ export function createFeatureGate({area,onDisable=()=>{},field="automatic"}){
    return serial(async()=>{
     initialized=true;
     try{
-     await revoked;
+     // Revocation starts synchronously above. Persist the disabled preference
+     // independently of cleanup: a rejected or interrupted cleanup must not
+     // leave the previous enabled preference for the next worker to load.
      await area.set({[key]:{version:1,[field]:value}});
      const check=(await area.get(key))[key];
      if(!valid(check)||check[field]!==value)throw Error("WRITE_UNVERIFIED");
+     await revoked;
      if(revision===epoch)enabled=value;
      return status();
-    }catch(e){await revoke();throw e}
+    }catch(e){
+     if(value){try{await revoke()}catch{/* retain the original failure */}}
+     else{enabled=false;revision++;} // cleanup already requested; never re-enable
+     throw e;
+    }
    });
   },
   changed:record=>{if(!valid(record)||!record[field]){initialized=true;void revoke().catch(()=>{})}}
