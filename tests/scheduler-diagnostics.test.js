@@ -46,3 +46,20 @@ test("T07-13 rollover failures are bounded anonymous diagnostics, not chat ident
  for(const code of ["ROLLOVER_UNCERTAIN","ROLLOVER_CAPACITY","SETTINGS_TOO_LARGE","chatgpt:private-id"])await d.record(code);
  assert.deepEqual((await d.export()).events.map(e=>e.code),["ROLLOVER_UNCERTAIN","ROLLOVER_CAPACITY","SETTINGS_TOO_LARGE"]);
 });
+
+test("R08 deadline expiry is refreshed before the optional local recheck",async()=>{
+ const order=[],alarms=[];
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){order.push("refresh");return null}},alarms:{async create(n,x){alarms.push(x.when)},async clear(){order.push("clear")}},clock:()=>100000,recheck:async()=>{order.push("check");return {started:0}}});
+ assert.equal((await s.sync()).status,"IDLE");
+ assert.deepEqual(order,["refresh","check","clear"]);assert.deepEqual(alarms,[]);
+});
+test("R08 scheduler retains the later coordinator-only deadline and clears it when absent",async()=>{
+ let now=100000,local=5000,hint=8000;const calls=[];
+ const s=createLocalScheduler({sessions:{async nextLocalDeadline(){return local}},alarms:{async create(n,x){calls.push(["create",x.when])},async clear(){calls.push(["clear"])}},clock:()=>now,recheck:async()=>({started:0,remainingMs:hint})});
+ assert.equal((await s.sync()).when,105000);
+ now=105000;local=null;hint=3000;
+ assert.equal((await s.onAlarm(ALARM_NAME)).when,108000);
+ now=108000;hint=null;
+ assert.equal((await s.onAlarm(ALARM_NAME)).status,"IDLE");
+ assert.deepEqual(calls,[["create",105000],["create",108000],["clear"]]);
+});

@@ -50,7 +50,7 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
  }
  async function scan(){
   if(!allowed())return {started:0};
-  let started=0;
+  let started=0,remainingMs=null;
   for(const e of [...entries.values()]){
    if(jobs.size>=parallel)break;
    if(e.job||!e.binding||entries.get(e.key)!==e)continue;
@@ -60,11 +60,15 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
     const now=clockSample(clock),state=waitState(e.since,now,e.wait);
     const excess=now.mono-e.since.mono-e.wait*1000;
     if(state.status==="CLOCK_CHANGED"||excess>(e.wait?MAX_SLOW_GAP_MS:MAX_SAMPLE_GAP_MS)){await failClosed(e);continue}
-    if(state.status!=="READY"||s.phase!=="READY")continue;
+    if(state.status==="WAITING"){
+     remainingMs=remainingMs===null?state.remainingMs:Math.min(remainingMs,state.remainingMs);
+     continue;
+    }
+    if(s.phase!=="READY")continue;
     launch(e);started++;
    }catch{await failClosed(e)}
   }
-  return {started};
+  return {started,remainingMs};
  }
  return {arm,pump:()=>{if(pumping)return pumping;pumping=scan().finally(()=>pumping=null);return pumping},
   cancel:(key,id)=>{for(const e of entries.values())if((key===undefined||e.key===key)&&(id===undefined||e.id===id))drop(e)},

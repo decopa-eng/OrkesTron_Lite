@@ -255,3 +255,17 @@ test("R08 failed durable mode-revocation read latches session safety",async()=>{
  await assert.rejects(f.sessions.reserveLive(identity,f.session.id,{expectedText:f.session.text,confirmed:true,scope:"normal",mode:"auto"},()=>{}),/SESSION_HALTED/);
  assert.equal(f.clicks(),0);
 });
+
+test("R08 existing coordinator reports its local wait even when checkpoint is already READY",async()=>{
+ let now=0,phase="READY",count=0;
+ const clock={monotonic:()=>now,wall:()=>10000+now};
+ const config={identity:{provider:"chatgpt",conversationId:"test",verified:true},tabId:1,key:"chatgpt:test",id:"master",text:"fixture",confirmed:true};
+ const settings={mode:"auto",delaySeconds:5,rollover:{enabled:false}};
+ const state=()=>({id:config.id,phase,count,text:config.text,turnLimit:3,settings});
+ const a=createAutomaticContinuation({sessions:{async status(){return state()},async disrupt(){phase="INTERVENTION_REQUIRED"}},live:{async bindAutomatic(){return {}},async sendAutomatic(){count++;phase="WAITING";now=1000;return {state:state(),binding:{}}},invalidate(){}},clock,enabled:true});
+ await a.arm(config);
+ await a.pump();await a.settled();
+ phase="READY";now=5500;
+ const waiting=await a.pump();assert.equal(waiting.started,0);assert.equal(waiting.remainingMs,500);assert.equal(count,1);
+ a.cancel();assert.equal((await a.pump()).remainingMs,null);
+});
