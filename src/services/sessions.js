@@ -384,12 +384,13 @@ export function createSessions(store,{
   }
   clearLocal(key);return summary(next.data.checkpoints[key]);
  }
- async function suspend(identity,id){
+ async function suspend(identity,id,reload=false){
   const key=verifiedChat(identity);
   const next=await safetyWrite(()=>update(d=>{
    const cp=checked(d,key,id);
    if(!ACTIVE.has(cp.session.phase))return d;
-   return replace(d,key,cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED","TAB_SUSPENDED"));
+   if(reload&&(cp.settings.mode!=="manual"||cp.session.phase!=="READY"))return replace(d,key,transition(cp,"INTERVENTION_REQUIRED",cp.session.phase==="AWAITING_EVIDENCE"?"UNCERTAIN_OUTCOME":"UNKNOWN_STATE"));
+   return replace(d,key,cp.session.phase==="AWAITING_EVIDENCE"?transition(cp,"INTERVENTION_REQUIRED","UNCERTAIN_OUTCOME"):transition(cp,"PAUSED",reload?"RESTART_REQUIRES_USER":"TAB_SUSPENDED"));
   }));
   waits.delete(key);monitors.delete(key);proofs.delete(key);return summary(next.data.checkpoints[key]);
  }
@@ -455,6 +456,7 @@ export function createSessions(store,{
   reserveRollover:(identity,id,config)=>serial(()=>command(()=>reserveRollover(identity,id,config))),
   transferRollover:(identity,id,candidate,config)=>serial(()=>command(()=>transferRollover(identity,id,candidate,config))),
   suspend:(identity,id)=>serial(()=>command(()=>suspend(identity,id),true)),
+  pauseForReload:(identity,id)=>serial(()=>command(()=>suspend(identity,id,true),true)),
   disrupt:(identity,id,reason)=>serial(()=>command(()=>disrupt(identity,id,reason),true)),
   reserveLive:(identity,id,config,guard)=>serial(()=>command(()=>reserveLive(identity,id,config,guard))),
   completeLive:(identity,evidence,guard)=>serial(()=>command(()=>complete(identity,{...evidence,verified:true},true,guard))),

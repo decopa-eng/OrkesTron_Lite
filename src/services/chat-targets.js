@@ -7,7 +7,7 @@ const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOW
 const DISCOVERY_BACKOFF_MS=Object.freeze([250,750]);
 const MAX_EVENT_KEYS=500;
 const transientDiscovery=e=>["CONNECTION_LOST","UNKNOWN_STATE"].includes(e?.message);
-const publicRow=({identity,hintKey,scope,origin,...row})=>({...row,chatType:identity?(scope==="normal"?"normal":"project"):"unknown"});
+const publicRow=({identity,hintKey,hintScope,reloading,scope,origin,...row})=>({...row,chatType:identity?(scope==="normal"?"normal":"project"):"unknown"});
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
  return {provider:"chatgpt",conversationId:key.slice(8),verified:true};
@@ -33,6 +33,9 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
    const moved=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey!==null&&r.chatKey!==x.chatKey));
    const sleeping=rows.some(r=>r.status==="TAB_SUSPENDED"&&r.hintKey===session.chatKey);
    const unknown=previous.some(x=>rows.some(r=>r.tabId===x.tabId&&r.chatKey===null));
+   // A same-route loading hint can only reduce manual authority, never grant it.
+   const reload=!reason&&!session.halted&&session.settings?.mode==="manual"&&session.phase==="READY"&&session.rolloverScope&&previous.some(p=>p.scope===session.rolloverScope&&rows.some(r=>r.tabId===p.tabId&&r.windowId===p.windowId&&r.origin===p.origin&&r.reloading===true&&r.hintKey===session.chatKey&&r.hintScope===p.scope));
+   if(reload){await sessions.pauseForReload(identityForKey(session.chatKey),session.id);continue}
    if(!reason&&sleeping){await sessions.suspend(identityForKey(session.chatKey),session.id);continue}
    await sessions.disrupt(identityForKey(session.chatKey),session.id,reason??(moved?"IDENTITY_CHANGED":unknown?"UNKNOWN_STATE":"TAB_CLOSED"));
   }
