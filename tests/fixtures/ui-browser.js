@@ -260,9 +260,9 @@ if(benchmark.has("records")){
   $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));
   await until(()=>!$("system-awake").disabled&&!$("error").hidden&&$("error-code").textContent==="PROTECTION_STORAGE_ERROR","failed power preference write");
   check(!$("system-awake").checked&&db["ol.protection.v1"].enabled===true&&$("protection-detail").textContent.includes("Koruma doğrulanamadı"),"failed opt-out shows fenced state and error");
-  click("clear-error");
  }finally{area.set=protectionSet}
- $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("system-awake").disabled,"power opt-out recovered");navigate("sessions");
+ $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("system-awake").disabled,"power opt-out recovered");
+ check(!$("error").hidden&&$("error-code").textContent==="PROTECTION_STORAGE_ERROR","recovered preference preserves error until explicit dismissal");navigate("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");

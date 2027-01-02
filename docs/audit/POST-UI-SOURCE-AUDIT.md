@@ -95,3 +95,5 @@ RELEASE_READY=false.
 [AUD-04-DIAGNOSTICS-RESULT-07](AUD-04-DIAGNOSTICS-RESULT-07.md): unavailable tanılama işlem sonucu düzeltmesi; izole 8/8 PASS, CI 53294516615 PASS. Messaging/popup PARTIAL; koruma sonucu ayrı. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
 
 [AUD-04-PROTECTION-RESULT-08](AUD-04-PROTECTION-RESULT-08.md): Tanılama CI: 53294516615 / job 165046174048 / 249/249 PASS, fail/skip 0; Chromium, perf, package, R09 SUCCESS (18 eşit, 17 pinli). Koruma IPC sonuç düzeltmesi; yeni CI açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
+
+[AUD-CI-02-ERROR-LIFETIME](AUD-CI-02-ERROR-LIFETIME.md): Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture erken dismissal düzeltildi, yeni CI açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.

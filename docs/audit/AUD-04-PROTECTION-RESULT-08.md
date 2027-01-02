@@ -9,3 +9,5 @@ Düzeltme: setEnabled için yakalanan mevcut hataya operationError eklenir (stat
 İzole V8 gerçek handler ve service ile fixture storage, native güç stubları: önce 4/9, sonra 9/9 PASS. Sözdizimi PASS; üç Node ve Chromium başarısız opt-out / kurtarma senaryosu eklendi. Native Edge değil; yeni CI açık. R09 mevcut 17 pin kapsamı korunur; yalnız iki hash değişti. Tanılama CI: 53294516615 / job 165046174048 / 249/249 PASS, fail/skip 0; Chromium, perf, package, R09 SUCCESS (18 eşit, 17 pinli).
 
 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
+**CI:** Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture düzeltmesi: [AUD-CI-02](AUD-CI-02-ERROR-LIFETIME.md).
