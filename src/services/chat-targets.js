@@ -7,6 +7,8 @@ const DISRUPT=new Set(["IDENTITY_CHANGED","TAB_CLOSED","CONNECTION_LOST","UNKNOW
 const DISCOVERY_BACKOFF_MS=Object.freeze([250,750]);
 const MAX_EVENT_KEYS=500;
 const transientDiscovery=e=>["CONNECTION_LOST","UNKNOWN_STATE"].includes(e?.message);
+// Contradictory route hints may veto a handoff, never authorize one.
+const conflictingScope=(rows,key,scope)=>rows.some(r=>(r.chatKey===key||r.hintKey===key)&&(r.scope??r.hintScope)!=null&&(r.scope??r.hintScope)!==scope);
 const publicRow=({identity,hintKey,hintScope,reloading,scope,origin,...row})=>({...row,chatType:identity?(scope==="normal"?"normal":"project"):"unknown"});
 function identityForKey(key){
  if(typeof key!=="string"||!/^chatgpt:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key))fail("INVALID_TARGET");
@@ -177,6 +179,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
  async function reserveRollover(tabId,key,id,{confirmed,safeState,revision,limitKind="none"},h){
   requireConnected();const rows=await scan(),row=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
+  if(conflictingScope(rows,key,row.scope))fail("ROLLOVER_SCOPE_MISMATCH");
   const excluded=[...new Set([key,...rows.map(r=>r.chatKey??r.hintKey).filter(Boolean)])];
   const result=await sessions.reserveRollover(row.identity,id,{scope:row.scope,excluded,confirmed,safeState,revision,limitKind});
   if(canceled(h)){try{await sessions.stop(row.identity,id)}finally{if(protection)await protection.sync()}fail("SESSION_HALTED")}
@@ -194,7 +197,8 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   const views=await adapter.discover();requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
   const sourceViews=views.filter(v=>v.chatKey===sourceKey||v.hintKey===sourceKey);
-  if(sourceViews.length&&!sourceViews.some(v=>v.identity&&v.chatKey===sourceKey&&v.scope===source.rolloverScope))fail("ROLLOVER_SCOPE_MISMATCH");
+  if(conflictingScope(sourceViews,sourceKey,source.rolloverScope)||sourceViews.length&&!sourceViews.some(v=>v.identity&&v.chatKey===sourceKey&&v.scope===source.rolloverScope))fail("ROLLOVER_SCOPE_MISMATCH");
+  if(conflictingScope(views,key,row.scope))fail("ROLLOVER_SCOPE_MISMATCH");
   const fresh=await target(tabId,key);requireConnected();
   if(canceled(h))fail("SESSION_HALTED");
   if(fresh.scope!==row.scope||fresh.origin!==row.origin||fresh.windowId!==row.windowId)fail("IDENTITY_CHANGED");

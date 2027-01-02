@@ -234,3 +234,35 @@ test("R08 manual handoff rejects candidate scope change during final metadata va
  assert.equal((await f.s.list()).length,1);
  assert.equal((await f.s.status(identity(1),a.id)).rolloverPending.id,b.rolloverPending.id);
 });
+
+test("T07-18 handoff rejects conflicting source route even when a matching duplicate is present",async()=>{
+ const f=fixture(false),a=await f.start();
+ f.rows.set(7,{...f.tab(1,"g-p-other"),id:7});
+ const begin=async()=>f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ const before=await f.store.read();
+ await assert.rejects(begin(),/ROLLOVER_SCOPE_MISMATCH/);
+ assert.deepEqual(await f.store.read(),before);
+ f.rows.delete(7);
+ const b=await begin(),config=async()=>({operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));
+ f.rows.set(7,{...f.tab(1,"g-p-other"),id:7,status:"loading"});
+ const pending=await f.store.read();
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),await config()),/ROLLOVER_SCOPE_MISMATCH/);
+ assert.deepEqual(await f.store.read(),pending);
+ f.rows.delete(7);
+ const c=await f.targets.transferRollover(key(1),a.id,2,key(2),await config());
+ assert.equal(c.phase,"PAUSED");assert.equal(c.masterId,a.id);assert.equal(c.count,0);
+});
+test("T07-18 handoff rejects ambiguous candidate route and allows matching duplicate views",async()=>{
+ const f=fixture(false),a=await f.start();
+ const b=await f.targets.reserveRollover(1,key(1),a.id,{confirmed:true,safeState:true,revision:await f.revision()});
+ f.rows.set(2,f.tab(2));f.rows.set(7,{...f.tab(2,"g-p-other"),id:7});
+ const config=async()=>({operationId:b.rolloverPending.id,confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()});
+ const pending=await f.store.read();
+ await assert.rejects(f.targets.transferRollover(key(1),a.id,2,key(2),await config()),/ROLLOVER_SCOPE_MISMATCH/);
+ assert.deepEqual(await f.store.read(),pending);
+ f.rows.set(7,{...f.tab(2),id:7});
+ const c=await f.targets.transferRollover(key(1),a.id,2,key(2),await config());
+ assert.equal(c.phase,"PAUSED");assert.equal(c.count,0);assert.equal(c.segmentIndex,2);
+ assert.equal((await f.s.list()).length,1);
+});
