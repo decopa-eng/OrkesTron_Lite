@@ -1,0 +1,12 @@
+# OrkesTron Lite — 0.0.1-dev-rc.9
+
+Geliştirme saha adayı; nihai yayın değildir. Paket doğrulaması açık; indirme bağlantısı eklenecek. Dış ZIP içindeki OrkesTron-Lite-0.0.1-dev-rc.9.zip kurulum dosyasıdır.
+
+1. RC.8 veya eski kurulumda tümünü durdur, bekleyen manuel devri iptal et, güç korumasını kapat ve korumanın bırakıldığını kontrol et. Tercih/komut yedeğini ve eski kurulum klasörünü sakla; gerekirse ayrı test profili kullan.
+2. PowerShell: `Get-FileHash -Algorithm SHA256 .\\OrkesTron-Lite-0.0.1-dev-rc.9.zip`. Beklenen SHA-256: `de465ab7d6bb941e1a7e180e2a43932c0afc221eeeae73409d959c056a034c6c`. Uyuşmazsa kurma.
+3. ZIP'i temiz klasöre aç; manifest.json kökte. Edge'de eski uzantıyı devre dışı bırak, edge://extensions üzerinden temiz kurulum klasörünü yükle veya aynı kurulum yolunu temiz dosyalarla güncelleyip yeniden yükle. 5.3.0/RC.8 ile aynı profilde eşzamanlı çalıştırma.
+4. Eski müdahale kaydı otomatik silinmez. Gerekçeyi inceleyin; önceki sonuç belirsizse değerlendirmeden terk etmeyin. Yeni test için hassas olmayan ayrı sohbet kullanın. [R01–R05](acceptance/FIELD-RC5-02-NEXT-CANDIDATE.md): manuel oturum başlatın, aynı sohbeti yenileyin, yükleme bitince açık Sürdür eylemini deneyin. Önce araç çubuğu ikonuna tıklayıp popup'ın yaklaşık 400px içerik genişliğinde okunabilir açıldığını, yatay taşma olmadığını, global stop ve üç çalışma alanının erişilebilir olduğunu kontrol et. Ardından manuel kullanım; deneysel onaylı/otomatik tercihlerin kapalı olduğunu kontrol et (eski tercihler korunabilir). Otomatik sohbet devri kullanılamıyor; worker restart açık kullanıcı sürdürmesi gerektirir. Yazılı yetki ve sağlayıcı uygunluğu doğrulanmadan canlı özellik denenmez.
+5. Normal tarayıcı site istisnası yalnız kullanıcı tarafından yönetilir; otomatik izin değişikliği yok. Native yan panel desteklenmezse ayrı sayfa/popup. Güç API/izin yoksa durum uyarısı; koruma bırakma doğrulanamazsa önce durdur, sorun sürerse uzantıyı devre dışı bırak ve tarayıcıyı normal yeniden başlat.
+6. [Tek hedefli saha protokolü](acceptance/R10-RC9-field-gate.md). Sorunda tümünü durdur, devri iptal et, güç korumasını kapat, uzantıyı devre dışı bırak; eski klasör/profil yedeğine dön. Öncelikli geri dönüş önceki doğrulanmış RC.8 kurulum klasörü/yedeği; gerekirse [RC.3](INSTALL-DEV-RC3.md) kullan. Önceki sürümün yeni kayıtları okuyacağı garanti edilmez; doğrudan depolama düzenleme yok.
+
+[Paket kanıtı](acceptance/T11-dev-rc9.md). RELEASE_READY=false.
