@@ -20,7 +20,8 @@ export function createSessions(store,{
  const waits=new Map(),monitors=new Map(),proofs=new Map();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
  const update=fn=>store.updateSessionState(fn);
- const liveMode=mode=>mode==="confirm"&&liveConfirmed||mode==="auto"&&liveAutomatic;
+ const autoAllowed=()=>typeof liveAutomatic==="function"?liveAutomatic()===true:liveAutomatic===true;
+ const liveMode=mode=>mode==="confirm"&&liveConfirmed||mode==="auto"&&autoAllowed();
  const canRollover=cp=>!cp.settings.rollover.enabled||syntheticEvidence&&syntheticContinuation||manualRollover&&cp.settings.mode==="manual"&&cp.settings.rollover.method==="confirm";
  const clearLocal=key=>{waits.delete(key);monitors.delete(key);proofs.delete(key)};
  const latchStorageFailure=()=>{halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()};
@@ -172,7 +173,7 @@ export function createSessions(store,{
   return {chatKey:key,sessionId:id,operationId:next.data.checkpoints[key].session.pending};
  }
  async function complete(identity,evidence,strict=false,liveGuard=null){
-  assert(liveGuard?liveConfirmed||liveAutomatic:syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
+  assert(liveGuard?liveConfirmed||autoAllowed():syntheticEvidence,"MODE_BLOCKED");assert(!halted,"SESSION_HALTED");
   const key=verifiedChat(identity);
   assert(evidence&&evidence.verified===true&&evidence.chatKey===key&&validToken(evidence.sessionId)&&validToken(evidence.operationId),"INVALID_EVIDENCE");
   const current=await store.read(),cp=checked(current.data,key,evidence.sessionId);

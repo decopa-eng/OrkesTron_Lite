@@ -1,12 +1,13 @@
-// Local automatic continuation coordinator. Deliberately not instantiated by production.
+// Automatic continuation coordinator. Feature preference is separate from explicit leases.
 // A wake only rechecks an explicitly armed, in-memory binding; it is not authorization.
 import {clockSample,waitState} from "../core/session-clock.js";
 import {MAX_SAMPLE_GAP_MS,MAX_SLOW_GAP_MS} from "../core/continuation-lifecycle.js";
 const fail=code=>{throw Error(code)};
-export function createAutomaticContinuation({sessions,live,enabled=false,clock={monotonic:()=>performance.now(),wall:()=>Date.now()},parallel=2}){
+export function createAutomaticContinuation({sessions,live,enabled=false,clock={monotonic:()=>performance.now(),wall:()=>Date.now()},parallel=2,onChange=()=>{}}){
  if(!Number.isSafeInteger(parallel)||parallel<1||parallel>10)fail("INVALID_NUMBER");
  const entries=new Map(),jobs=new Set(),busyKeys=new Set(),retiring=new Set();let pumping=null;
- const guard=e=>{if(!enabled||entries.get(e.key)!==e)fail("SESSION_HALTED")};
+ const allowed=()=>typeof enabled==="function"?enabled()===true:enabled===true;
+ const guard=e=>{if(!allowed()||entries.get(e.key)!==e)fail("SESSION_HALTED")};
  const drop=e=>{if(entries.get(e.key)===e){entries.delete(e.key);live.invalidate(e.tabId,e.key,e.id)}};
  async function failClosed(e){
   if(entries.get(e.key)!==e)return; // A revoked ticket must not mutate a newer lease.
@@ -14,7 +15,7 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
   try{await sessions.disrupt(e.identity,e.id,"UNKNOWN_STATE")}catch{/* existing session storage latch/restart handles failure */}finally{retiring.delete(e.key)}
  }
  async function arm({identity,tabId,key,id,text,confirmed}){
-  if(!enabled)fail("MODE_BLOCKED");
+  if(!allowed())fail("MODE_BLOCKED");
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
   if(entries.has(key)||busyKeys.has(key)||retiring.has(key)||entries.size>=10||key!=="chatgpt:"+identity?.conversationId)fail("INVALID_TRANSITION");
   const e={identity,tabId,key,id,text,binding:null,job:null};entries.set(key,e);busyKeys.add(key);
@@ -45,10 +46,10 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
    }catch{await failClosed(e)}
   })();
   e.job=job;jobs.add(job);
-  void job.finally(()=>{jobs.delete(job);busyKeys.delete(e.key);if(e.job===job)e.job=null});
+  void job.finally(()=>{jobs.delete(job);busyKeys.delete(e.key);if(e.job===job)e.job=null;try{onChange()}catch{}});
  }
  async function scan(){
-  if(!enabled)return {started:0};
+  if(!allowed())return {started:0};
   let started=0;
   for(const e of [...entries.values()]){
    if(jobs.size>=parallel)break;
@@ -67,5 +68,6 @@ export function createAutomaticContinuation({sessions,live,enabled=false,clock={
  }
  return {arm,pump:()=>{if(pumping)return pumping;pumping=scan().finally(()=>pumping=null);return pumping},
   cancel:(key,id)=>{for(const e of entries.values())if((key===undefined||e.key===key)&&(id===undefined||e.id===id))drop(e)},
+  revoke:(tabId)=>Promise.all([...entries.values()].filter(e=>tabId===undefined||e.tabId===tabId).map(failClosed)),
   settled:()=>Promise.all([...jobs]),size:()=>entries.size};
 }

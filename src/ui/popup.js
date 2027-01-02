@@ -14,6 +14,7 @@ const labels={general:"Genel",development:"Geliştirme",audit:"Denetim",debug:"H
 let rows=[],selected=new Set(),primary=null,view=null,library=null,editorRevision=null,editorOriginal=null,language="tr",preview=null,displayedText="",builderPreview=null,builderOptions=null,batch=null,backupToken=null,busy=false,refreshQueued=false,invalidSettings=false,epoch=0,previewEpoch=0;
 const row=()=>rows.find(r=>r.key===primary);
 const chatType=r=>t(r?.chatType==="normal"?"Normal sohbet":r?.chatType==="project"?"Proje sohbeti":"Tür bilinmiyor");
+const automaticAvailable=()=>view?.capabilities?.automatic==="EXPERIMENTAL";
 const liveAvailable=()=>view?.capabilities?.confirmed==="EXPERIMENTAL";
 const manualAvailable=()=>view?.capabilities?.manualRollover==="AVAILABLE";
 const rolloverFields=["rollover-enabled","rollover-length","rollover-turns","rollover-interval","rollover-time","rollover-seconds","rollover-method"];
@@ -60,12 +61,14 @@ function controls(){
  $("live-send-panel").hidden=!liveAvailable()||r?.session?.settings?.mode!=="confirm";
  setDisabled("live-send",busy||offline||halted||phase!=="READY"||!r?.active||r?.session?.settings?.mode!=="confirm"||!displayedText);
  const option=$("session-mode").querySelector('option[value="confirm"]');option.disabled=!liveAvailable();option.textContent=t(liveAvailable()?"Onaylı — deneysel":"Onaylı — kullanılamıyor");
- $("mode").textContent=t(liveAvailable()?"Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.");
+ const autoOption=$("session-mode").querySelector('option[value="auto"]');autoOption.disabled=!automaticAvailable();autoOption.textContent=t(automaticAvailable()?"Otomatik — deneysel":"Otomatik — kullanılamıyor");
+ $("auto-feature").disabled=busy;
+ $("mode").textContent=t(automaticAvailable()?"Deneysel otomatik devam açık · Otomatik devir kapalı.":liveAvailable()?"Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.");
  for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat","variant","focus","reset"])setDisabled(id,busy||!r?.chatKey);
  setDisabled("set-defaults",busy||invalidSettings||!r?.chatKey);
- setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable(),liveAvailable())||!preview||preview.status!=="READY");
+ setDisabled("start",busy||offline||invalidSettings||!canStart(r,manualAvailable(),liveAvailable(),automaticAvailable())||!preview||preview.status!=="READY");
  setDisabled("pause",busy||!["READY","WAITING","AWAITING_EVIDENCE"].includes(phase));
- setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsStart(r?.session?.settings,manualAvailable(),liveAvailable()));
+ setDisabled("resume",busy||offline||halted||phase!=="PAUSED"||!!r?.session?.rolloverPending||!supportsStart(r?.session?.settings,manualAvailable(),liveAvailable(),automaticAvailable())||r?.session?.settings?.mode==="auto"&&!r.active);
  const p=r?.settings?.rollover,active=r?.session?.settings?.rollover;
  $("rollover-unavailable").hidden=!(p?.enabled&&!supportsManual(r.settings,manualAvailable())||active?.enabled&&!supportsManual(r.session.settings,manualAvailable()));
  for(const id of rolloverFields)setDisabled(id,busy||!r?.chatKey||id!=="rollover-enabled"&&!$("rollover-enabled").checked);
@@ -131,6 +134,7 @@ async function refresh(){
  const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;
  localize(language);applyAppearance(document,prefs);
  try{renderProtection(await api("ui.protection.status"))}catch(e){problem(e)}
+ try{const features=await api("ui.features.status");$("auto-feature").checked=features.automatic===true}catch(e){$("auto-feature").checked=false;problem(e)}
  if($("diagnostic-panel").open)try{renderDiagnostics(await api("ui.diagnostics.status"))}catch{}
  $("language").value=prefs.language;$("theme").value=prefs.theme;$("font-scale").value=String(prefs.fontScale);$("compact").checked=prefs.compact;$("visual-notifications").checked=prefs.visualNotifications;
  if(changed){closeBatch();if(!$("error").hidden)problem(Error($("error-code").textContent));$("batch-results").replaceChildren();invalidateBackup();}
@@ -176,6 +180,7 @@ async function clipboard(text,field){
 function bind(id,event,fn){$(id).addEventListener(event,fn)}
 const appearanceFields={language:()=>["language",$("language").value],theme:()=>["theme",$("theme").value],"font-scale":()=>["fontScale",Number($("font-scale").value)],compact:()=>["compact",$("compact").checked],"visual-notifications":()=>["visualNotifications",$("visual-notifications").checked]};
 for(const id of Object.keys(appearanceFields))bind(id,"change",()=>{const [key,value]=appearanceFields[id]();return run(()=>api("ui.settings.appearance",{appearance:{[key]:value}}))});
+bind("auto-feature","change",()=>{const enabled=$("auto-feature").checked;if(enabled&&!window.confirm(t("Yazılı yetkinizin otomatik gönderimi kapsadığını, kullanım sınırlarının geçerli olduğunu ve deneysel durumu kabul ettiğinizi doğruluyor musunuz?"))){$("auto-feature").checked=false;return}let permission;try{permission=enabled?chrome.permissions.request({permissions:["scripting"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("auto-feature").checked=false;throw Error("PERMISSION_DENIED")}await api("ui.features.set",{enabled,confirmed:enabled})})});
 bind("system-awake","change",()=>{const enabled=$("system-awake").checked;let permission;try{permission=enabled?chrome.permissions.request({permissions:["power"]}):Promise.resolve(true)}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission){$("system-awake").checked=false;throw Error("PERMISSION_DENIED")}renderProtection(await api("ui.protection.set",{enabled}))},{reload:false})});
 bind("open-panel","click",()=>{void openNativePanel(chrome,windowId).catch(problem)});
 bind("open-page","click",()=>{void openStandalone(chrome).catch(problem)});
@@ -203,7 +208,7 @@ bind("emergency","click",async()=>{epoch++;closeBatch();try{await api("ui.sessio
 for(const id of ["command","turn-limit","delay","session-mode","sound","favorite-chat",...rolloverFields])bind(id,"change",saveTarget);
 bind("variant","change",()=>{closeBatch();void run(updatePreview,{reload:false})});
 bind("focus","click",()=>run(()=>api("ui.targets.focus",targetOf(row())),{reload:false}));
-bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(r,manualAvailable(),liveAvailable()))throw Error("INVALID_TRANSITION");await api("ui.targets.start",{...targetOf(r),config:configOf(p,language,$("variant").value)})}));
+bind("start","click",()=>run(async()=>{const r=row(),p=preview;if(!p||!canStart(r,manualAvailable(),liveAvailable(),automaticAvailable()))throw Error("INVALID_TRANSITION");await api("ui.targets.start",{...targetOf(r),config:configOf(p,language,$("variant").value)})}));
 for(const action of ["pause","resume","stop","dismiss"])bind(action,"click",()=>run(async()=>{const r=row();const confirmed=action==="dismiss"?window.confirm(t("Önceki belirsiz sonucu inceleyip oturumu terk etmek istediğinizi onaylıyor musunuz?")):action==="resume";if(action==="dismiss"&&!confirmed)return;await api("ui.targets.change",{...targetOf(r),id:r.session.id,action,confirmed})}));
 bind("live-send","click",()=>{const r=row(),e=epoch,text=displayedText;if(!r?.active||busy||!text)return;let permission;try{permission=chrome.permissions.request({permissions:["scripting"]})}catch{permission=Promise.resolve(false)}void run(async()=>{if(!await permission)throw Error("PERMISSION_DENIED");if(e!==epoch||primary!==r.key)throw Error("SESSION_HALTED");await api("ui.targets.liveSend",{...targetOf(r),id:r.session.id,expectedText:text,confirmed:true})})});
 bind("copy","click",()=>run(async()=>{const e=epoch,r=row(),p=await api("ui.targets.prepare",{...targetOf(r),id:r.session.id,confirmed:true});if(e!==epoch)throw Error("SESSION_HALTED");if(p.delivery!=="NOT_SENT"||p.text!==displayedText)throw Error("PREVIEW_MISMATCH");await clipboard(p.text,"preview")},{reload:false}));
@@ -219,7 +224,7 @@ bind("reset","click",()=>run(()=>api("ui.targets.reset",targetOf(row()))));
 bind("set-defaults","click",()=>run(()=>api("ui.targets.setDefaults",{...targetOf(row()),expectedSettings:row().settings})));
 bind("batch-review","click",()=>run(async()=>{if(invalidSettings)throw Error("INVALID_NUMBER");
  const e=epoch,items=visible().filter(r=>selected.has(r.key)),prepared=[],skipped=[];
- for(const r of items){if(e!==epoch)return;try{if(!canStart(r,manualAvailable(),liveAvailable()))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
+ for(const r of items){if(e!==epoch)return;try{if(r.settings.mode==="auto")throw Error("MODE_BLOCKED");if(!canStart(r,manualAvailable(),liveAvailable(),automaticAvailable()))throw Error("INVALID_TRANSITION");const variant=$("variant").value,p=await api("ui.targets.preview",{...targetOf(r),language,variant});if(p.status!=="READY")throw Error("MISSING_COMMAND");prepared.push({...targetOf(r),title:r.title,config:{...configOf(p,language,variant),expectedSettings:p.settings}})}catch(error){skipped.push({chatKey:r.chatKey,ok:false,error:error.message})}}
  if(skipped.length)reportBatch(skipped);
  if(e!==epoch)return;if(!prepared.length)throw Error("INVALID_TRANSITION");
  batch=prepared;$("batch-description").textContent=prepared.length+t(" sohbet için tam komut; diğer seçili sohbetler başlatılmayacak.");
@@ -284,7 +289,7 @@ function requestRefresh(){
 document.addEventListener("focusout",()=>{if(refreshQueued)setTimeout(requestRefresh,0)});
 const knownTab=id=>view?.rows?.some(r=>r.tabId===id);
 const chatUrl=url=>typeof url==="string"&&/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url);
-chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&(changes["ol.settings"]||changes["ol.protection.v1"]))requestRefresh()});
+chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&(changes["ol.settings"]||changes["ol.protection.v1"]||changes["ol.features.v1"]))requestRefresh()});
 chrome.tabs?.onUpdated?.addListener((id,change,tab)=>{
  if((knownTab(id)||chatUrl(change?.url)||chatUrl(tab?.url))&&["url","pendingUrl","title","status","discarded","frozen"].some(k=>Object.hasOwn(change??{},k)))requestRefresh();
 });

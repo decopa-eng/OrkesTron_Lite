@@ -140,6 +140,7 @@ function snapshot(v){
 }
 export function createLiveSend({adapter,permissions,execute,sessions,extensionId,automaticEnabled=false,nativeTimeoutMs=NATIVE_TIMEOUT_MS,delay=ms=>new Promise(r=>setTimeout(r,ms)),clock={monotonic:()=>performance.now(),wall:()=>Date.now()}}){
  const active=new Map();
+ const autoAllowed=()=>typeof automaticEnabled==="function"?automaticEnabled()===true:automaticEnabled===true;
  const cancel=t=>{t.canceled=true;t.controller.abort()};
  const guard=t=>{if(t.canceled||active.get(t.key)!==t)fail("SESSION_HALTED");t.authority?.()};
  // A native Promise may never settle. Timeout or cancellation revokes the ticket;
@@ -210,7 +211,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  }
  async function send(tabId,key,id,expectedText,confirmed,automatic=null){
   if(confirmed!==true)fail("SESSION_CONFIRMATION_REQUIRED");
-  if(automatic&&!automaticEnabled)fail("MODE_BLOCKED");
+  if(automatic&&!autoAllowed())fail("MODE_BLOCKED");
   if(active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
   const t={tabId,key,id,sequence:0,canceled:false,grant:0,controller:new AbortController(),mode:automatic?"auto":"confirm",authority:automatic?.guard,binding:automatic?.binding};active.set(key,t);
   try{
@@ -252,7 +253,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
  }
  // Capture only an explicit initial target. No send and no persisted authority.
  async function bindAutomatic(tabId,key,id,expectedText,authority){
-  if(!automaticEnabled)fail("MODE_BLOCKED");
+  if(!autoAllowed())fail("MODE_BLOCKED");
   if(typeof authority!=="function"||active.has(key)||active.size>=10)fail("INVALID_TRANSITION");
   const t={tabId,key,id,mode:"auto",authority,controller:new AbortController()};active.set(key,t);
   try{
@@ -266,7 +267,7 @@ export function createLiveSend({adapter,permissions,execute,sessions,extensionId
   }finally{if(active.get(key)===t)active.delete(key)}
  }
  return {send:(...args)=>send(...args.slice(0,5)),bindAutomatic,sendAutomatic:(binding,text,authority)=>{
-  if(!automaticEnabled||typeof authority!=="function")return Promise.reject(Error("MODE_BLOCKED"));
+  if(!autoAllowed()||typeof authority!=="function")return Promise.reject(Error("MODE_BLOCKED"));
   return send(binding.tabId,binding.key,binding.id,text,true,{binding,guard:authority});
  },authorize,invalidate:(tabId,key,id)=>{for(const t of active.values())if((tabId===undefined||tabId===t.tabId)&&(key===undefined||key===t.key)&&(id===undefined||id===t.id))cancel(t)},settled:key=>active.get(key)?.job??Promise.resolve(null)};
 }

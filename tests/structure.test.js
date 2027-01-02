@@ -50,8 +50,11 @@ test("confirmed send has one explicit normal UI click and no assistant content e
  assert.doesNotMatch(s,/\b(?:fetch|XMLHttpRequest|WebSocket|cookie|localStorage|sessionStorage|innerHTML|outerHTML)\b/);
 });
 
-test("automatic continuation stays disabled in production until the live acceptance gate",()=>{
+test("automatic continuation has a default-off local gate and no unconditional runtime grant",()=>{
  const bg=read("src/background.js");
- assert.doesNotMatch(bg,/createAutomaticContinuation|automaticEnabled:\s*true|liveAutomatic:\s*true/);
- assert.match(read("src/adapters/chatgpt/capabilities.js"),/automatic:"BLOCKED"/);
+ assert.doesNotMatch(bg,/automaticEnabled:\s*true|liveAutomatic:\s*true/);
+ assert.match(bg,/liveAutomatic:gate.enabled/);
+ assert.match(bg,/automaticEnabled:gate.enabled/);
+ assert.match(read("src/services/feature-gate.js"),/let enabled=false/);
+ assert.match(read("src/adapters/chatgpt/capabilities.js"),/automatic\?"EXPERIMENTAL":"BLOCKED"/);
 });

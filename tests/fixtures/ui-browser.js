@@ -1,5 +1,6 @@
 import {livePageAction,createLiveSend} from "/src/adapters/chatgpt/live-send.js";
 import {readLiveControls,createLiveProbe} from "/src/adapters/chatgpt/live-probe.js";
+import {createFeatureGate} from "/src/services/feature-gate.js";
 import {createProtection} from "/src/services/protection.js";
 import {createSettingsStore} from "/src/services/settings-store.js";
 import {createSessions} from "/src/services/sessions.js";
@@ -32,7 +33,8 @@ const targets=createChatTargets({adapter,store,sessions,library,protection,manua
 let scriptGranted=false;
 let probeMs=0;
 const liveProbe=createLiveProbe({adapter,permissions:{async contains(){return scriptGranted}},delay:async n=>{probeMs+=n},clock:{monotonic:()=>probeMs,wall:()=>10000+probeMs},execute:async config=>{check(config.world==="ISOLATED"&&(config.target.frameIds?.[0]===0||config.target.documentIds?.[0]==="fixture-document"),"isolated probe");return [{frameId:0,documentId:"fixture-document",result:{state:"GENERATING_HINT"}}]}});
-const handler=createHandler({liveProbe,storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
+const featureGate=createFeatureGate({area});
+const handler=createHandler({featureGate,liveProbe,storage:{read:async()=>undefined},provider:()=>({}),extensionId:"fixture",allowedUrls:[url],settingsStore:store,commandLibrary:library,sessions,chatTargets:targets,protection});
 let panelWindow=null,standalone=null;
 globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
 globalThis.chrome.windows={async getCurrent(){return {id:7}}};
@@ -51,6 +53,10 @@ try{
  check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
  const beta=tabs.get(2);const normalUrl=beta.url;beta.url="https://chatgpt.com/g/g-p-test/c/"+B;click("refresh");await until(()=>$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"project chat type");beta.url=normalUrl;click("refresh");await until(()=>!$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"normal chat restored");
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
+ check(!$("auto-feature").checked,"automatic feature default off");
+ $("auto-feature").checked=true;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===true&&!$("auto-feature").disabled,"explicit feature preference");
+ check((await sessions.list()).length===0,"feature preference does not start");
+ $("auto-feature").checked=false;$("auto-feature").dispatchEvent(new Event("change"));await until(()=>db["ol.features.v1"]?.automatic===false&&!$("auto-feature").disabled,"feature revoke");
  // Actual Chromium DOM classifier, separate from synthetic native execution transport.
  const probeFrame=document.createElement("iframe");document.body.append(probeFrame);
  await until(()=>probeFrame.contentDocument?.readyState==="complete","probe fixture document ready");
