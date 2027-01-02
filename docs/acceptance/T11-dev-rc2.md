@@ -1,0 +1,10 @@
+# T11 — Güncellenmiş eksik geliştirme RC.2 teslimi
+
+2027-01-02 · OLP-001-R07. Kullanıcının önceki eksik geliştirme paketi onayı ve default-off özellik yönlendirmesi kapsamında. Nihai yayın değildir.
+
+- Sabit kaynak `4d6703c495686e9755ee924c0c71962a1e36e71e`. [Foundation CI #60](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53225992737) job 164827619628: 159/159, fail/skip 0, Chromium, performans ve test ZIP PASS. Main c96efec... ile manifest/src, tests/package ve ci.yml blob kimlikleri eşit. Kaynak değişmedi, CI tekrar edilmedi.
+- [Paketleme run](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53226426032) job 164829057776: success. 40 normal dosya, 284210 kaynak bayt; exact git hash, allowlist, CRC, source bytes, determinism ve gerçek disk ZIP doğrulandı. İç ZIP 95938 bayt SHA-256 `8dd18393091fa7500ebe60901fe1e6b4367cda08994201513ad3307d1a26f09b`. Dış artifact 96990 bayt SHA-256 `7965b75109bc1c97e39c94ac1b2952076f54bf13b9256a54b5faa6a5ea7ba176`. [Gerçek indirme](https://github.com/decopa-eng/OrkesTron_Lite/actions/runs/53226426032/artifacts/18436291853), ID 18436291853, expiry 2027-04-02 00:59:48 UTC. İndirilen dış/iç ZIP hash ve CRC, BUILD.json/checksum, 40 unique manifest/src yolu, manifest v3, gate bağlantısı ve default-off ayrıca doğrulandı. İç ZIP kullanıcıya teslim edilebilir. Bağımsız güvenlik taraması veya gerçek cihaz testi yapılmadı.
+- RC.1 ile fark: kompakt UI/tür etiketi, ayrı kullanıcı yönetimli onaylı ve otomatik devam tercihleri, yerel devir işlemi. Gerçek otomatik devir bağlı değil. Yeni kurulumda iki canlı tercih kapalı; önceki yerel tercih varsa korunabilir, kullanıcı kapalı kontrolü yapar. Uygunluk teyidi ve gerçek canlı/arka plan saha açık.
+- [Kurulum/güncelleme/geri dönüş](../INSTALL-DEV-RC2.md). Önceki F01–F06 saha kayıtları RC.1 kaynak/hash referansında korunur, RC.2 saha sonucu olarak otomatik kabul edilmez. Yalnız etkilenen saha tekrar; 24 saat nihai adayda. T11 mevcut eksik RC kapsamı 3/3, yeni AC kapatılmadı.
+
+39/73 kesin AC, 7/12 paket. RELEASE_READY=false.
