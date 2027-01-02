@@ -59,14 +59,14 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/automatic-continuation.js` | 4747 | OPEN |
 | `src/services/backup.js` | 1496 | REVIEWED — encode/decode/describe; backup/store CI 53282483190 PASS |
 | `src/services/browser-status.js` | 5072 | REVIEWED — badge recovery and ledger equality, full CI 53285132700 PASS |
-| `src/services/chat-targets.js` | 18211 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
+| `src/services/chat-targets.js` | 18211 | REVIEWED — local target/reconcile/selection/manual handoff and CI 53297934819; live integration and native field separate |
 | `src/services/command-library.js` | 5175 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/services/diagnostics.js` | 4149 | REVIEWED — envelope and timestamp fix, full CI 53284013316 PASS |
 | `src/services/feature-gate.js` | 2805 | REVIEWED — local preference/confirmation/revocation and CI 53292483071; no provider authorization |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
 | `src/services/messaging.js` | 12990 | PARTIAL — 50 routes/458 parser checks; diagnostics/protection result CI 53295362663 PASS; remaining service/live contracts open |
 | `src/services/protection.js` | 10998 | REVIEWED — local ownership/release/opt-out/IPC result and CI 53295362663; native Edge separate |
-| `src/services/sessions.js` | 32980 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
+| `src/services/sessions.js` | 32980 | REVIEWED — local durable state/stop/recovery/manual handoff and fixture CI 53297934819; live integration separate |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/services/worker-boundary.js` | 4591 | REVIEWED — local journal record/clock/write/revoke contract and CI 53293589244; not runtime recovery authority |
@@ -111,3 +111,5 @@ RELEASE_READY=false.
 [AUD-04-STATUS-READ-11](AUD-04-STATUS-READ-11.md): yerel status read hata görünümü ve recovery; izole 4/4 PASS, CI 53297934819 PASS. Popup yerel denetimi sonraki grup 10 ile tamamlandı; 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-10](AUD-01-LOCAL-GROUP-10.md): dinamik yerel popup kaynak/test eşlemesi REVIEWED; Yerel durum okuma CI: kaynak d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 35/42 REVIEWED, 4 PARTIAL, 3 OPEN. README RC.6 dağıtım/güncel kaynak ayrımı düzeltildi; yeni paket üretilmedi. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-11](AUD-01-LOCAL-GROUP-11.md): yerel hedef/oturum servisleri kaynak/test eşlemesi, 66 ortak test envanteri ve mevcut CI 53297934819 PASS. 37/42 REVIEWED, 2 PARTIAL, 3 OPEN; live integration ve native saha ayrı. Kaynak/test değişmedi. RELEASE_READY=false.

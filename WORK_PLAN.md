@@ -610,6 +610,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Yerel durum okuma CI: kaynak d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). [AUD-01 yerel grup 10](docs/audit/AUD-01-LOCAL-GROUP-10.md): dinamik popup yerel kaynak/test eşlemesi REVIEWED; native Edge ve canlı sağlayıcı/IPC/worker ayrı. README ilk eski RC.3 linki doğrulanmış RC.6 ile değiştirildi; RC.6 kaynak d00bc71 değildir, yeni paket henüz yok; kalan denetim ardından sabit aday. 35/42 REVIEWED, 4 PARTIAL, 3 OPEN; üretim kaynak/test değişmedi. 35/73 AC, 7/12 paket. RELEASE_READY=false.
 
+- Son üretim kaynak CI d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS; 257/257, fail/skip 0; Chromium, perf, package, R09 SUCCESS. Sonraki 2dea4d8 yalnız doküman değişikliği. [AUD-01 yerel grup 11](docs/audit/AUD-01-LOCAL-GROUP-11.md): chat-targets ve sessions yerel kaynak/test eşlemesi REVIEWED, 66 ortak mevcut test envanteri ve risk odaklı gövde incelemesi. Live integration (adaptör/otomatik servis/IPC/worker) ve native saha ayrı açık. 37/42 REVIEWED, 2 PARTIAL, 3 OPEN. Kaynak/test değişmedi, CI tekrarlanmadı; RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
