@@ -112,7 +112,7 @@ function openDefaultTarget(){
  $("target-heading").focus();
 }
 function selectionChanged(v=visible()){selected=pruneSelection(selected,v);closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls(v)}
-function updateFilteredList(){const v=visible();selectionChanged(v);renderList(v)}
+function updateFilteredList(){const v=visible();closeBatch();renderList(v);controls(v,false)}
 // Cache only rendered rows that are still visible. Identity includes the exact
 // tab target so a replacement cannot keep an obsolete focus handler.
 const renderedRows=new Map();
@@ -139,17 +139,18 @@ function renderList(v=visible()){
   checkbox.addEventListener("change",()=>{if(checkbox.checked)selected.add(r.key);else selected.delete(r.key);selectionChanged()});
   const choose=btn((r.favorite?"★ ":"")+(r.title||t("Başlıksız sohbet")),()=>chooseTarget(r.key));choose.title=r.title;choose.dataset.focusKey="choose:"+r.key;
   const focus=btn(t("Sekme"),()=>run(()=>api("ui.targets.focus",targetOf(r))),"chat-focus");focus.dataset.focusKey="focus:"+r.key;
-  const info=textNode("div","","chat-info");
-  const meta=textNode("div","","chat-meta"),state=textNode("span",t(rowStatus(r)),"chat-state");
+  const info=textNode("div","","chat-info"),hasReason=!!s?.reason&&s.reason!=="NONE";
+  // Plain metadata needs no nested layout box; keep extra blocks only for real records.
+  const meta=hasReason||meterVisible?textNode("div","","chat-meta"):info,state=textNode("span",t(rowStatus(r)),"chat-state");
   state.dataset.tone=visual.tone;
-  meta.append(textNode("span",chatType(r),"chat-type"),document.createTextNode(" · "),state);
+  meta.append(document.createTextNode(chatType(r)+" · "),state);
   if(s){
    const recorded=recordedSessionCount(s);
    meta.append(document.createTextNode(" · "),textNode("span",recorded?recorded.count+"/"+recorded.limit:t("Bilinmiyor"),"chat-record-count"));
   }
   if(r.views>1)meta.append(document.createTextNode(" · "+r.views+t(" sekme")));
-  info.append(meta);
-  if(s?.reason&&s.reason!=="NONE")info.append(textNode("span",t(errors[s.reason]??s.reason),"chat-reason"));
+  if(meta!==info)info.append(meta);
+  if(hasReason)info.append(textNode("span",t(errors[s.reason]??s.reason),"chat-reason"));
   if(meterVisible){
    const meter=document.createElement("progress");meter.className="chat-progress";meter.max=visual.progress.limit;meter.value=visual.progress.count;
    // The visible numeric record remains the accessible description; no extra focus target or live announcement.
@@ -208,8 +209,8 @@ function renderSessionOverview(visibleCount){
   if(el.dataset.state!==state)el.dataset.state=state;
  }
 }
-function controls(v=visible()){
- renderSessionOverview(v.length);
+function controls(v=visible(),updateOverview=true){
+ if(updateOverview)renderSessionOverview(v.length);
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();
  renderStopNotice();
  $("target-panel").hidden=!r;if(!r)setDetail(false);

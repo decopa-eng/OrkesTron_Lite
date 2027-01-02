@@ -136,12 +136,16 @@ async function isolatedWarm(address,n,old){
   const before=await rendererMetrics(),idleStart=await resources();await sleep(3000);const idleEnd=await resources(),after=await rendererMetrics();
   const idle=resourceDelta(idleStart,idleEnd);
   idle.rendererMs=Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((after[k]-before[k])*100000)/100]));
-  const v=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measure(30)",awaitPromise:true,returnByValue:true});
+  // Retain the 3s gate; extend the same idle interval for a fixed 10s diagnostic.
+  await sleep(7000);const extendedEnd=await resources(),extendedRenderer=await rendererMetrics();
+  idle.extended=resourceDelta(idleStart,extendedEnd);
+  idle.extended.rendererMs=Object.fromEntries(Object.keys(before).map(k=>[k,Math.round((extendedRenderer[k]-before[k])*100000)/100]));
+  const v=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measure(30,true)",awaitPromise:true,returnByValue:true});
   if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description??v.exceptionDetails.text);
   await client.call("Emulation.setDeviceMetricsOverride",{width:480,height:900,deviceScaleFactor:1,mobile:false});
   const nav=await client.call("Runtime.evaluate",{expression:"window.r09Benchmark.measureNavigation(30)",awaitPromise:true,returnByValue:true});
   if(nav.exceptionDetails)throw Error(nav.exceptionDetails.exception?.description??nav.exceptionDetails.text);
-  return {warm:{...v.result.value,...nav.result.value},idle,active:resourceDelta(idleEnd,await resources())};
+  return {warm:{...v.result.value,...nav.result.value},idle,active:resourceDelta(extendedEnd,await resources())};
  }finally{
   resourceClient?.close();client?.close();browserClient=null;
   if(child&&child.exitCode===null&&child.signalCode===null){const closed=new Promise(r=>child.once("close",r));child.kill("SIGTERM");await Promise.race([closed,sleep(1500)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await closed}}
@@ -221,7 +225,7 @@ try{
   row.review=review;evidence.push(row);
  }
  if(matched){
-  const report={environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:R10_BASE,source:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),clock:"real Chromium performance.now, same synthetic data and runner",resources:"Independent fresh single-tab Chromium per size/version; fixed 5000ms settle, idle 3000ms, active 30 iterations per action; aggregate RSS, per-process CDP CPU, renderer task metrics; not native Edge",noiseFloors:{cpuPercentagePoints:0.5,rssBytes:8*1024*1024},evidence};
+  const report={environment:process.platform+" "+process.arch+" Node "+process.version,browser:version.Browser,baseline:R10_BASE,source:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),clock:"real Chromium performance.now, same synthetic data and runner",resources:"Independent fresh single-tab Chromium per size/version; fixed 5000ms settle, idle 3000ms gate plus fixed 10000ms diagnostic, active 30 iterations per action; clear dispatch/layout diagnostic, aggregate RSS, per-process CDP CPU, renderer task metrics; not native Edge",noiseFloors:{cpuPercentagePoints:0.5,rssBytes:8*1024*1024},evidence};
   const dir=join(root,"r10-perf");await mkdir(dir,{recursive:true});await writeFile(join(dir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R10_UI_PERF "+JSON.stringify(report));
  }else{

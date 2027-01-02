@@ -71,9 +71,10 @@ if(benchmark.has("records")){
   forceLayout();
   window.r09Benchmark={
    initialMs:performance.now(),
-   async measure(iterations=30){
+   async measure(iterations=30,diagnostic=false){
     const times={search:[],clearSearch:[],selection:[],eventRefresh:[]};
-    const measure=async(name,fn)=>{const start=performance.now();await fn();forceLayout();times[name].push(performance.now()-start)};
+    if(diagnostic){times.clearDispatch=[];times.clearLayout=[]}
+    const measure=async(name,fn)=>{const start=performance.now();await fn();if(diagnostic&&name==="clearSearch"){const mid=performance.now();forceLayout();const end=performance.now();times.clearDispatch.push(mid-start);times.clearLayout.push(end-mid);times[name].push(end-start)}else{forceLayout();times[name].push(performance.now()-start)}};
     const setSearch=value=>{$("search").value=value;$("search").dispatchEvent(new Event("input",{bubbles:true}))};
     for(let i=0;i<iterations;i++){
      await measure("search",()=>{setSearch("Synthetic chat 0001");check($("chats").querySelectorAll(".chat-row").length===1,"benchmark search")});
@@ -125,6 +126,7 @@ if(benchmark.has("records")){
  check($("overview-active").textContent==="0"&&$("overview-attention").textContent==="1","local overview counts grouped rows and unknown attention");
  check($("sessions-view").dataset.recordState==="verified"&&$("session-record-note").hidden&&$("chat-count").textContent==="(3)","verified initial record has no stale warning");
  check($("chats").querySelectorAll(".chat-progress").length===0&&$("chats").querySelectorAll(".chat-state").length===3,"idle rows have state but no fabricated meter");
+ check([...$("chats").querySelectorAll(".chat-info")].every(el=>el.querySelector(".chat-state")&&(!el.querySelector(".chat-reason")?el.querySelector(".chat-state").parentElement===el:true)),"ordinary metadata avoids nested layout without dropping state");
  check($("chats").querySelectorAll('.chat-state[data-tone="danger"]').length===1,"unknown identity retains explicit attention tone");
  check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
  check($("status").textContent==="","normal list does not duplicate status");
