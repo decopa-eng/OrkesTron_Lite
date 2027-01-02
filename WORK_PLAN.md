@@ -574,6 +574,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Worker journal CI: source 978c6360fbca7c704f1564fa0bfb61845bff2306, run 53289798132 job 165031413525 SUCCESS, 241/241, fail/skip 0; UI/performance/package/R09 all SUCCESS, 19 unchanged and 16 pinned protected files. AUD-04 komut kütüphanesi araması: TR locale sabit ULTIMATE/custom-item kod ve kimlik eşleşmelerini bozuyordu; isimler dil duyarlı, kod/ID dil bağımsız. Git blob eşit yerel Node v22.16.0 test önce 1/3, sonra 3/3 PASS; kaynak/test syntax PASS. [AUD-04-COMMAND-SEARCH-03](docs/audit/AUD-04-COMMAND-SEARCH-03.md). Sadece UI model ve test, mevcut 16 non-UI pin değişmedi. 14/42 REVIEWED, 13/42 PARTIAL, 15/42 OPEN; yeni CI açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- Komut araması CI: kaynak 83ee9038c2124dfedf01ce00b6b159ee123317de, run 53290380308 job 165033217691 SUCCESS, 244/244, fail/skip 0; tüm Chromium UI/perf/package/R09 adımları SUCCESS; 19 protected dosya eşit, 16 SHA-pinned. [AUD-01 yerel grup 03](docs/audit/AUD-01-LOCAL-GROUP-03.md): settings-schema, settings-store, builder, model, presentation kaynak ve mevcut test eşlemesi tamamlandı; 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN. Yeni doğrulanmış davranış kusuru bulunmadı, kaynak/test değişmedi; aynı CI yeniden çalıştırılmadı. Native Edge/sağlayıcı, kalan servis/IPC ve gerçek saha açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
