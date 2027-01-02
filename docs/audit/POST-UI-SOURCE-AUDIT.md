@@ -99,3 +99,5 @@ RELEASE_READY=false.
 [AUD-CI-02-ERROR-LIFETIME](AUD-CI-02-ERROR-LIFETIME.md): Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture erken dismissal düzeltildi, CI 53295362663 PASS. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-07](AUD-01-LOCAL-GROUP-07.md): iki yerel kaynak/test eşlemesi; Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli). 29/42 REVIEWED, 4/42 PARTIAL, 9/42 OPEN; native saha ve kalan IPC ayrı. Kaynak/test değişmedi. RELEASE_READY=false.
+
+[AUD-04-BATCH-OUTCOME-09](AUD-04-BATCH-OUTCOME-09.md): kısmi batch başarısızlığında fault temizleme engeli, izole 7/7 PASS, yeni CI açık. Background bütün inceleme açık; 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. RELEASE_READY=false.

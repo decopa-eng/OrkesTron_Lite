@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserStatus} from '../src/services/browser-status.js';
+import {createBrowserStatus,operationOutcome} from '../src/services/browser-status.js';
 import {defaultData} from '../src/core/settings-schema.js';
 const key='ol.notification-state';
 function fixture(){
@@ -17,4 +17,26 @@ test('AUD-03 partial badge failure cannot leave stale native badge when previous
 test('AUD-03 equivalent reordered notification ledger needs no extra storage write',async()=>{
  const f=fixture();f.rows([{chatKey:'a',id:'one',phase:'COMPLETE'},{chatKey:'b',id:'two',phase:'COMPLETE'}]);await f.status.sync();assert.equal(f.shown.length,2);const writes=f.writes();
  await f.status.sync();await f.status.sync();assert.equal(f.writes(),writes);assert.equal(f.shown.length,2);
+});
+
+test('AUD-04 mixed batch result retains fault and reports failed items without changing response',async()=>{
+ const f=fixture();await f.status.report('WRITE_UNVERIFIED');
+ const result={ok:true,data:[{ok:true,data:{}},{ok:false,error:'PREVIEW_MISMATCH'},{ok:false,error:'WRITE_CONFLICT'},{ok:false,error:'WRITE_CONFLICT'}]},before=structuredClone(result);
+ const outcome=operationOutcome('ui.targets.batchStart',result);
+ assert.deepEqual(outcome,{clearFault:false,errors:['PREVIEW_MISMATCH','WRITE_CONFLICT']});
+ if(outcome.clearFault)await f.status.clearFault();for(const code of outcome.errors)await f.status.report(code);
+ assert.equal(f.native.text,'!');assert.deepEqual(result,before);
+ const recovered=operationOutcome('ui.targets.batchStart',{ok:true,data:[{ok:true,data:{}}]});
+ assert.deepEqual(recovered,{clearFault:true,errors:[]});
+ if(recovered.clearFault)await f.status.clearFault();assert.equal(f.native.text,'');
+});
+test('AUD-04 all failed batch and invalid batch result never clear an existing fault',()=>{
+ assert.deepEqual(operationOutcome('ui.targets.batchStart',{ok:true,data:[{ok:false,error:'SETTINGS_UNAVAILABLE'}]}),{clearFault:false,errors:['SETTINGS_UNAVAILABLE']});
+ for(const data of [null,[]])assert.deepEqual(operationOutcome('ui.targets.batchStart',{ok:true,data}),{clearFault:false,errors:['STATE_UNAVAILABLE']});
+ assert.deepEqual(operationOutcome('ui.targets.batchStart',{ok:true,data:[null]}),{clearFault:false,errors:['SETTINGS_UNAVAILABLE']});
+});
+test('AUD-04 ordinary read, mutation and rejection keep their fault policy',()=>{
+ for(const type of ['ui.status','ui.settings.read','ui.commands.list','ui.backup.preview','ui.diagnostics.status','ui.backup.export','ui.builder.defaults'])assert.deepEqual(operationOutcome(type,{ok:true}),{clearFault:false,errors:[]});
+ assert.deepEqual(operationOutcome('ui.settings.appearance',{ok:true}),{clearFault:true,errors:[]});
+ assert.deepEqual(operationOutcome(undefined,{ok:false,error:'UNAUTHORIZED'}),{clearFault:false,errors:['UNAUTHORIZED']});
 });

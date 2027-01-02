@@ -598,6 +598,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli). [AUD-01 yerel grup 07](docs/audit/AUD-01-LOCAL-GROUP-07.md): tabs ve protection yerel kaynak/test eşlemesi REVIEWED; 25 koruma odaklı Node testi, metadata/reload ve Chromium fixture PASS. Messaging kalan servis/canlı sözleşmeleri PARTIAL. İkili icon doğrudan içerik okuması UTF-8 kısıtı nedeniyle açık. 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. Kaynak/test değişmedi; native Edge ve sağlayıcı ayrı. RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
 
+- AUD-04 toplu işlem sonuç görünürlüğü: kısmi/tam başarısız batch sonucu genel hata rozetini temizliyordu; mevcut notification/diagnostic yollarıyla ayrı sonuç değerlendirmesi. İzole 4/7 → 7/7 PASS, üç Node regresyonu, CI açık. [AUD-04-BATCH-OUTCOME-09](docs/audit/AUD-04-BATCH-OUTCOME-09.md). R09 background yeni pin, browser-status mevcut pin güncellendi; yürütme/izin değişmedi. 29/42 REVIEWED, 4 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket ve RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

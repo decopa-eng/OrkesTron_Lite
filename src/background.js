@@ -8,7 +8,7 @@ import { createTabAdapter } from "./adapters/chatgpt/tabs.js";
 import {createLiveSend} from "./adapters/chatgpt/live-send.js";
 import {createLiveProbe} from "./adapters/chatgpt/live-probe.js";
 import { createChatTargets } from "./services/chat-targets.js";
-import {createBrowserStatus} from "./services/browser-status.js";
+import {createBrowserStatus,operationOutcome} from "./services/browser-status.js";
 import {createProtection} from "./services/protection.js";
 import {createLocalScheduler} from "./services/local-scheduler.js";
 import {createFeatureGate,FEATURE_KEY,CONFIRMED_KEY} from "./services/feature-gate.js";
@@ -51,7 +51,7 @@ const handle=createHandler({
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   if(message?.type==="live.authorize"||message?.type==="live.commit"){liveSend.authorize(message,sender).then(sendResponse,()=>sendResponse({ok:false}));return true}
-  handle(message,sender).then(result=>{sendResponse(result);if(result.ok&&message.type!=="ui.status"&&!/\.(list|read|preview|defaults|export|status)$/.test(message.type))void browserStatus.clearFault();else if(!result.ok){void browserStatus.report(result.error);void diagnostics.record(result.error)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
+  handle(message,sender).then(result=>{sendResponse(result);const outcome=operationOutcome(message?.type,result);if(outcome.clearFault)void browserStatus.clearFault();for(const code of outcome.errors){void browserStatus.report(code);void diagnostics.record(code)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
   return true;
 });
 

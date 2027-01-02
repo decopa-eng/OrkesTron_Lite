@@ -13,6 +13,16 @@ export function badgeState(sessions,language="tr",fault=false){
  if(counts.paused)return {text:cap(counts.paused),color:"#8a6118",title,counts};
  return {text:"",color:"#176b91",title,counts};
 }
+// A successful IPC envelope can carry independent failed batch items.
+export function operationOutcome(type,result){
+ if(!result.ok)return {clearFault:false,errors:[result.error]};
+ if(type==="ui.targets.batchStart"){
+  if(!Array.isArray(result.data)||!result.data.length)return {clearFault:false,errors:["STATE_UNAVAILABLE"]};
+  const errors=[...new Set(result.data.filter(item=>item?.ok!==true).map(item=>typeof item?.error==="string"?item.error:"SETTINGS_UNAVAILABLE"))];
+  if(errors.length)return {clearFault:false,errors};
+ }
+ return {clearFault:type!=="ui.status"&&!/\.(list|read|preview|defaults|export|status)$/.test(type),errors:[]};
+}
 export function terminalEvent(s){
  if(!s?.id)return null;
  if(s.phase==="COMPLETE")return {signature:s.id+":COMPLETE",kind:"COMPLETE"};
