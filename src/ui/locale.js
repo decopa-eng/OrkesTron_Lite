@@ -1,4 +1,7 @@
 const EN=Object.freeze({
+  "Durdurma doğrulanıyor…":"Verifying stop…",
+  "Durdurma doğrulanamadı. Tümünü durdurmayı yeniden deneyin.":"Stop could not be verified. Try Stop all again.",
+  "Son toplu durdurma doğrulandı.":"Last stop-all request was verified.",
   "Oturum varsayılanları":"Session defaults",
   "Komut, tur, bekleme ve mod":"Command, turns, delay and mode",
   "Tema, dil, ölçek ve bildirimler":"Theme, language, scale and notifications",

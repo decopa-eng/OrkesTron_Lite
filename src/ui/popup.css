@@ -138,3 +138,8 @@ html[data-compact=true] .chat-row{padding-block:4px}
 .settings-summary dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @media(max-width:360px){.settings-summary{grid-template-columns:1fr;gap:4px}.settings-summary dd{margin-bottom:6px}}
 @media(forced-colors:active){.settings-categories button{border-bottom:1px solid ButtonText}}
+
+#stop-state{padding:8px 10px;border-radius:6px;border:1px solid var(--divider);font-size:.93rem;background:var(--surface);overflow-wrap:anywhere}
+#stop-state[data-state=pending]{color:var(--waiting)}
+#stop-state[data-state=failed]{color:var(--danger);border-color:var(--danger)}
+#stop-state[data-state=verified]{color:var(--success)}

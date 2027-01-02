@@ -150,7 +150,24 @@ try{
  begin();click("pause");await until(()=>!$("resume").disabled,"pause");record("pause",1);check($("copy-panel").hidden&&!$("resume").hidden&&$("resume").classList.contains("primary"),"paused contextual actions");check(tabs.get(1).autoDiscardable===true,"pause restore");check(powerCalls.at(-1)==="release","pause power release");
  click("resume");await until(()=>!$("copy").disabled,"resume");
  begin();click("focus");await until(()=>focused===1&&!$("copy").disabled,"focus");record("focus",1);
- begin();click("emergency");await until(()=>!$("start").disabled,"stop");check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);check(tabs.get(1).autoDiscardable===true,"stop restore");check(powerCalls.at(-1)==="release","stop power release");
+ const stopTransport=chrome.runtime.sendMessage;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.sessions.emergencyStop"?Promise.resolve({ok:false,error:"CONNECTION_LOST"}):stopTransport(m);
+  click("emergency");await until(()=>$("stop-state").dataset.state==="failed"&&!$("refresh").disabled,"unverified stop");
+  check($("copy").disabled&&$("resume").disabled&&!$("emergency").disabled,"unverified stop blocks session authority but allows retry");
+  check(!$("stop-state").hidden&&!$("stop-state").querySelector("button"),"persistent unverified stop notice");
+ }finally{chrome.runtime.sendMessage=stopTransport}
+ let finishStop,finishRead;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.settings.read"&&!finishRead?new Promise(resolve=>{finishRead=()=>resolve(stopTransport(m))}):m.type==="ui.sessions.emergencyStop"?new Promise(resolve=>{finishStop=()=>resolve(stopTransport(m))}):stopTransport(m);
+  click("refresh");await until(()=>!!finishRead,"ordinary read held");
+  begin();click("emergency");await until(()=>!!finishStop,"stop held");
+  check($("stop-state").dataset.state==="pending"&&$("copy").disabled&&$("refresh").disabled,"pending stop blocks controls");
+  finishRead();await new Promise(r=>setTimeout(r,100));
+  check($("copy").disabled&&$("start").disabled&&$("stop-state").dataset.state==="pending","ordinary completion cannot reopen pending stop");
+  finishStop();await until(()=>!$("start").disabled&&$("stop-state").dataset.state==="verified","stop verified after fresh read");
+ }finally{chrome.runtime.sendMessage=stopTransport}
+ check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);check(tabs.get(1).autoDiscardable===true,"stop restore");check(powerCalls.at(-1)==="release","stop power release");
  navigate("settings");click("settings-protection");$("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("start").disabled,"power opt-out");navigate("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
@@ -223,6 +240,14 @@ try{
  click("settings-back");click("settings-backup");check($("backup-apply").disabled&&!$("backup-summary").textContent,"category exit invalidates backup approval");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup preview again");
  $("backup-text").dispatchEvent(new Event("input"));check($("backup-apply").disabled,"backup input invalidation");
+ const backupTransport=chrome.runtime.sendMessage;let finishBackup;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.backup.preview"?new Promise(resolve=>{finishBackup=()=>resolve(backupTransport(m))}):backupTransport(m);
+  click("backup-preview");await until(()=>!!finishBackup,"backup preview held");check($("backup-text").disabled,"backup text locked during preview");
+  $("backup-text").value+=" ";$("backup-text").dispatchEvent(new Event("input"));finishBackup();
+  await until(()=>!$("backup-preview").disabled,"late backup response settled");
+  check($("backup-apply").disabled&&!$("backup-summary").textContent,"late backup response cannot restore approval");
+ }finally{chrome.runtime.sendMessage=backupTransport}
  click("settings-back");click("settings-diagnostic");await until(()=>$("diagnostic-status").textContent.includes("Yerel olay")&&!$("diagnostic-enabled").disabled,"diagnostic status");
  $("diagnostic-enabled").checked=true;$("diagnostic-enabled").dispatchEvent(new Event("change"));
  await until(()=>db["ol.diagnostics.v1"]?.enabled===true&&!$("diagnostic-enabled").disabled,"diagnostic explicit opt-in");
