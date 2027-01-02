@@ -115,3 +115,16 @@ test("R08 worker initialization failed power release remains unresolved and bloc
  f.state[0].phase="STOPPED";
  assert.equal((await p.sync()).powerStatus,"OFF");
 });
+
+test("R08 manual-only protection drops active ownership after same-chat route change",async()=>{
+ for(const changed of ["https://chatgpt.com/g/g-p-other/c/"+A,"https://chat.openai.com/c/"+A]){
+  const f=fixture();assert.equal(f.state[0].rolloverScope,undefined);
+  await f.bind(1);await f.p.setEnabled(true);
+  assert.equal((await f.p.status()).protectedTabs,1);
+  f.rows.get(1).url=changed;
+  const state=await f.p.sync();
+  assert.equal(state.protectedTabs,0);assert.equal(state.powerStatus,"OFF");
+  assert.deepEqual(f.writes,[[1,false],[1,true]]);
+  await f.p.sync();assert.deepEqual(f.writes,[[1,false],[1,true]]);
+ }
+});

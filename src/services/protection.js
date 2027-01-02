@@ -88,20 +88,23 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   }
   ready=true;
  }
+ // Native discard protection is a tab property, but active ownership is
+ // bound to the selected conversation route even for manual-only sessions.
+ const matchesBinding=(r,b)=>!!r?.identity&&r.tabId===b.tabId&&r.chatKey===b.chatKey&&r.scope===b.scope&&r.origin===b.origin;
  async function acquire(binding){
   if(!await hasHost())return;
   const raw=await getTab(binding.tabId),r=tabMetadata(raw);
-  if(!r?.identity||r.chatKey!==binding.chatKey||r.tabId!==binding.tabId)return;
+  if(!matchesBinding(r,binding))return;
   if(raw.autoDiscardable===false)return; // already protected by someone else; not owned
   if(raw.autoDiscardable!==true){fault="TAB_PROTECTION_UNSUPPORTED";return}
   if(Object.keys(ledger.leases).length>=500||ledger.leases[binding.tabId])return;
   await writeLease(binding); // durable intent before native mutation
   try{
    const fresh=await getTab(binding.tabId);
-   if(!same(fresh,binding)||!tabMetadata(fresh)?.identity||fresh.autoDiscardable!==true){await writeLease(binding,true);return}
+   if(!matchesBinding(tabMetadata(fresh),binding)||fresh.autoDiscardable!==true){await writeLease(binding,true);return}
    await tabs.update(binding.tabId,{autoDiscardable:false});
    const after=await getTab(binding.tabId);
-   if(!same(after,binding)||after.autoDiscardable!==false){await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
+   if(!matchesBinding(tabMetadata(after),binding)||after.autoDiscardable!==false){await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
   }catch{await releaseLease(binding);await warn("TAB_PROTECTION_UNVERIFIED")}
  }
  async function reconcile(){
@@ -111,7 +114,7 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   for(const [key,b] of bindings){
    const r=host?tabMetadata(await getTab(b.tabId)):null;
    const owner=active.get(key);
-   if(owner?.id!==b.sessionId||!r?.identity||r.chatKey!==key||owner.rolloverScope&&r.scope!==owner.rolloverScope){bindings.delete(key);continue}
+   if(owner?.id!==b.sessionId||!matchesBinding(r,b)||owner.rolloverScope&&r.scope!==owner.rolloverScope){bindings.delete(key);continue}
    valid++;
   }
   for(const lease of Object.values(ledger.leases)){
@@ -148,9 +151,9 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   sync:()=>serial(()=>guarded(reconcile)),
   bind:(row,state)=>serial(()=>guarded(async()=>{
    if(!row?.identity||!isActive(state)||row.chatKey!==state.chatKey||state.rolloverScope&&row.scope!==state.rolloverScope)return snapshot();
-   const b={tabId:row.tabId,chatKey:row.chatKey,sessionId:state.id};if(!safeLease(b))return snapshot();
+   const b={tabId:row.tabId,chatKey:row.chatKey,sessionId:state.id,scope:row.scope,origin:row.origin};if(!safeLease(b))return snapshot();
    const existing=bindings.get(b.chatKey);
-   if(existing&&existing.sessionId===b.sessionId&&existing.tabId===b.tabId)return reconcile();
+   if(existing&&existing.sessionId===b.sessionId&&existing.tabId===b.tabId&&existing.scope===b.scope&&existing.origin===b.origin)return reconcile();
    bindings.set(b.chatKey,b);
    await reconcile();
    if(bindings.get(b.chatKey)===b)await acquire(b);
