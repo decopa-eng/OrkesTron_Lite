@@ -585,6 +585,16 @@ if(benchmark.has("records")){
    check(sw<=w+1,"layout overflow "+c.width+" "+c.scale+" "+v+"/"+d+" "+sw+"/"+w);
    check(visibleNode(el("emergency")),"global stop visible "+c.width+" "+v+"/"+d);
    check(el("emergency").getBoundingClientRect().height>=36,"global stop target size");
+   // A zero-overflow check alone misses words fragmented into several lines.
+   if(c.width===320&&c.scale===2){
+    for(const label of doc.querySelectorAll(".workspace-nav button span,.command-nav button")){
+     if(!visibleNode(label))continue;
+     const range=doc.createRange();range.selectNodeContents(label);
+     const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+     const lines=new Set(rects.map(r=>Math.round(r.top)));
+     check(lines.size===1,"navigation label wraps at 200% "+label.textContent+" "+v+"/"+d);
+    }
+   }
    if(v==="sessions"){
     check(visibleNode(el("list-panel"))===(c.width>=768||d==="list"),"list visibility");
     check(visibleNode(el("target-panel"))===(c.width>=768||d==="detail"),"detail visibility");

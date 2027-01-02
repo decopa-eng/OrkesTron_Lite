@@ -315,9 +315,11 @@ try{
     const state=await evaluate(`(()=>{
      const root=document.documentElement,view=document.getElementById(${JSON.stringify(view)}),stop=document.getElementById("emergency").getBoundingClientRect();
      const controls=[...view.querySelectorAll("button,input,select,textarea,summary")].filter(n=>n.getClientRects().length);
-     return {lang:root.lang,visible:view.getClientRects().length>0,overflow:root.scrollWidth>root.clientWidth+1,targets:controls.length>0&&controls.every(n=>{const r=n.getBoundingClientRect();return r.width>=24&&r.height>=24&&r.left>=-1&&r.right<=root.clientWidth+1}),stop:stop.width>=36&&stop.height>=36};
+     const labels=[...document.querySelectorAll(".workspace-nav button span,.command-nav button")].filter(n=>n.getClientRects().length);
+     const wordsFit=labels.length>=3&&labels.every(n=>{const r=document.createRange();r.selectNodeContents(n);const fragments=[...r.getClientRects()].filter(q=>q.width>0&&q.height>0),b=n.getBoundingClientRect();return fragments.length>0&&new Set(fragments.map(q=>Math.round(q.top))).size===1&&fragments.every(q=>q.left>=b.left-1&&q.right<=b.right+1)});
+     return {lang:root.lang,visible:view.getClientRects().length>0,overflow:root.scrollWidth>root.clientWidth+1,targets:controls.length>0&&controls.every(n=>{const r=n.getBoundingClientRect();return r.width>=24&&r.height>=24&&r.left>=-1&&r.right<=root.clientWidth+1}),stop:stop.width>=36&&stop.height>=36,wordsFit};
     })()`);
-    assert.deepEqual(state,{lang:"en",visible:true,overflow:false,targets:true,stop:true},"English reflow "+JSON.stringify({width,height,scale,view}));
+    assert.deepEqual(state,{lang:"en",visible:true,overflow:false,targets:true,stop:true,wordsFit:true},"English reflow "+JSON.stringify({width,height,scale,view}));
     englishReflow.push({width,height,scale,view,...state});
     if(width===320&&view==="builder-panel"){const shot=await client.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});await writeFile(join(visualDir,"builder-320-en-200.png"),Buffer.from(shot.data,"base64"))}
    }

@@ -186,7 +186,8 @@ html[data-compact=true] .chat-row{padding-block:4px}
  .brand-copy h1{font-size:1.16rem}
  .brand-copy small{font-size:.8rem;letter-spacing:0}
  #emergency{font-size:.86rem;padding-inline:8px;margin-inline-start:auto;flex:none;max-width:100%}
- .workspace-nav{padding:3px}
+ .workspace-nav{padding:3px;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr))}
+ .command-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
  .workspace-nav button{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:15px auto;justify-items:center;align-content:center;font-size:.93rem;gap:3px;min-height:48px;padding-block:5px}
  .workspace-nav .orbit-icon{width:15px;height:15px}
  .actions{gap:5px}
@@ -202,7 +203,6 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 .skip-link{position:absolute;left:12px;top:4px;z-index:5;transform:translateY(-200%);padding:8px 12px;background:var(--surface);color:var(--link);border:2px solid var(--focus);border-radius:6px}
 .skip-link:focus{transform:none}
 @media(max-width:360px){
- .workspace-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
  .brand-row>*{max-width:100%}
  .brand{grid-template-columns:26px minmax(0,1fr);gap:6px}.orbit-mark{width:26px;height:26px}
  .selection-tools{gap:4px}.selection-tools button{font-size:.86rem;padding-inline:6px}
