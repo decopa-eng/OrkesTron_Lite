@@ -89,7 +89,9 @@ export function createCommandLibrary(store,{makeId=()=>crypto.randomUUID()}={}){
    result=previewCommand(d,id,language,variant);
    if(result.status!=="READY")failCommand("MISSING_COMMAND");
    if(result.text!==expectedText)failCommand("PREVIEW_MISMATCH");
-   return {...d,recentCommands:[id,...d.recentCommands.filter(x=>x!==id)].slice(0,20)};
+   // Prune unavailable references before applying the visible history limit.
+   const recent=listCommands(d,language).recent;
+   return {...d,recentCommands:[id,...recent.filter(x=>x!==id)].slice(0,20)};
   });
   // Only preparation and recent history; no permission, clipboard, send or counter.
   return {...result,revision:next.revision};
