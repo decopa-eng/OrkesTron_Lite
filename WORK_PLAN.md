@@ -600,6 +600,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 toplu işlem sonuç görünürlüğü: kısmi/tam başarısız batch sonucu genel hata rozetini temizliyordu; mevcut notification/diagnostic yollarıyla ayrı sonuç değerlendirmesi. İzole 4/7 → 7/7 PASS, üç Node regresyonu, CI açık. [AUD-04-BATCH-OUTCOME-09](docs/audit/AUD-04-BATCH-OUTCOME-09.md). R09 background yeni pin, browser-status mevcut pin güncellendi; yürütme/izin değişmedi. 29/42 REVIEWED, 4 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket ve RC.6 değişmedi. RELEASE_READY=false.
 
+- Toplu sonuç CI: kaynak c49c07f741e9175d17132b2d53d71ecf73673828 / run 53296269963 / job 165051703185 SUCCESS, Node 255/255, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). [AUD-01 yerel grup 08](docs/audit/AUD-01-LOCAL-GROUP-08.md): icon48.png ham base64 okundu; 9332 B, 48×48 RGBA, 3/3 CRC ve görüntü çözümleme PASS; önceki ikili erişim engeli kapandı. Background yerel IPC/notification bağlantısı PARTIAL, kalan worker/live sözleşmeleri açık. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. Kaynak/test değişmedi, RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

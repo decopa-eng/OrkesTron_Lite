@@ -41,7 +41,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/adapters/chatgpt/live-probe.js` | 5020 | OPEN |
 | `src/adapters/chatgpt/live-send.js` | 23681 | OPEN |
 | `src/adapters/chatgpt/tabs.js` | 3557 | REVIEWED — local metadata/permission/resolve/focus and CI 53295362663; FIELD-RC5-02 native field separate |
-| `src/background.js` | 7004 | OPEN |
+| `src/background.js` | 7004 | PARTIAL — local IPC outcome/notification wiring CI 53296269963 PASS; remaining worker/live contracts open |
 | `src/core/continuation-lifecycle.js` | 3583 | OPEN |
 | `src/core/delivery-evidence.js` | 3014 | OPEN |
 | `src/core/response-monitor.js` | 2721 | OPEN |
@@ -70,7 +70,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/services/worker-boundary.js` | 4591 | REVIEWED — local journal record/clock/write/revoke contract and CI 53293589244; not runtime recovery authority |
-| `src/ui/icon48.png` | 9332 | OPEN |
+| `src/ui/icon48.png` | 9332 | REVIEWED — base64 binary read, 48×48 RGBA, 3/3 PNG CRC, decoded image; native Edge separate |
 | `src/ui/locale.js` | 22960 | REVIEWED — local dictionary/static binding, 341 keys and CI 53292483071; field separate |
 | `src/ui/model.js` | 3839 | REVIEWED — local UI model and search CI 53290380308; service/field separate |
 | `src/ui/popup.css` | 12081 | REVIEWED — local layout/media/a11y fixture CI 53292483071; native Edge separate |
@@ -100,4 +100,6 @@ RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-07](AUD-01-LOCAL-GROUP-07.md): iki yerel kaynak/test eşlemesi; Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli). 29/42 REVIEWED, 4/42 PARTIAL, 9/42 OPEN; native saha ve kalan IPC ayrı. Kaynak/test değişmedi. RELEASE_READY=false.
 
-[AUD-04-BATCH-OUTCOME-09](AUD-04-BATCH-OUTCOME-09.md): kısmi batch başarısızlığında fault temizleme engeli, izole 7/7 PASS, yeni CI açık. Background bütün inceleme açık; 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. RELEASE_READY=false.
+[AUD-04-BATCH-OUTCOME-09](AUD-04-BATCH-OUTCOME-09.md): kısmi batch başarısızlığında fault temizleme engeli, izole 7/7 PASS, CI 53296269963 PASS. Background bütün inceleme açık; 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-08](AUD-01-LOCAL-GROUP-08.md): PNG ham dosya/CRC/görsel doğrulama tamamlandı, background yerel bağlantı PARTIAL. Toplu sonuç CI: kaynak c49c07f741e9175d17132b2d53d71ecf73673828 / run 53296269963 / job 165051703185 SUCCESS, Node 255/255, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.
