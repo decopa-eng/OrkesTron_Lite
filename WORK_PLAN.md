@@ -608,6 +608,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 koruma/tanılama durum okuması hatasında eski değer görünüyordu. Ortak read yordamları belirsiz durumu gösterir ve başarılı read ile normal görünümü geri getirir. İzole 2/4 → 4/4 PASS; iki Chromium regresyonu, yeni CI açık. [AUD-04-STATUS-READ-11](docs/audit/AUD-04-STATUS-READ-11.md); yalnız UI/fixture, izin/servis/yürütme değişmedi. 34/42 REVIEWED, 5 PARTIAL, 3 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
 
+- Yerel durum okuma CI: kaynak d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). [AUD-01 yerel grup 10](docs/audit/AUD-01-LOCAL-GROUP-10.md): dinamik popup yerel kaynak/test eşlemesi REVIEWED; native Edge ve canlı sağlayıcı/IPC/worker ayrı. README ilk eski RC.3 linki doğrulanmış RC.6 ile değiştirildi; RC.6 kaynak d00bc71 değildir, yeni paket henüz yok; kalan denetim ardından sabit aday. 35/42 REVIEWED, 4 PARTIAL, 3 OPEN; üretim kaynak/test değişmedi. 35/73 AC, 7/12 paket. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

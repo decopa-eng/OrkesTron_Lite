@@ -75,7 +75,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/ui/model.js` | 3839 | REVIEWED — local UI model and search CI 53290380308; service/field separate |
 | `src/ui/popup.css` | 12081 | REVIEWED — local layout/media/a11y fixture CI 53292483071; native Edge separate |
 | `src/ui/popup.html` | 16867 | REVIEWED — 170 IDs, local structure/DOM fixture CI 53292483071; field separate |
-| `src/ui/popup.js` | 57296 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
+| `src/ui/popup.js` | 57296 | REVIEWED — local UI state/preview/error/backup/appearance/status and CI 53297934819; native field/live authority separate |
 | `src/ui/presentation.js` | 1181 | REVIEWED — local presentation/fixture CI 53290380308; native Edge NOT_TESTED |
 
 [AUD-04-BACKUP-FILE-04](AUD-04-BACKUP-FILE-04.md): eski yedek onayı dosya okuma hatasında açık kalıyordu; Chromium fixture ve CI 53291260009 PASS, Yedek dosyası CI: kaynak 3d020d2bb603a1616dc9853c8f9df8b2503c759b, run 53291260009 job 165035993025 SUCCESS, 244/244, fail/skip 0; UI browser fixture, performans, paketleme ve R09 kapsamı SUCCESS. [AUD-04-BACKUP-ERROR-05](AUD-04-BACKUP-ERROR-05.md): TR/EN hata görünürlüğü, CI 53291752369 PASS. Popup/locale PARTIAL; kaynak kapsamı 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN.
@@ -108,4 +108,6 @@ RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-09](AUD-01-LOCAL-GROUP-09.md): dört saf çekirdek metadata/kanıt kaynak eşlemesi; 5 lifecycle + 19 strict fixture testi, Seçili stop CI: kaynak b0aa04632ed845789eb6970a231a4f2beef549b4 / run 53297109827 / job 165054341169 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. Kaynak/test değişmedi; native/sağlayıcı ayrı. RELEASE_READY=false.
 
-[AUD-04-STATUS-READ-11](AUD-04-STATUS-READ-11.md): yerel status read hata görünümü ve recovery; izole 4/4 PASS, Chromium CI açık. Popup PARTIAL; 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. RELEASE_READY=false.
+[AUD-04-STATUS-READ-11](AUD-04-STATUS-READ-11.md): yerel status read hata görünümü ve recovery; izole 4/4 PASS, CI 53297934819 PASS. Popup yerel denetimi sonraki grup 10 ile tamamlandı; 34/42 REVIEWED, 5 PARTIAL, 3 OPEN. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-10](AUD-01-LOCAL-GROUP-10.md): dinamik yerel popup kaynak/test eşlemesi REVIEWED; Yerel durum okuma CI: kaynak d00bc71a34c701060f69fb469b9cde7743453604 / run 53297934819 / job 165056974913 SUCCESS, Node 257/257, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 35/42 REVIEWED, 4 PARTIAL, 3 OPEN. README RC.6 dağıtım/güncel kaynak ayrımı düzeltildi; yeni paket üretilmedi. RELEASE_READY=false.
