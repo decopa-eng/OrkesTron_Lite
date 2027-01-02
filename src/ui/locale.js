@@ -229,6 +229,7 @@ const EN=Object.freeze({
   "Favoriye ekle": "Add to favorites",
   "Favoriden çıkar": "Remove from favorites",
   "Oturumun sabit komutu": "Fixed session command",
+  "Sonraki başlangıç talimatı": "Next start instruction",
   "Çoklu seçim": "Multi-select",
   "Varsayılan yap": "Set default",
   "Dinamik komut oluşturucu": "Dynamic prompt builder",

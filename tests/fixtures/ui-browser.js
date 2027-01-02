@@ -211,7 +211,8 @@ if(benchmark.has("records")){
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
- check($("variant-label").hidden&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot does not offer ineffective variant");
+ check(!$("variant-label").hidden&&$("variant-title").textContent==="Sonraki başlangıç talimatı"&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot distinguishes future instruction");
+ const fixed=$("preview").value;change("variant","closing");await until(()=>!$("variant").disabled,"future variant preview settled");check($("preview").value===fixed,"future instruction never changes current snapshot");change("variant","continue");await until(()=>!$("variant").disabled,"future variant restored");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
  navigate("settings");click("settings-protection");$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");navigate("sessions");
  begin();click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");record("copyReady",1);

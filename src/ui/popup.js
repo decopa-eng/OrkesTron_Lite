@@ -199,7 +199,7 @@ function controls(){
 function renderTarget(){
  const r=row();if(!r){preview=null;displayedText="";controls();return}
  const s=r.session,settings=r.settings,locked=!!s?.text&&!["STOPPED","COMPLETE"].includes(s.phase);
- $("variant-label").hidden=locked;$("preview-label").textContent=t(locked?"Oturumun sabit komutu":"Tam komut önizlemesi");
+ $("variant-title").textContent=t(locked?"Sonraki başlangıç talimatı":"Talimat");$("preview-label").textContent=t(locked?"Oturumun sabit komutu":"Tam komut önizlemesi");
  $("target-heading").textContent=r.title||t("Seçili sohbet");
  $("target-status").textContent=chatType(r)+" · "+(view?.offline?t("Çevrimdışı — "):"")+(s?.halted?t("Güvenlik durdurması — "):"")+t(rowStatus(r))+(s?t(" · Doğrulanmış ")+s.count+"/"+s.turnLimit:"")+(s?.remainingMs?" · "+Math.ceil(s.remainingMs/1000)+t(" sn"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):"")+(s?.phase==="INTERVENTION_REQUIRED"?" · "+t("Yenileme bu durumu kaldırmaz. Önceki sonucu inceleyin; gerekiyorsa belirsiz oturumu açıkça terk edin."):"");
  const items=library.items.map(c=>[c.id,(library.favorites.includes(c.id)?"★ ":"")+(library.recent.includes(c.id)?"↶ ":"")+(c.code?c.code+" — ":"")+c.name]);

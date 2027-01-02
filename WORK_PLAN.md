@@ -616,6 +616,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Kullanıcı FIELD-RC7 gerçek yan panelde yinelenen açma eylemi bildirdi. [5 geçişli bağlam/UI denetimi](docs/audit/FIELD-RC7-UI-CONTEXT-01.md): yüzey alternatifleri, seçim uygunluğu, tekrar eden durum, sabit komut ve favori eylemi düzeltildi. İzole 8/8 yüzey matrisi ve sözdizimi PASS, yeni CI açık. Yalnız UI/test/doc; manifest/izin/yürütme değişmedi. RC.7 yeni değişiklikleri içermez. 35/73 AC, 7/12 paket, RELEASE_READY=false.
 
+- FIELD-RC7 son çapraz kontrol: aktif komutun sabitliği ile sonraki başlangıç talimatı farklı etiketler alır; mevcut toplu başlangıç önizleme tercihi gizlenmez. Fixture sabit metin eşitliği ve geri dönüşü doğrular; CI açık.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
