@@ -47,7 +47,7 @@ export function evaluateRollover({policy,count,goal,segment,phase,limitKind="non
  if(phase==="AWAITING_EVIDENCE")return result("WAIT",["PENDING_EVIDENCE"]);
  if(count===goal)return result("COMPLETE");
  if(phase==="COMPLETE")return result("INTERVENTION",["INVALID_STATE"]);
- if(!p.enabled)return result("DISABLED");
+ if(!p.enabled)return limitKind==="length"?result("INTERVENTION",["LENGTH"]):result("DISABLED");
  if(generating||draft!=="empty")return result("WAIT",["BUSY_OR_DRAFT"]);
  const reasons=[];
  if(limitKind==="length"&&p.length)reasons.push("LENGTH");

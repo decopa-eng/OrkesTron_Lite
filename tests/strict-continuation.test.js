@@ -30,7 +30,7 @@ test("T07-08 exact metadata, duplicate observation, draft/identity/limit guard",
  await assert.rejects(f.s.observeContinuationFixture(A,a.id,f.sample(3,4501)),/OBSERVATION_STALE/);
  await assert.rejects(f.s.observeContinuationFixture(A,a.id,f.sample(4,4502,{text:"not allowed"})),/INVALID_OBSERVATION/);
  await assert.rejects(f.reserve(a,A,{observation:f.sample(4,4503,{draft:"occupied"})}),/INVALID_TRANSITION/);
- assert.equal((await f.s.observeContinuationFixture(A,a.id,f.sample(5,4504,{limit:true}))).reason,"USAGE_LIMIT");
+ assert.equal((await f.s.observeContinuationFixture(A,a.id,f.sample(5,4504,{limit:true}))).reason,"UNKNOWN_LIMIT");
  assert.equal((await f.s.status(A,a.id)).count,0);
 });
 test("T07-09 fresh exact approval and one durable reservation",async()=>{
@@ -238,4 +238,14 @@ test("R07 automatic context receipt is exact, single-use; restart cannot reautho
  assert.equal((await restarted.status(A,a.id)).reason,"ROLLOVER_UNCERTAIN");
  await assert.rejects(restarted.transferAutoRolloverFixture(A,a.id,B,{},noOp),/EVIDENCE_STALE/);
  await assert.rejects(f.open(false).reserveAutoRolloverFixture(A,a.id,{},noOp),/MODE_BLOCKED/);
+});
+
+test("R08 ambiguous untyped limit never becomes length or quota and cannot reserve work",async()=>{
+ const f=fixture(),a=await f.ready();
+ const result=await f.s.observeContinuationFixture(A,a.id,f.sample(4,4501,{limit:true}));
+ assert.equal(result.reason,"UNKNOWN_LIMIT");
+ const state=await f.s.status(A,a.id);
+ assert.equal(state.phase,"INTERVENTION_REQUIRED");
+ assert.equal(state.count,0);
+ await assert.rejects(f.reserve(a),/INVALID_TRANSITION/);
 });

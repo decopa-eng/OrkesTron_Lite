@@ -58,3 +58,12 @@ test("R07 exact large estimates and forged policy or unbounded clock sample reje
  assert.throws(()=>rolloverPolicy(Object.assign(Object.create({inherited:true}),policy)),/INVALID_RECORD/);
  assert.throws(()=>activeElapsed(firstSegment(),null,null,{maxGapMs:86400000}),/INVALID_NUMBER/);
 });
+
+test("R08 verified length with disabled rollover requires intervention, never ordinary continuation",()=>{
+ const disabled=defaultRollover();
+ assert.equal(evaluate({policy:disabled,limitKind:"none"}).status,"DISABLED");
+ assert.equal(evaluate({policy:disabled,limitKind:"length"}).status,"INTERVENTION");
+ assert.deepEqual(evaluate({policy:disabled,limitKind:"length"}).reasons,["LENGTH"]);
+ assert.equal(evaluate({policy:disabled,limitKind:"quota"}).status,"STOP");
+ assert.equal(evaluate({policy:disabled,limitKind:"unknown"}).status,"INTERVENTION");
+});
