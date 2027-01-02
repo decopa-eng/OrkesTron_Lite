@@ -1,0 +1,34 @@
+name: R10 targeted recheck 342afcd
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/r10-recheck-342afcd.yml']
+permissions:
+  contents: read
+jobs:
+  matched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '342afcd20388536872809bc7fd61fcdfb62e8ed0'
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 45469ecce8acacebbff940fa1d98a665b3ecf054
+          path: .r09-baseline
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3ea6d609195bb06466d06af17c5ec736aec7e1f0
+          path: .r10-baseline
+          persist-credentials: false
+      - run: node tests/r09-ui-quality.mjs .r09-baseline .r10-baseline
+      - name: Upload matched R10 repeat
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: R10-matched-recheck-342afcd
+          path: r10-perf/
+          if-no-files-found: error
+          retention-days: 14
