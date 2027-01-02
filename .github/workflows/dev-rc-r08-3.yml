@@ -1,0 +1,67 @@
+name: Development RC R08.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dev-rc-r08-3.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 'db8472c7c2752e3c739a85e3cfd8a718f6d5d29f'
+          persist-credentials: false
+      - name: Build and verify pinned development ZIP
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "db8472c7c2752e3c739a85e3cfd8a718f6d5d29f"
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          from zipfile import ZipFile
+          import json, runpy, subprocess
+          expected = ["manifest.json","src/adapters/chatgpt/capabilities.js","src/adapters/chatgpt/live-probe.js","src/adapters/chatgpt/live-send.js","src/adapters/chatgpt/tabs.js","src/background.js","src/core/continuation-lifecycle.js","src/core/delivery-evidence.js","src/core/response-monitor.js","src/core/rollover-evidence.js","src/core/rollover-policy.js","src/core/rollover-transfer.js","src/core/session-clock.js","src/core/session-record.js","src/core/settings-schema.js","src/core/state.js","src/prompts/builder.js","src/prompts/catalog.js","src/prompts/library.js","src/prompts/validation.js","src/services/automatic-continuation.js","src/services/backup.js","src/services/browser-status.js","src/services/chat-targets.js","src/services/command-library.js","src/services/diagnostics.js","src/services/feature-gate.js","src/services/local-scheduler.js","src/services/messaging.js","src/services/protection.js","src/services/sessions.js","src/services/settings-store.js","src/services/storage.js","src/services/worker-boundary.js","src/ui/icon48.png","src/ui/locale.js","src/ui/model.js","src/ui/popup.css","src/ui/popup.html","src/ui/popup.js","src/ui/presentation.js"]
+          entries = subprocess.check_output(["git","ls-tree","-r","HEAD","--","manifest.json","src"],text=True).splitlines()
+          actual = []
+          for entry in entries:
+              meta,path = entry.split("\t",1)
+              mode,kind,oid = meta.split()
+              assert mode=="100644" and kind=="blob"
+              data = Path(path).read_bytes()
+              assert subprocess.check_output(["git","hash-object",path],text=True).strip()==oid
+              actual.append(path)
+          assert sorted(actual)==expected and len(actual)==41
+          assert sorted(["manifest.json"]+[p.as_posix() for p in Path("src").rglob("*") if p.is_file()])==expected
+          m=json.loads(Path("manifest.json").read_text())
+          assert m["version"]=="0.0.1" and m["manifest_version"]==3
+          assert all(p in expected for p in [m["background"]["service_worker"],m["action"]["default_popup"],m["side_panel"]["default_path"],*m["icons"].values()])
+          assert "content_scripts" not in m and "externally_connectable" not in m
+          ns=runpy.run_path("tests/package-size.py")
+          out=Path("rc");out.mkdir()
+          name="OrkesTron-Lite-0.0.1-dev-rc.3.zip"
+          p=out/name
+          p.write_bytes(ns["build"]())
+          data=p.read_bytes()
+          digest=sha256(data).hexdigest()
+          assert data==ns["build"]()
+          assert len(data)==99724 and digest=="9351b90e80c5f1677df81693e3aec6639b5c77689f3098987b6ca44557945b6a"
+          with ZipFile(p) as z:
+              assert z.testzip() is None
+              assert sorted(z.namelist())==expected
+              assert all(z.read(n)==Path(n).read_bytes() for n in expected)
+          (out/"SHA256SUMS.txt").write_text(digest+"  "+name+"\n",encoding="ascii")
+          report={"source":"db8472c7c2752e3c739a85e3cfd8a718f6d5d29f","version":"0.0.1","label":"dev-rc.3","files":len(expected),"sourceBytes":sum(Path(n).stat().st_size for n in expected),"zipBytes":p.stat().st_size,"sha256":digest,"releaseReady":False,"automatic":False,"automaticRollover":False,"confirmed":False,"automaticStatus":"experimental default-off; field and suitability unverified","confirmedStatus":"experimental default-off; field and suitability unverified","ciReference":53231800905}
+          (out/"BUILD.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+          print("RC_VERIFIED "+json.dumps(report))
+          PY
+      - name: Upload verified development package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: OrkesTron-Lite-0.0.1-dev-rc.3
+          path: rc/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
