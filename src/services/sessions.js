@@ -138,7 +138,7 @@ export function createSessions(store,{
    else sessionError("INVALID_TRANSITION");
    return replace(d,key,next);
   });}catch(error){
-   if((action==="stop"||action==="pause")&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()}
+   if(["stop","pause","dismiss"].includes(action)&&!["INVALID_TRANSITION","SESSION_NOT_FOUND","SESSION_STALE"].includes(error?.message))latchStorageFailure()
    throw error;
   }
   clearLocal(key);if(action==="resume")halted=false;
@@ -158,7 +158,7 @@ export function createSessions(store,{
    if(keys===null)stopFailed=false;
    if(keys!==null&&!stopFailed)halted=wasHalted;
    return Object.entries(next.data.checkpoints).filter(([k])=>keys===null||keys.has(k)).map(([,cp])=>summary(cp));
-  }catch(error){stopFailed=true;waits.clear();monitors.clear();proofs.clear();throw error}
+  }catch(error){latchStorageFailure();throw error}
  }
  async function prepare(identity,id,confirmed,scope){
   assert(confirmed===true,"SESSION_CONFIRMATION_REQUIRED");assert(!halted,"SESSION_HALTED");
@@ -382,7 +382,7 @@ export function createSessions(store,{
   })}catch(error){
    // A failed authority-reducing write must not leave a pending handoff executable.
    // A shared storage failure uses the same existing stop latch as emergency stop.
-   if(!["SESSION_NOT_FOUND","SESSION_STALE","ROLLOVER_STALE"].includes(error?.message)){halted=true;stopFailed=true;waits.clear();monitors.clear();proofs.clear()}
+   if(!["SESSION_NOT_FOUND","SESSION_STALE","ROLLOVER_STALE"].includes(error?.message))latchStorageFailure()
    throw error;
   }
   clearLocal(key);return summary(next.data.checkpoints[key]);
@@ -448,7 +448,7 @@ export function createSessions(store,{
   pause:(identity,id)=>serial(()=>command(()=>change(identity,id,"pause"),true)),
   resume:(identity,id,confirmed,scope)=>serial(()=>command(()=>change(identity,id,"resume",confirmed,scope))),
   stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"),true)),
-  dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed))),
+  dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed),true)),
   stopSelected:identities=>serial(()=>{const keys=selectedKeys(identities);return command(()=>stopMany(keys),true)}),
   emergencyStop:()=>serial(()=>command(()=>stopMany(),true)),
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),

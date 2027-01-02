@@ -266,3 +266,29 @@ test("T07-18 handoff rejects ambiguous candidate route and allows matching dupli
  assert.equal(c.phase,"PAUSED");assert.equal(c.count,0);assert.equal(c.segmentIndex,2);
  assert.equal((await f.s.list()).length,1);
 });
+
+test("T07-20 failed intervention dismissal fences old pending handoff until verified stop",async()=>{
+ for(const cold of [false,true]){
+  const f=fixture(false),a=await f.start(),b=await f.begin(a);
+  const s=f.open();
+  if(!cold)assert.equal((await s.status(identity(1),a.id)).reason,"ROLLOVER_UNCERTAIN");
+  f.fail("before");
+  await assert.rejects(s.dismissIntervention(identity(1),a.id,true));
+  assert.equal((await s.status(identity(1),a.id)).halted,true);
+  const cfg={operationId:b.rolloverPending.id,scope:"normal",confirmed:true,newChat:true,contextReady:true,safeState:true,revision:await f.revision()};
+  await assert.rejects(s.transferRollover(identity(1),a.id,identity(2),cfg),/SESSION_HALTED/);
+  assert.equal((await s.list()).length,1);assert.equal((await s.status(identity(1),a.id)).count,0);
+  await s.emergencyStop();
+  assert.equal((await s.status(identity(1),a.id)).phase,"STOPPED");
+  assert.equal((await s.status(identity(1),a.id)).rolloverPending,undefined);
+ }
+});
+test("T07-20 successful or stale dismissal preserves scope of existing stop semantics",async()=>{
+ const f=fixture(false),a=await f.start(),b=await f.begin(a),s=f.open();
+ await s.status(identity(1),a.id);
+ await assert.rejects(s.dismissIntervention(identity(1),"stale",true),/SESSION_STALE/);
+ assert.equal((await s.status(identity(1),a.id)).halted,false);
+ await assert.rejects(s.dismissIntervention(identity(1),a.id,false),/SESSION_CONFIRMATION_REQUIRED/);
+ const stopped=await s.dismissIntervention(identity(1),a.id,true);
+ assert.equal(stopped.phase,"STOPPED");assert.equal(stopped.count,0);assert.equal(stopped.rolloverPending,undefined);
+});

@@ -26,7 +26,7 @@ const auditChanges=new Map([
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],
  ["src/adapters/chatgpt/tabs.js","5bf503448dc6381dc5aaa9c596cb3d53604b437ea8992b7912bfb34d62cf2e39"],
  ["src/services/chat-targets.js","2b1f68995159ab378a3389ebfeac43e8d71ba7f72c38a7d741ffe049e48b7288"],
- ["src/services/sessions.js","c7f5fc9939e0d68e9fba9215dc058d90222b4405d933373c44c5d59417ba34b9"],
+ ["src/services/sessions.js","1df7a013a250fbf67cd5d4d138c3ac6932e5e6b34b0cdb0a85b06e7940d2aa07"],
  ["src/services/command-library.js","1b6f61b79041a15845cd02d40cc4491872a4e027b963c1e33741b7aadc57b6e8"],
  ["src/core/session-clock.js","bceb17131cf3e0d03206a98367c2e9bef385c9828c149350795e4ac3dfe69216"],
  ["src/core/session-record.js","df0712f0e8d38c4a47c3397d9b12f0740d6ced5183e70028d55ba58e05a0d3d2"],
