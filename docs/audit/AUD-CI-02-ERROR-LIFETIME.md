@@ -9,3 +9,5 @@ Kök neden: yeni koruma opt-out hata senaryosunda clear-error çağrısı eklenm
 Düzeltme: erken kapatma kaldırıldı. Başarılı opt-out recovery sonrasında aynı PROTECTION_STORAGE_ERROR bildiriminin açık kaldığı ayrıca doğrulanır. Sonraki mevcut persistent error, teknik ayrıntı ve açık dismissal kontrolleri değiştirilmedi. Üretim kaynakları, izinler, manifest ve R09 pinleri değişmedi; mevcut test zayıflatılmadı. Fixture sözdizimi V8 PASS. Yeni bütünleşik CI henüz doğrulanmadı; gerçek Edge saha açık.
 
 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
+**Yeni CI:** Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli).

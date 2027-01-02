@@ -40,7 +40,7 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/adapters/chatgpt/capabilities.js` | 206 | REVIEWED — local disclosure defaults and four boolean combinations; provider authorization separate |
 | `src/adapters/chatgpt/live-probe.js` | 5020 | OPEN |
 | `src/adapters/chatgpt/live-send.js` | 23681 | OPEN |
-| `src/adapters/chatgpt/tabs.js` | 3557 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
+| `src/adapters/chatgpt/tabs.js` | 3557 | REVIEWED — local metadata/permission/resolve/focus and CI 53295362663; FIELD-RC5-02 native field separate |
 | `src/background.js` | 7004 | OPEN |
 | `src/core/continuation-lifecycle.js` | 3583 | OPEN |
 | `src/core/delivery-evidence.js` | 3014 | OPEN |
@@ -64,8 +64,8 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/diagnostics.js` | 4149 | REVIEWED — envelope and timestamp fix, full CI 53284013316 PASS |
 | `src/services/feature-gate.js` | 2805 | REVIEWED — local preference/confirmation/revocation and CI 53292483071; no provider authorization |
 | `src/services/local-scheduler.js` | 1969 | REVIEWED — deadline boundary fix, full CI 53284573026 PASS |
-| `src/services/messaging.js` | 12990 | PARTIAL — 50 routes/458 local parser checks PASS; service outcome contracts open |
-| `src/services/protection.js` | 10998 | PARTIAL — power denial and missing URL release fixes CI 53286162183 PASS; pending navigation CI 53292483071 PASS |
+| `src/services/messaging.js` | 12990 | PARTIAL — 50 routes/458 parser checks; diagnostics/protection result CI 53295362663 PASS; remaining service/live contracts open |
+| `src/services/protection.js` | 10998 | REVIEWED — local ownership/release/opt-out/IPC result and CI 53295362663; native Edge separate |
 | `src/services/sessions.js` | 32980 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending; selected-stop CI 53286846603 PASS |
 | `src/services/settings-store.js` | 7581 | REVIEWED — local storage/backup transactions and existing CI 53290380308; external CAS not guaranteed |
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
@@ -94,6 +94,8 @@ RELEASE_READY=false.
 
 [AUD-04-DIAGNOSTICS-RESULT-07](AUD-04-DIAGNOSTICS-RESULT-07.md): unavailable tanılama işlem sonucu düzeltmesi; izole 8/8 PASS, CI 53294516615 PASS. Messaging/popup PARTIAL; koruma sonucu ayrı. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
 
-[AUD-04-PROTECTION-RESULT-08](AUD-04-PROTECTION-RESULT-08.md): Tanılama CI: 53294516615 / job 165046174048 / 249/249 PASS, fail/skip 0; Chromium, perf, package, R09 SUCCESS (18 eşit, 17 pinli). Koruma IPC sonuç düzeltmesi; yeni CI açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
+[AUD-04-PROTECTION-RESULT-08](AUD-04-PROTECTION-RESULT-08.md): Tanılama CI: 53294516615 / job 165046174048 / 249/249 PASS, fail/skip 0; Chromium, perf, package, R09 SUCCESS (18 eşit, 17 pinli). Koruma IPC sonuç düzeltmesi; CI 53295362663 PASS. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
 
-[AUD-CI-02-ERROR-LIFETIME](AUD-CI-02-ERROR-LIFETIME.md): Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture erken dismissal düzeltildi, yeni CI açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
+[AUD-CI-02-ERROR-LIFETIME](AUD-CI-02-ERROR-LIFETIME.md): Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture erken dismissal düzeltildi, CI 53295362663 PASS. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-07](AUD-01-LOCAL-GROUP-07.md): iki yerel kaynak/test eşlemesi; Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli). 29/42 REVIEWED, 4/42 PARTIAL, 9/42 OPEN; native saha ve kalan IPC ayrı. Kaynak/test değişmedi. RELEASE_READY=false.

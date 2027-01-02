@@ -11,3 +11,5 @@ Düzeltme: setEnabled için yakalanan mevcut hataya operationError eklenir (stat
 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
 
 **CI:** Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. Fixture düzeltmesi: [AUD-CI-02](AUD-CI-02-ERROR-LIFETIME.md).
+
+**Yeni CI:** Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli).

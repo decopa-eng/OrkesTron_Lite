@@ -596,6 +596,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Koruma CI 53295058561 / job 165047876268: Node 252/252 PASS, fail/skip 0; Chromium FAIL `persistent error until dismissal`; perf/package/R09 adımları atlandı. [AUD-CI-02](docs/audit/AUD-CI-02-ERROR-LIFETIME.md): yeni koruma fixture erken clear-error ile sonraki persistent error senaryosunu bozdu; erken kapatma kaldırıldı, başarılı recovery sonrası aynı hata bildiriminin korunması ek kontrolü. Üretim kaynakları ve R09 pinleri değişmedi, fixture syntax PASS, yeni CI açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket ve RC.6 değişmedi. RELEASE_READY=false.
 
+- Koruma recovery CI: kaynak ce68a2bab566ee4b97e2b166ee7c09ed0e5fe929 / run 53295362663 / job 165048852731 SUCCESS, Node 252/252, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (18 eşit, 17 pinli). [AUD-01 yerel grup 07](docs/audit/AUD-01-LOCAL-GROUP-07.md): tabs ve protection yerel kaynak/test eşlemesi REVIEWED; 25 koruma odaklı Node testi, metadata/reload ve Chromium fixture PASS. Messaging kalan servis/canlı sözleşmeleri PARTIAL. İkili icon doğrudan içerik okuması UTF-8 kısıtı nedeniyle açık. 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. Kaynak/test değişmedi; native Edge ve sağlayıcı ayrı. RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
