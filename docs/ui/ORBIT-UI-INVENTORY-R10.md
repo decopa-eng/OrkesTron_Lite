@@ -189,3 +189,5 @@
 - UX bütçesi: R09 16 ölçüm ve 66 layout fixture referansı korunur; 259/259 baseline CI. Yeni UI eşdeğerliği yalnız yeni CI/görsel kanıt ile kabul edilir. G0 envanter statik kısmı tamam; tasarım ve görsel karşılaştırma UI-02/05 açık. Mevcut 73 AC'nin altı source/package PASS ilk üretim UI değişiminde yeniden açılır.
 
 İnceleme kapsamı: statik/dinamik hedef envanteri ve fixture bağlantıları, tam bağımsız davranış ispatı değil. Her sonraki ekran değişikliğinde ID/handler eşlemesi ve ilgili test izi güncellenecek.
+
+**UI-01 kapanış:** [Foundation 02](ORBIT-FOUNDATION-02.md) ile iki artifact SHA-256/CRC ve altı eşleşen görsel incelendi; kaynak envanteri tamam, UI-01 PASS. Bu, son tasarım freeze veya bütün UI kabulü değildir.

@@ -33,7 +33,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);padding:v
 .app-header{position:sticky;top:0;z-index:2;background:var(--canvas);padding-block:4px 8px;border-bottom:1px solid var(--divider);display:grid;gap:12px}
 .brand-row,.heading,.actions,.window-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
 .brand-row,.heading{justify-content:space-between}
-.brand{min-width:0;flex:1;display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px}
+.brand{min-width:0;flex:1 1 13rem;display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px}
 .brand-copy{min-width:0}
 .orbit-mark{display:block;width:40px;height:40px;flex:none}
 .orbit-plate{fill:var(--raised);stroke:var(--border);stroke-width:1}
@@ -44,7 +44,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);padding:v
 .orbit-node{fill:var(--link)}
 .brand-copy small{display:block;font-size:.86rem;letter-spacing:.015em}
 h1,h2,p{margin:0;overflow-wrap:anywhere}
-h1{font-size:1.42rem;font-weight:680;line-height:1.22;letter-spacing:-.035em}
+h1{font-size:1.42rem;font-weight:650;line-height:1.22;letter-spacing:-.035em;overflow-wrap:normal;word-break:normal}
 h1 span{font-size:.86em;font-weight:550;color:var(--link);letter-spacing:-.02em}
 h2{font-size:1.21rem;font-weight:650;line-height:1.35;letter-spacing:-.018em}
 small{font-size:.9rem;color:var(--secondary);overflow-wrap:anywhere}
@@ -65,7 +65,7 @@ input:not([type=checkbox]),select,textarea{width:100%;min-width:0;max-width:100%
 input[type=checkbox]{accent-color:var(--primary);width:24px;height:24px;vertical-align:middle;margin:4px 6px 4px 0;flex-shrink:0}
 label:has(>input[type=checkbox]){min-height:28px}
 textarea{resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
-button{font:inherit;font-weight:550;cursor:pointer;border:1px solid var(--border);border-radius:8px;min-height:36px;padding:6px 10px;color:var(--text);background:var(--surface);min-width:0;max-width:100%;overflow-wrap:anywhere;transition:background-color 140ms ease,border-color 140ms ease}
+button{font:inherit;font-weight:500;appearance:none;cursor:pointer;border:1px solid var(--border);border-radius:8px;min-height:36px;padding:6px 10px;color:var(--text);background:var(--surface);min-width:0;max-width:100%;overflow-wrap:anywhere;transition:background-color 140ms ease,border-color 140ms ease}
 button:not(:disabled):hover{background:var(--selected)}
 button:active:not(:disabled){filter:brightness(.95)}
 button:disabled{opacity:.62;cursor:default}
@@ -122,7 +122,12 @@ html[data-compact=true]{--space:8px}
 html[data-compact=true] .chat-row{padding-block:4px}
 @media(max-width:479px){
  .form-grid,#builder-principles{grid-template-columns:1fr}
- .brand-row{gap:6px}.brand{flex-basis:120px}
+ .brand-row{gap:6px}.brand{flex-basis:10.5rem;grid-template-columns:30px minmax(0,1fr);gap:7px}
+ .orbit-mark{width:30px;height:30px}
+ .brand-copy h1{font-size:1.16rem}
+ .brand-copy small{font-size:.8rem;letter-spacing:0}
+ #emergency{font-size:.86rem;padding-inline:8px;margin-inline-start:auto;flex:none;max-width:100%}
+ .workspace-nav{padding:3px}
  .workspace-nav button{font-size:.93rem}
  .actions{gap:5px}
 }
@@ -139,7 +144,8 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 @media(max-width:360px){
  .workspace-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
  .brand-row>*{max-width:100%}
- .brand{grid-template-columns:30px minmax(0,1fr);gap:7px}.orbit-mark{width:30px;height:30px}
+ .brand{grid-template-columns:26px minmax(0,1fr);gap:6px}.orbit-mark{width:26px;height:26px}
+ .selection-tools{gap:4px}.selection-tools button{font-size:.86rem;padding-inline:6px}
  .chat-row{column-gap:4px}
  .chat-row button{padding-inline:4px}
 }

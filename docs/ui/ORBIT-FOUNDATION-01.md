@@ -8,3 +8,5 @@
 - UI-04 başlangıcı: nav grup, form yüzeyi, ana/ikincil eylem, hata/durum ve seçili sohbet hiyerarşisi. Mevcut stop ve dar popup intrinsic korunur; HTML ID dizisi eşit; popup.js/locale.js/manifest/servis/yürütme/izin değişmedi. Tam bileşen ve ekran uyarlaması açık.
 - Yeni browser test: önceki 14 contrast çiftini koruyan geniş matris (tema başına >=52), dekoratif markanın görünürlüğü ve focus dışı olması. JS sözdizimi PASS; gerçek Chromium/Edge veya görsel acceptance bu tur tamamlanmadı. Sadece mevcut kaynak push CI; ek tam test dispatch yok.
 - İlk production UI değişiminde plan gereği T10-01/02/03, T11-01/02/03 tekrar IN_PROGRESS. 29/73 kesin AC, 6/12 T paketi. ORBIT UI kesin ağırlık %0 (kısmi iş UI-01/02/03/04; son kabul kapıları açık). RC.7 sabit eski dağıtım; yeni paket oluşturulmadı. RELEASE_READY=false.
+
+**CI readback:** CI 53321337907/job 165130597100 SUCCESS: 259/259, fail/skip 0; DOM/layout/perf/package/R09 PASS, computed contrast 104/104; ZIP_REFERENCE 41 files/341723 source B/113409 ZIP B, SHA-256 615e31250a5849ba1a6e60812ff3f56aae7f3d9df1c20f53b2fd99cfbb2abd5f; manifest/non-UI scope PASS.

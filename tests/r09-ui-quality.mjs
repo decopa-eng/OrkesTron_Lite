@@ -182,9 +182,12 @@ try{
     if(innerWidth>=768)document.getElementById("chats").scrollTop=100000;
     else window.scrollTo(0,document.documentElement.scrollHeight);
     const b=document.getElementById("emergency"),r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
-    return {scroll:innerWidth>=768?document.getElementById("chats").scrollTop:window.scrollY,visible:r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(x,y)),clearance:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0};
+    const heading=document.querySelector(".brand-copy h1"),word=heading.firstChild,range=document.createRange();range.setStart(word,0);range.setEnd(word,word.nodeValue.trimEnd().length);const wordRects=[...range.getClientRects()].filter(v=>v.width>0&&v.height>0),box=heading.getBoundingClientRect();
+    return {scroll:innerWidth>=768?document.getElementById("chats").scrollTop:window.scrollY,visible:r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(x,y)),clearance:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-clearance"))||0,brandWordLines:wordRects.length,brandWordFits:wordRects.every(v=>v.left>=box.left-1&&v.right<=box.right+1)};
    })()`);
    assert.ok(result.scroll>0&&result.visible&&result.clearance>=36,"stop reachable after scroll "+JSON.stringify({width,height,scale,result}));
+   assert.equal(result.brandWordLines,1,"brand word must not split "+JSON.stringify({width,height,scale,result}));
+   assert.equal(result.brandWordFits,true,"brand word must fit its heading "+JSON.stringify({width,height,scale,result}));
    scrollStop.push({width,height,scale,...result});
   }
   await evaluate("document.documentElement.style.setProperty('--font-scale','1');document.documentElement.dataset.theme='light';window.scrollTo(0,0);true");

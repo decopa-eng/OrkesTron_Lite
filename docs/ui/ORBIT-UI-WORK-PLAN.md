@@ -1,6 +1,6 @@
 # OLP-001-R10 — ORBIT UI iş planı (OLP-UI-ORBIT-001-R07)
 
-2027-01-02 · ORBIT Signature R12 / Obsidian Sapphire · kullanıcı onaylı yön, uygulama başladı. Kanonik ürün AC matrisi WORK_PLAN.md; bu 12 UI alt paketi mevcut 12 T paketi/73 AC'ye eklenmez. Kesin UI ağırlığı %0, UI-01–04 kısmi; ilk dilim sonrası 29/73 (%39,73), 6/12.
+2027-01-02 · ORBIT Signature R12 / Obsidian Sapphire · kullanıcı onaylı yön, uygulama başladı. Kanonik ürün AC matrisi WORK_PLAN.md; bu 12 UI alt paketi mevcut 12 T paketi/73 AC'ye eklenmez. Kesin UI ağırlığı %5, UI-01 PASS; UI-02–04 kısmi; 29/73 (%39,73), 6/12.
 
 ## Sabit başlangıç ve öncelik
 
@@ -12,7 +12,7 @@ Tasarım [ORBIT-SIGNATURE-R12.md](ORBIT-SIGNATURE-R12.md), [7 geçişli denetim]
 
 | Paket | Ağırlık | Önkoşul | Mevcut AC izi | Teslim / çıkış şartı | Durum |
 |---|---:|---|---|---|---|
-| UI-01 | 5% | — | T08-01–07, T10-01/03 | Sabit kaynak, UI davranış ve eski/yeni ID/handler/message/state/locale envanteri; 174 statik ID, 64 literal bind başlangıç sayıları; dinamikler ayrıca. Mevcut UX ölçümleri, asset kökeni, baseline görselleri ve kanıt listesi. Her kontrolün sahibi ve test izi; kayıp/çakışma sıfır. | IN_PROGRESS |
+| UI-01 | 5% | — | T08-01–07, T10-01/03 | Sabit kaynak, UI davranış ve eski/yeni ID/handler/message/state/locale envanteri; 174 statik ID, 64 literal bind başlangıç sayıları; dinamikler ayrıca. Mevcut UX ölçümleri, asset kökeni, baseline görselleri ve kanıt listesi. Her kontrolün sahibi ve test izi; kayıp/çakışma sıfır. | PASS |
 | UI-02 | 8% | UI-01 | T09-04/05, T10-01 | 5.3.0 özgün yörünge sembolünün sade Lite uyarlaması, okunur 16/32/48/128 raster ikonlar ve yerel SVG ailesi; köken/yeniden yayın hakkı kaydı, bildirim simgesi ve manifest yolu korunur. 16 px ve light/dark optik kontrol; bu plan turunda varlık kopyalanmaz. | IN_PROGRESS |
 | UI-03 | 10% | UI-01, UI-02 | T09-04/05, T10-01 | 18 semantik rol, iki tema ve sistem; renk kullanım matrisi, tipografi/spacing/radius, hover/pressed/disabled/focus/forced-colors. 102 temel çift + gerçek CSS çiftleri; hiçbir etkileşim yalnız renkle belirtilmez. | IN_PROGRESS |
 | UI-04 | 10% | UI-03 | T08-04/05, T09-04/05 | Ortak düğme/field/segmented nav/list item/status/notice/progress/editor ve empty-state bileşenleri; semantik native HTML, klavye/label, 36–42px normal hedef. Bir bağlamda tek primary; gerçek durum, ikon+metin, görünümde mevcut olmayan eylem yok. | IN_PROGRESS |
@@ -24,7 +24,7 @@ Tasarım [ORBIT-SIGNATURE-R12.md](ORBIT-SIGNATURE-R12.md), [7 geçişli denetim]
 | UI-10 | 5% | UI-06, UI-07, UI-08, UI-09 | T06-03–05, T08-05/06/07, T09-02/03, T10-02/03 | Bağlamsal durum ve hata matrisi, UI yarışları, iki pencere, global stop busy/stale dahil; kalıcı hata, doğrulanmış başarı, offline/unknown/permission loss, uzun başlık, boş/dolu görünüm, gerekli teyitler. Mikro hareket sadece sunum. | OPEN |
 | UI-11 | 6% | UI-10 | T09-01/04/05, T10-04 | Risk temelli gerçek Chromium layout/görsel/klavye/forced-colors/reduced-motion/200% reflow, tüm alanlar ve TR/EN; 280 best effort, 320–1600 CSS px; popup intrinsic 400 ve 415/420 outer regresyonu. Görsel rubrik ve kullanıcı tasarım kabulü, fiziksel Edge ayrı. | OPEN |
 | UI-12 | 8% | UI-11 | T10-01–05, T11-01–03, T12-01/02/04/05/06 | Son kaynak tam CI, eşdeğer regresyon, aynı ortam perf, diff/manifest/deps, gerçek pinned ZIP, dış/iç hash ve CRC, asset allowlist. Tek saha paketi/rollback ve değişen UI kabulü; yerel ve gerçek Edge ayrı, canlı uygunluk kapısı ayrı. | OPEN |
-| Toplam | 100% | | | Yalnız UI alt planı; ürün AC yüzdesi değildir | 0% |
+| Toplam | 100% | | | Yalnız UI alt planı; ürün AC yüzdesi değildir | 5% |
 
 UI-01–11 yerel tamamlanabilir; UI-12 iki alt kapı L (yerel paket/kanıt), F (gerçek cihaz ve kullanıcı görsel kabulü). L geçmeden F istenmez; F yoksa UI-12 kısmi, ağırlık kazanılmaz, RC teslimi ayrı. Görsel freeze UI-05 prototip/sentetik browser, kullanıcı değerlendirmesi; onay beklenirken güvenli bağımsız hazırlık yapılabilir, nihai görsel karar varsayılmaz. 7/12 ürün T paketleri ve 73 AC tek kanonik matristen hesaplanır. İlk üretim UI değişiklik commit'inde T10-01/02/03 ve T11-01/02/03 PASS → IN_PROGRESS (29/73 başlangıç, paket sayısı yeniden kanonik hesaplanır); eski kaynak PASS kayıtları tarihsel, yeni kaynağa otomatik taşınmaz. Diğer mevcut UI/F kriterleri zaten açık; etki alanı büyürse yalnız ilgili ek AC yeniden açılır. UI kodu değişmeyen bu plan commit'inde 35 PASS korunur. Nihai 73/73, 12/12, zorunlu saha ve yayın yetkisi olmadan RELEASE_READY=false.
 
@@ -43,3 +43,5 @@ Paket: G3 sonrası tek kaynak SHA'ya pin, gerçek indirilen dış/iç ZIP SHA-25
 ## Uygulama günlüğü
 
 - [Foundation 01](ORBIT-FOUNDATION-01.md), [envanter](ORBIT-UI-INVENTORY-R10.md): ilk görünür brand/token/bileşen dilimi; 104/104 matematiksel kontrast, statik ID/bind eşitliği, yeni CI açık. UI-01 baseline görsel incelemesi, UI-02 raster, UI-03 actual browser contrast/state, UI-04 tam bileşen kabulü açık. 29/73, 6/12, ORBIT kesin %0. 
+
+- [Foundation 02](ORBIT-FOUNDATION-02.md): CI 53321337907/job 165130597100 SUCCESS: 259/259, fail/skip 0; DOM/layout/perf/package/R09 PASS, computed contrast 104/104; ZIP_REFERENCE 41 files/341723 source B/113409 ZIP B, SHA-256 615e31250a5849ba1a6e60812ff3f56aae7f3d9df1c20f53b2fd99cfbb2abd5f; manifest/non-UI scope PASS. Baseline ve Foundation 6 karşılaştırmalı PNG + hash/CRC; UI-01 PASS. Dar marka kırılması düzeltmesi, deterministik 16/32/48/128 raster, yalnız mevcut 48 production path; yeni CI açık. UI-02–04 kısmi, 5% kesin UI, 29/73, 6/12.
