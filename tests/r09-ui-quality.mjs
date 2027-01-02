@@ -196,8 +196,11 @@ try{
   let responsiveReady=false;
   for(let i=0;i<200;i++){responsiveReady=await evaluate("!!window.r09Benchmark");if(responsiveReady)break;await sleep(50)}
   assert.ok(responsiveReady,"responsive context fixture ready");
-  const responsive=await evaluate(`(()=>({surface:document.documentElement.dataset.surface,width:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1}))()`);
-  assert.deepEqual(responsive,{surface:"responsive",width:320,overflow:false});
+  const responsive=await evaluate(`(()=>{const root=document.documentElement;return {surface:root.dataset.surface,viewport:innerWidth,width:root.clientWidth,body:document.body.getBoundingClientRect().width,gutter:innerWidth-root.clientWidth,overflow:root.scrollWidth>root.clientWidth+1}})()`);
+  assert.equal(responsive.surface,"responsive");assert.equal(responsive.viewport,320);
+  assert.ok(responsive.width>0&&responsive.width<=responsive.viewport,"responsive client width");
+  assert.ok(Math.abs(responsive.body-responsive.width)<=1,"responsive body fills available client width");
+  assert.equal(responsive.overflow,false,"responsive viewport has no horizontal overflow");
   const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
