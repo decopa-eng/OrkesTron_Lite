@@ -48,6 +48,8 @@ try{
  await import("/src/ui/popup.js");
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
+ check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
+ const beta=tabs.get(2);const normalUrl=beta.url;beta.url="https://chatgpt.com/g/g-p-test/c/"+B;click("refresh");await until(()=>$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"project chat type");beta.url=normalUrl;click("refresh");await until(()=>!$("chats").textContent.includes("Proje sohbeti")&&!$("refresh").disabled,"normal chat restored");
  check($("mode").textContent.includes("kullanılamıyor"),"blocked mode disclosure");
  // Actual Chromium DOM classifier, separate from synthetic native execution transport.
  const probeFrame=document.createElement("iframe");document.body.append(probeFrame);

@@ -1,4 +1,8 @@
 const EN=Object.freeze({
+  "Başlatılmadı":"Not started",
+  "Normal sohbet":"Normal chat",
+  "Proje sohbeti":"Project chat",
+  "Tür bilinmiyor":"Unknown type",
   "Onaylı — deneysel":"Confirmed — experimental",
   "Manuel hazırlama · Deneysel onaylı gönderim · Otomatik devam kapalı.":"Manual preparation · Experimental confirmed send · Automatic continuation off.",
   "Bu komutu onayla ve gönder":"Approve and send this command",
