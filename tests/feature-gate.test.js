@@ -64,3 +64,20 @@ test("disabled preference is checked before pending cleanup settles",async()=>{
  }finally{release()}
  await disabling;
 });
+
+test("R08 gate writes resolve lost acknowledgements and roll back unverified enabling",async()=>{
+ for(const [field,key] of [["automatic",FEATURE_KEY],["confirmed",CONFIRMED_KEY]]){
+  const db={};let mode="ack",failRead=false,revocations=0;
+  const area={async get(k){if(failRead){failRead=false;throw Error("READ_FAILED")}return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v));if(mode==="ack")throw Error("ACK_LOST");if(mode==="read"&&v[key][field])failRead=true}};
+  const gate=createFeatureGate({area,field,onDisable:()=>{revocations++}});
+  assert.equal((await gate.set(true,true))[field],true);
+  assert.equal((await gate.set(false,false))[field],false);
+  assert.equal((await createFeatureGate({area,field}).status())[field],false);
+  mode="read";
+  await assert.rejects(gate.set(true,true),/READ_FAILED/);
+  assert.equal(gate.enabled(),false);
+  assert.equal(revocations,2);
+  assert.deepEqual(db[key],{version:1,[field]:false});
+  assert.equal((await createFeatureGate({area,field}).status())[field],false);
+ }
+});
