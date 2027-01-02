@@ -113,3 +113,15 @@ html[data-compact=true] .chat-row{padding-block:4px}
  html{--canvas:Canvas;--surface:Canvas;--text:CanvasText;--muted:CanvasText;--primary:Highlight;--primary-text:HighlightText;--link:LinkText;--border:ButtonText;--divider:ButtonText;--selected:Canvas;--danger:CanvasText;--waiting:CanvasText;--focus:Highlight}
  .workspace-nav button[aria-current=page],.chat-row[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}
 }
+
+/* Command workspace: one visible section, native accessible list, no duplicate editor. */
+.command-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.command-nav button{background:transparent;border-color:transparent;color:var(--muted)}
+.command-nav button[aria-current=page]{background:var(--selected);color:var(--link);border-bottom:2px solid var(--link);font-weight:600}
+#library-command{min-height:8rem;padding:4px}
+#library-command option{padding:4px;white-space:normal}
+.subtle{color:var(--muted);font-size:.9rem}
+#command-text,#builder-output{min-height:8rem;line-height:1.5}
+#builder-length,#command-length{display:block;font-variant-numeric:tabular-nums}
+#builder-warnings:not(:empty){border-left:3px solid var(--waiting);padding:8px;color:var(--waiting)}
+@media(forced-colors:active){.command-nav button[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}}

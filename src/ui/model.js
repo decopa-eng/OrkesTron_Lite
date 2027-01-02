@@ -40,3 +40,13 @@ export function supportsStart(settings,available=false,live=false,automatic=fals
 export function canStart(row,available=false,live=false,automatic=false){return !!row?.chatKey&&(row.settings?.mode!=="auto"||row.active)&&supportsStart(row.settings,available,live,automatic)&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}
 export function targetOf(row){return {tabId:row.tabId,chatKey:row.chatKey}}
 export function configOf(p,language,variant){return {expectedText:p.text,revision:p.revision,confirmed:true,language,variant}}
+
+// Library filters are presentation-only; the editor's identity is managed separately.
+export function filterCommands(library,query,filter="all",language="tr"){
+ const q=query.trim().toLocaleLowerCase(language==="en"?"en":"tr");
+ const items=library.items.filter(c=>(!q||[c.name,c.code,c.id].some(x=>typeof x==="string"&&x.toLocaleLowerCase(language==="en"?"en":"tr").includes(q)))&&
+  (filter==="all"||filter==="builtin"&&c.kind==="builtin"||filter==="custom"&&c.kind==="custom"||
+   filter==="favorites"&&library.favorites.includes(c.id)||filter==="recent"&&library.recent.includes(c.id)));
+ if(filter==="recent"){const order=new Map(library.recent.map((id,i)=>[id,i]));items.sort((a,b)=>order.get(a.id)-order.get(b.id))}
+ return items;
+}

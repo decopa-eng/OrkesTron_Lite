@@ -54,15 +54,20 @@
 <section id="handoff-panel" hidden aria-labelledby="handoff-heading"><h2 id="handoff-heading" tabindex="-1">Bekleyen sohbet devri</h2><p>Yeni sohbeti aynı kapsamda kendiniz açın, bağlamı aktarın ve listeyi yenileyin. Eklenti sohbet içeriğini doğrulamaz.</p><label>Kaynak devir<select id="handoff-source"></select></label><label>Yeni hedef<select id="handoff-candidate"></select></label><label><input id="handoff-new" type="checkbox"> Yeni sohbeti ben açtım ve kapsamı kontrol ettim.</label><label><input id="handoff-context" type="checkbox"> Görev, açık işler, kararlar ve son çalışma noktası aktarıldı.</label><label><input id="handoff-safe" type="checkbox"> Taslak boş, yanıt bitmiş, bağlantı güvenli ve kullanım kotası yok.</label><div class="actions"><button id="handoff-commit" type="button">Yerel oturumu aktar</button><button id="handoff-cancel" type="button">Devri iptal et ve durdur</button></div><small>Aktarım sonrası açık sürdürme gerekir. Gönderim yapılmaz.</small></section>
 </div>
 <div id="commands-view" class="workspace" role="region" aria-labelledby="nav-commands" hidden>
+<nav class="command-nav" aria-label="Komut çalışma alanları"><button id="nav-library" type="button" aria-current="page" aria-controls="commands-panel">Kütüphane</button><button id="nav-builder" type="button" aria-controls="builder-panel">Oluşturucu</button></nav>
 <details id="commands-panel" open><summary>Komut kütüphanesi ve kişisel komutlar</summary>
-<label>Komut<select id="library-command"></select></label><label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="5"></textarea></label>
-<div class="actions"><button id="command-new" type="button">Yeni / kopya kaydet</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriyi değiştir</button><button id="command-default" type="button">Varsayılan yap</button></div>
+<div class="form-grid"><label>Komut ara<input id="library-search" type="search" placeholder="Komut adı veya kodu"></label><label>Komut filtresi<select id="library-filter"><option value="all">Tümü</option><option value="builtin">Hazır komutlar</option><option value="custom">Kişisel komutlar</option><option value="favorites">Favoriler</option><option value="recent">Son kullanılanlar</option></select></label></div>
+<p id="library-count" class="subtle" role="status"></p>
+<label>Komut<select id="library-command" size="6"></select></label>
+<p id="command-editor-status" class="subtle" role="status"></p>
+<label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="7"></textarea></label><small id="command-length"></small>
+<div class="actions"><button id="command-new" class="primary" type="button">Yeni / kopya kaydet</button><button id="command-reload" type="button">Kayıtlı metni yükle</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriyi değiştir</button><button id="command-default" type="button">Varsayılan yap</button></div>
 </details>
-<details id="builder-panel"><summary>Dinamik komut oluşturucu</summary>
+<details id="builder-panel" open hidden><summary>Dinamik komut oluşturucu</summary>
 <div class="form-grid"><label>Görev<select id="builder-task"></select></label><label>Derinlik<select id="builder-depth"></select></label><label>Rapor<select id="builder-report"></select></label></div>
 <fieldset><legend>İlkeler</legend><div id="builder-principles"></div></fieldset><label>Ek talimat<textarea id="builder-extra" rows="3"></textarea></label>
-<p id="builder-warnings"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="5"></textarea></label>
-<label>Kişisel komut adı<input id="builder-name" maxlength="100"></label><div class="actions"><button id="builder-reset" type="button">Sıfırla</button><button id="builder-copy" type="button">Metni kopyala</button><button id="builder-save" type="button">Kişisel komut kaydet</button></div>
+<p id="builder-warnings" role="status"></p><label>Oluşturulan metin<textarea id="builder-output" readonly rows="7"></textarea></label><small id="builder-length" role="status"></small>
+<label>Kişisel komut adı<input id="builder-name" maxlength="100"></label><div class="actions"><button id="builder-reset" type="button">Sıfırla</button><button id="builder-copy" type="button">Metni kopyala</button><button id="builder-save" class="primary" type="button">Kişisel komut kaydet</button></div>
 </details>
 </div>
 <div id="settings-view" class="workspace" role="region" aria-labelledby="nav-settings" hidden>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {groupRows,filterRows,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -41,3 +41,12 @@ test("R08 matching session scope takes priority over active duplicate",()=>{
  assert.equal(needsAttention(rows.find(r=>r.key==="ready")),false);
  assert.deepEqual([...pruneSelection(new Set(["ready","foreign","halted"]),filterRows(rows,"","active"))],["ready"]);
  });
+
+test("R09 command filters preserve catalog, use recent order and combine search",()=>{
+ const lib={items:[{id:"OP-01",code:"ULTIMATE",name:"İş",kind:"builtin"},{id:"OP-02",code:"DEBUG",name:"Debug",kind:"builtin"},{id:"custom-a",name:"My command",kind:"custom"}],favorites:["OP-02","custom-a"],recent:["custom-a","OP-01"]};
+ assert.deepEqual(filterCommands(lib,"","recent").map(c=>c.id),["custom-a","OP-01"]);
+ assert.deepEqual(filterCommands(lib,"debug","favorites","en").map(c=>c.id),["OP-02"]);
+ assert.deepEqual(filterCommands(lib,"iş","builtin","tr").map(c=>c.id),["OP-01"]);
+ assert.deepEqual(filterCommands(lib,"","custom").map(c=>c.id),["custom-a"]);
+ assert.equal(filterCommands(lib,"no-match").length,0);assert.equal(lib.items.length,3);
+});
