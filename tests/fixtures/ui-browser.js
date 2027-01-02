@@ -371,6 +371,32 @@ if(benchmark.has("records")){
  iframe.remove();
   tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
+ // Two independent UI instances sharing the synthetic authoritative backend.
+ const peer=document.createElement("iframe");peer.style.cssText="width:1000px;height:900px;position:absolute;left:-12000px;border:0";document.body.append(peer);
+ try{
+  const source=(await (await fetch("/src/ui/popup.html")).text()).replace('href="popup.css"','href="/src/ui/popup.css"').replace('<script type="module" src="popup.js"></script>',"");
+  peer.srcdoc=source;
+  await until(()=>peer.contentDocument?.readyState==="complete"&&peer.contentDocument.getElementById("start"),"peer document ready");
+  const pd=peer.contentDocument,pw=peer.contentWindow,pe=id=>pd.getElementById(id);
+  pw.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-extension://fixture/"+p};
+  pw.chrome.windows={async getCurrent(){return {id:7}}};
+  pw.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event()};
+  pw.chrome.permissions={onRemoved:event(),onAdded:event()};
+  pw.confirm=()=>true;
+  const script=pd.createElement("script");script.type="module";script.src="/src/ui/popup.js";pd.body.append(script);
+  await until(()=>!pe("start").disabled&&pe("preview").value.length>0&&pe("target-heading").textContent==="Alpha","peer initialized");
+  click("start");await until(()=>!$("copy").disabled,"first view ready");
+  pe("refresh").click();await until(()=>!pe("copy").disabled,"peer observes same session");
+  pe("emergency").click();await until(()=>pe("stop-state").dataset.state==="verified"&&!pe("refresh").disabled,"peer stop acknowledged");
+  check(db["ol.settings"].data.checkpoints[key].session.phase==="STOPPED","peer stop authoritative");
+  check(!$("copy").disabled,"stale first view retained for regression");
+  copied="unchanged clipboard sentinel";click("copy");
+  await until(()=>!$("refresh").disabled&&["INVALID_TRANSITION","SESSION_HALTED"].includes($("error-code").textContent),"stale copy rejected");
+  check(copied==="unchanged clipboard sentinel","stale view cannot copy after peer stop");
+  chrome.tabs.onUpdated.emit(1,{title:"Alpha"},tabs.get(1));
+  await until(()=>$("copy").disabled&&!$("start").disabled,"first view reconciles peer stop");
+  document.documentElement.dataset.peer="PASS";
+ }finally{peer.remove()}
  click("start");await until(()=>!$("copy").disabled,"R07 second ready");$("rollover-safe").checked=true;$("rollover-safe").dispatchEvent(new Event("change"));click("rollover-begin");await until(()=>!$("handoff-panel").hidden&&!$("handoff-cancel").disabled,"R07 second pending");
  allowed=false;chrome.permissions.onRemoved.emit({origins:["https://chatgpt.com/*"]});await until(()=>$("target-panel").hidden&&!$("builder-save").disabled,"permission loss");check(!$("error").hidden,"permission error");
  check($("library-command").options.length>=10,"library independent of tabs");
