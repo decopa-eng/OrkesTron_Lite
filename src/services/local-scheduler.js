@@ -3,25 +3,33 @@ export const ALARM_NAME="ol.local-deadline";
 export function createLocalScheduler({sessions,alarms,clock=()=>Date.now(),report=async()=>{},recheck}){
  let tail=Promise.resolve(),scheduled=null,initialized=false;
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};
+ // Native alarm times must be finite, non-negative, representable numbers.
+ function deadline(delay){
+  const now=clock();
+  if(!Number.isFinite(delay)||delay<0||!Number.isFinite(now)||now<0)throw Error("SCHEDULER_UNAVAILABLE");
+  const due=now+delay;
+  if(!Number.isFinite(due)||due>Number.MAX_SAFE_INTEGER)throw Error("SCHEDULER_UNAVAILABLE");
+  return due;
+ }
  async function sync(){
   try{
    // Refresh durable deadlines first so a transition to READY cannot happen
    // after the coordinator's only check and then silently remove its wake.
    const remaining=await sessions.nextLocalDeadline();
    if(!alarms?.create||!alarms?.clear)return {status:"UNAVAILABLE",remaining};
-   const localDue=remaining===null?null:clock()+remaining;
+   const localDue=remaining===null?null:deadline(remaining);
    // A coordinator may still be waiting on its own, later local deadline.
    // This is a scheduling hint only; it never establishes a new lease.
    const checked=recheck?await recheck():null;
    const hint=checked?.remainingMs;
-   const coordinatorDue=Number.isFinite(hint)&&hint>0?clock()+hint:null;
+   const coordinatorDue=Number.isFinite(hint)&&hint>0?deadline(hint):null;
    const due=localDue===null?coordinatorDue:coordinatorDue===null?localDue:Math.min(localDue,coordinatorDue);
    if(due===null){
     if(!initialized||scheduled!==null)await alarms.clear(ALARM_NAME);
     initialized=true;scheduled=null;return {status:"IDLE"};
    }
    // Chrome/Edge may round or delay alarms. A wake merely checks the current state.
-   const when=Math.max(clock()+1000,due);
+   const when=Math.max(deadline(1000),due);
    if(!initialized||scheduled===null||Math.abs(scheduled-when)>1000){
     await alarms.create(ALARM_NAME,{when});scheduled=when;
    }
