@@ -49,7 +49,7 @@ globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-ex
 globalThis.chrome.windows={async getCurrent(){return {id:7}}};
 globalThis.chrome.sidePanel={async open(v){panelWindow=v.windowId}};
 const event=()=>{const listeners=[];return {addListener:f=>listeners.push(f),emit:(...args)=>listeners.forEach(f=>f(...args))}};
-globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async getCurrent(){return new URL(location.href).searchParams.has("records")?undefined:{id:50}},async create(v){standalone=v.url}};
+globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async getCurrent(){const p=new URL(location.href).searchParams;return p.has("records")&&p.get("surface")!=="page"?undefined:{id:50}},async create(v){standalone=v.url}};
 globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){if(x.permissions.includes("scripting")){scriptGranted=true;return true}powerGranted=x.permissions.includes("power");return powerGranted}};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;

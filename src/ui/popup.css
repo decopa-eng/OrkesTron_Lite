@@ -29,7 +29,7 @@ body{margin:0;min-width:0;width:100%;color:var(--text);background:var(--canvas)}
    scrollbar to the browser. 420px outer width accommodates classic gutters. */
 html[data-surface=popup] body{min-width:400px;width:auto}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);padding:var(--space);width:100%;max-width:1200px;margin-inline:auto;min-width:0}
-.workspace{display:grid;gap:var(--space);min-width:0;align-content:start}
+.workbench,.workspace{display:grid;gap:var(--space);min-width:0;align-content:start}
 .app-header{position:sticky;top:0;z-index:2;background:var(--canvas);padding-block:4px 8px;border-bottom:1px solid var(--divider);display:grid;gap:12px}
 .brand-row,.heading,.actions,.window-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
 .brand-row,.heading{justify-content:space-between}
@@ -208,3 +208,30 @@ html{scroll-padding-block-start:var(--header-clearance,0px)}
 #stop-state[data-state=pending]{color:var(--waiting)}
 #stop-state[data-state=failed]{color:var(--danger);border-color:var(--danger)}
 #stop-state[data-state=verified]{color:var(--success)}
+
+/* Wide standalone workbench. Context is verified by the native view API,
+   not inferred from viewport width. Keep DOM, keyboard order and all actions. */
+@media(min-width:1200px){
+ html[data-view-context=page][data-surface=responsive] main{
+  max-width:1600px;grid-template-columns:clamp(164px,16vw,220px) minmax(0,1fr);align-items:start;column-gap:16px
+ }
+ html[data-view-context=page][data-surface=responsive] .app-header{display:contents;position:static}
+ html[data-view-context=page][data-surface=responsive] .brand-row{
+  grid-column:1/-1;grid-row:1;position:sticky;top:0;z-index:2;background:var(--canvas);padding:8px 0 12px;border-bottom:1px solid var(--divider)
+ }
+ html[data-view-context=page][data-surface=responsive] .workspace-nav{
+  grid-column:1;grid-row:2;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px;align-self:start
+ }
+ html[data-view-context=page][data-surface=responsive] .workspace-nav button{
+  justify-content:flex-start;min-height:42px;text-align:start;padding:8px 10px;gap:10px
+ }
+ html[data-view-context=page][data-surface=responsive] .workspace-nav button[aria-current=page]{
+  border-bottom-color:transparent;border-inline-start:2px solid var(--link)
+ }
+ html[data-view-context=page][data-surface=responsive] .workbench{grid-column:2;grid-row:2}
+}
+@media(min-width:1200px) and (min-height:601px){
+ html[data-view-context=page][data-surface=responsive] .workspace-nav{
+  position:sticky;top:var(--header-clearance,64px)
+ }
+}

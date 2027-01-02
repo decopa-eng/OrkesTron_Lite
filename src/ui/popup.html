@@ -11,6 +11,7 @@
 <button id="nav-settings" type="button" aria-controls="settings-view"><svg class="orbit-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--surface)"/><circle cx="15" cy="17" r="3" fill="var(--surface)"/></svg><span>Ayarlar</span></button>
 </nav>
 </header>
+<div class="workbench">
 <div id="window-tools" class="window-tools" hidden><button id="open-panel" type="button" hidden>Yan paneli aç</button><button id="open-page" type="button" hidden>Ayrı sayfada aç</button></div>
 <p id="mode" class="notice">Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.</p>
 <p id="protection-status" class="notice" role="status"></p>
@@ -99,5 +100,6 @@
 <div class="actions"><button id="backup-export" type="button">JSON dışa aktar</button><label>JSON dosyası<input id="backup-file" type="file" accept=".json,application/json"></label></div>
 <label>JSON<textarea id="backup-text" rows="3"></textarea></label><button id="backup-preview" type="button">Geri yükleme önizlemesi</button><p id="backup-summary" role="status"></p><button id="backup-apply" type="button" aria-describedby="backup-summary" disabled>Onayla ve geri yükle</button>
 </details>
+</div>
 </div>
 </main><script type="module" src="popup.js"></script></body></html>

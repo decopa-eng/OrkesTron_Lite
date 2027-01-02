@@ -121,7 +121,7 @@ try{
  try{
   await client.call("Page.enable");
   await client.call("Emulation.setDeviceMetricsOverride",{width:320,height:900,deviceScaleFactor:1,mobile:false});
-  await client.call("Page.navigate",{url:address+"/fixture?records=100&baseline=0"});
+  await client.call("Page.navigate",{url:address+"/fixture?records=100&baseline=0&surface=page"});
   const evaluate=async(expression)=>{
    const v=await client.call("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
    if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description??v.exceptionDetails.text);
@@ -202,6 +202,20 @@ try{
    scrollStop.push({width,height,scale,...result});
   }
   await evaluate("document.documentElement.style.setProperty('--font-scale','1');document.documentElement.dataset.theme='light';window.scrollTo(0,0);true");
+  const wideShell=[];
+  for(const width of [1200,1600]){
+   await client.call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
+   await sleep(80);
+   const shell=await evaluate(`(()=>{
+    const root=document.documentElement,nav=document.querySelector(".workspace-nav"),work=document.querySelector(".workbench"),brand=document.querySelector(".brand-row"),stop=document.getElementById("emergency"),nr=nav.getBoundingClientRect(),wr=work.getBoundingClientRect(),br=brand.getBoundingClientRect();
+    const buttons=[...nav.querySelectorAll("button")].map(b=>b.getBoundingClientRect());
+    return {context:root.dataset.viewContext,leftRail:nr.right<=wr.left+1,vertical:buttons.every((r,i)=>!i||r.top>=buttons[i-1].bottom-1),headerAbove:br.bottom<=nr.top+1&&br.bottom<=wr.top+1,stop:stop.getBoundingClientRect().width>=36&&!stop.disabled,overflow:root.scrollWidth>root.clientWidth+1,alternatives:!document.getElementById("open-panel").hidden&&document.getElementById("open-page").hidden};
+   })()`);
+   assert.deepEqual(shell,{context:"page",leftRail:true,vertical:true,headerAbove:true,stop:true,overflow:false,alternatives:true},"wide standalone shell "+width);
+   wideShell.push({width,...shell});
+  }
+  await client.call("Emulation.setDeviceMetricsOverride",{width:1200,height:900,deviceScaleFactor:1,mobile:false});
+  await sleep(80);
   const listAccess=await evaluate(`(()=>{
    const l=document.getElementById("chats"),b=[...l.querySelectorAll('[data-focus-key^="choose:"]')].at(-1);
    l.scrollTop=l.scrollHeight;
@@ -253,7 +267,7 @@ try{
   assert.ok(Math.abs(responsive.body-responsive.width)<=1,"responsive body fills available client width");
   assert.equal(responsive.overflow,false,"responsive viewport has no horizontal overflow");
   assert.equal(await evaluate(`document.documentElement.dataset.viewContext==="embedded"&&document.getElementById("open-panel").hidden&&!document.getElementById("open-page").hidden`),true,"embedded sidebar has only standalone alternative");
-  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
+  const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",wideShell,popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));
  }finally{client.close();await fetch(debug+"/json/close/"+target.id)}
