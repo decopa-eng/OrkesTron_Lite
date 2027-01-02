@@ -21,3 +21,22 @@ export function applySurface(document,browser,view){
  el.dataset.surface=popup?"popup":"responsive";
  return el.dataset.surface;
 }
+
+// A responsive view may be a native sidebar or a standalone tab. The current
+// tab API describes this document, not whichever website tab is active.
+export async function configureWindowTools(document,browser){
+ const root=document.documentElement,tools=document.getElementById("window-tools"),panel=document.getElementById("open-panel"),page=document.getElementById("open-page");
+ let context=root.dataset.surface==="popup"?"popup":"unknown";
+ if(context!=="popup"&&typeof browser.tabs?.getCurrent==="function"){
+  try{const tab=await browser.tabs.getCurrent();context=tab===undefined?"embedded":Number.isSafeInteger(tab?.id)&&tab.id>=0?"page":"unknown"}catch{/* Do not guess from width or the active website tab. */}
+ }
+ root.dataset.viewContext=context;
+ panel.hidden=true;page.hidden=!(context==="popup"||context==="embedded")||typeof browser.tabs?.create!=="function";
+ tools.hidden=panel.hidden&&page.hidden;
+ let windowId=null;
+ if((context==="popup"||context==="page")&&typeof browser.sidePanel?.open==="function"&&typeof browser.windows?.getCurrent==="function"){
+  try{const w=await browser.windows.getCurrent();if(Number.isSafeInteger(w?.id)&&w.id>=0){windowId=w.id;panel.hidden=false}}catch{/* Leave only the verified alternative. */}
+ }
+ tools.hidden=panel.hidden&&page.hidden;
+ return windowId;
+}

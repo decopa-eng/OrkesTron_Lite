@@ -11,7 +11,7 @@
 <button id="nav-settings" type="button" aria-controls="settings-view">Ayarlar</button>
 </nav>
 </header>
-<div class="window-tools"><button id="open-panel" type="button">Yan paneli aç</button><button id="open-page" type="button">Ayrı sayfada aç</button></div>
+<div id="window-tools" class="window-tools" hidden><button id="open-panel" type="button" hidden>Yan paneli aç</button><button id="open-page" type="button" hidden>Ayrı sayfada aç</button></div>
 <p id="mode" class="notice">Manuel hazırlama · Onaylı / otomatik devam kullanılamıyor. Gönderim ve yanıt durumu doğrulanmaz.</p>
 <p id="protection-status" class="notice" role="status"></p>
 <p id="status" role="status" aria-live="polite">Durum okunuyor…</p>
@@ -25,7 +25,7 @@
 <section id="list-panel" aria-labelledby="chat-heading">
 <label for="search">Sohbet ara</label><input id="search" type="search" placeholder="Sohbet başlığı">
 <label class="filter-label">Durum filtresi<select id="chat-filter"><option value="all">Tümü</option><option value="active">Etkin oturumlar</option><option value="attention">Müdahale</option><option value="favorites">Favoriler</option></select></label>
-<div class="actions selection-tools"><button id="selection-mode" type="button" aria-pressed="false">Seç</button><button id="select-all" type="button">Görünenleri seç</button><button id="clear-selection" type="button" hidden>Seçimi temizle</button><small id="selection-count" hidden></small></div>
+<div class="actions selection-tools"><button id="selection-mode" type="button" aria-pressed="false">Çoklu seçim</button><button id="select-all" type="button">Görünenleri seç</button><button id="clear-selection" type="button" hidden>Seçimi temizle</button><small id="selection-count" hidden></small></div>
 <div id="chats" class="chat-list" role="group" aria-label="Sohbet listesi"></div><p id="empty" hidden>Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.</p>
 <div id="batch-toolbar" class="actions" hidden><button id="batch-review" type="button">Seçili başlatma önizlemesi</button><button id="batch-pause" type="button">Seçili duraklat</button><button id="batch-stop" type="button">Seçili durdur</button><button id="batch-copy" type="button">Ayarı seçililere kopyala</button></div>
 <small id="batch-copy-note"></small><div id="batch-panel" hidden><p id="batch-description"></p><div id="batch-items"></div><button id="batch-start" type="button">Önizlenenleri başlat</button><button id="batch-cancel" type="button">İptal</button></div>
@@ -38,9 +38,9 @@
 <div class="actions"><button id="live-probe" type="button">Canlı kontrolü oku</button><small id="live-probe-result" role="status"></small></div>
 <p id="rollover-unavailable" hidden>Seçili devir yöntemi kullanılamıyor. Aktif oturumun ayarı değişmez.</p><p id="rollover-session"></p>
 <div class="form-grid"><label>Komut<select id="command"></select></label><label>Devam sayısı<input id="turn-limit" type="text" inputmode="numeric" required></label></div>
-<div class="actions"><label><input id="favorite-chat" type="checkbox"> Favori sohbet</label><label>Talimat <select id="variant"><option value="continue">Devam</option><option value="closing">Kapanış</option></select></label></div>
+<div class="actions"><label><input id="favorite-chat" type="checkbox"> Favori sohbet</label><label id="variant-label">Talimat <select id="variant"><option value="continue">Devam</option><option value="closing">Kapanış</option></select></label></div>
 <p id="settings-note"><small>Geçerli ayarlar otomatik kaydedilir. Aktif oturumun metni değişmez.</small></p>
-<label for="preview">Tam komut önizlemesi</label><textarea id="preview" readonly rows="3"></textarea>
+<label id="preview-label" for="preview">Tam komut önizlemesi</label><textarea id="preview" readonly rows="3"></textarea>
 <div class="actions"><button id="start" class="primary" type="button">Başlat</button><button id="pause" type="button">Duraklat</button><button id="resume" type="button">Sürdür</button><button id="stop" type="button">Durdur</button><button id="dismiss" type="button">Belirsiz oturumu terk et</button></div>
 <div id="live-send-panel" hidden><button id="live-send" class="primary" type="button">Bu komutu onayla ve gönder</button><small>Seçili açık sohbet, boş taslak ve tek girişim. Belirsiz sonuçta yeniden gönderilmez.</small></div>
 <div id="copy-panel" class="actions"><button id="copy" class="primary" type="button">Komutu kopyala</button><small>ChatGPT'ye kendiniz yapıştırıp gönderin.</small></div>
@@ -64,7 +64,7 @@
 <label>Komut<select id="library-command" size="6"></select></label>
 <p id="command-editor-status" class="subtle" role="status"></p>
 <label>Ad<input id="command-name" maxlength="100"></label><label>Metin<textarea id="command-text" rows="7" aria-describedby="command-editor-status command-length"></textarea></label><small id="command-length"></small>
-<div class="actions"><button id="command-new" class="primary" type="button">Yeni / kopya kaydet</button><button id="command-reload" type="button">Kayıtlı metni yükle</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriyi değiştir</button><button id="command-default" type="button">Varsayılan yap</button></div>
+<div class="actions"><button id="command-new" class="primary" type="button">Yeni / kopya kaydet</button><button id="command-reload" type="button">Kayıtlı metni yükle</button><button id="command-edit" type="button">Kişisel komutu güncelle</button><button id="command-undo" type="button">Düzenlemeyi geri al</button><button id="command-delete" type="button">Sil</button><button id="command-favorite" type="button">Favoriye ekle</button><button id="command-default" type="button">Varsayılan yap</button></div>
 </details>
 <details id="builder-panel" open hidden><summary>Dinamik komut oluşturucu</summary>
 <div class="form-grid"><label>Görev<select id="builder-task"></select></label><label>Derinlik<select id="builder-depth"></select></label><label>Rapor<select id="builder-report"></select></label></div>

@@ -614,6 +614,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - [AUD-01 yerel grup 12](docs/audit/AUD-01-LOCAL-GROUP-12.md): son beş kaynak yerel inceleme REVIEWED, 45 ortak test envanteri ve risk odaklı gövdeler. CI 53297934819 / job 165056974913: 257/257 PASS, fail/skip 0, Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 dosya, 337455 kaynak baytı, 112049 ZIP baytı, SHA-256 6e0c77b3c74b5c8d5b6860da38261d9331a46d2affe002c083dd60b30557d9e5. 42/42 yerel kaynak inceleme; native probe Promise liveness, gerçek Edge ve sağlayıcı kabulü ayrı açık. Sabit RC.7 paket workflow `.github/workflows/dev-rc-r09-7.yml`, kaynak `d00bc71a34c701060f69fb469b9cde7743453604` ve CI ZIP hash/boyutu doğrulanmadan artifact teslim sayılmaz. Üretim/test değişmedi; RC.6 mevcut doğrulanmış paket; 35/73 AC, 7/12 paket. RELEASE_READY=false.
 
+- Kullanıcı FIELD-RC7 gerçek yan panelde yinelenen açma eylemi bildirdi. [5 geçişli bağlam/UI denetimi](docs/audit/FIELD-RC7-UI-CONTEXT-01.md): yüzey alternatifleri, seçim uygunluğu, tekrar eden durum, sabit komut ve favori eylemi düzeltildi. İzole 8/8 yüzey matrisi ve sözdizimi PASS, yeni CI açık. Yalnız UI/test/doc; manifest/izin/yürütme değişmedi. RC.7 yeni değişiklikleri içermez. 35/73 AC, 7/12 paket, RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

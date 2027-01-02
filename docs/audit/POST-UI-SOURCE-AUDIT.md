@@ -115,3 +115,5 @@ RELEASE_READY=false.
 [AUD-01-LOCAL-GROUP-11](AUD-01-LOCAL-GROUP-11.md): yerel hedef/oturum servisleri kaynak/test eşlemesi, 66 ortak test envanteri ve mevcut CI 53297934819 PASS. 37/42 REVIEWED, 2 PARTIAL, 3 OPEN; live integration ve native saha ayrı. Kaynak/test değişmedi. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-12](AUD-01-LOCAL-GROUP-12.md): son beş kaynak dosyası yerel inceleme REVIEWED; 45 ortak test envanteri, mevcut CI 53297934819 / job 165056974913: 257/257 PASS, fail/skip 0, Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 dosya, 337455 kaynak baytı, 112049 ZIP baytı, SHA-256 6e0c77b3c74b5c8d5b6860da38261d9331a46d2affe002c083dd60b30557d9e5. 42/42 REVIEWED; gerçek sağlayıcı/Edge kabulü ve probe native Promise liveness açık. RC.7 pinned paket workflow eklendi, artifact henüz doğrulanmadı. Üretim/test kaynakları değişmedi. RELEASE_READY=false.
+
+[FIELD-RC7-UI-CONTEXT-01](FIELD-RC7-UI-CONTEXT-01.md): beş bağlam/UI geçişi, 8/8 izole yüzey matrisi; yeni CI açık. Önceki 42/42 kaynak incelemesi tarihsel; bu değişen UI kaynakları hedefli yeniden incelendi. RELEASE_READY=false.

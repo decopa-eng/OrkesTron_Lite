@@ -49,7 +49,7 @@ globalThis.chrome.runtime={sendMessage:m=>handler(m,sender),getURL:p=>"chrome-ex
 globalThis.chrome.windows={async getCurrent(){return {id:7}}};
 globalThis.chrome.sidePanel={async open(v){panelWindow=v.windowId}};
 const event=()=>{const listeners=[];return {addListener:f=>listeners.push(f),emit:(...args)=>listeners.forEach(f=>f(...args))}};
-globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async create(v){standalone=v.url}};
+globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),async getCurrent(){return new URL(location.href).searchParams.has("records")?undefined:{id:50}},async create(v){standalone=v.url}};
 globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){if(x.permissions.includes("scripting")){scriptGranted=true;return true}powerGranted=x.permissions.includes("power");return powerGranted}};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;
@@ -102,11 +102,14 @@ if(benchmark.has("records")){
  await import("/src/ui/popup.js");
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
+ check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
+ check($("status").textContent==="","normal list does not duplicate status");
  check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0&&$("batch-toolbar").hidden,"selection controls initially quiet");
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===3,"explicit selection mode");
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0,"exit selection mode");
  change("chat-filter","attention");check($("chats").querySelectorAll(".chat-row").length===1&&$("chats").textContent.includes("Unknown"),"attention filter");
  change("chat-filter","active");check(!$("empty").hidden&&$("empty").textContent.includes("Eşleşen"),"empty filter distinct");
+ check($("selection-mode").disabled&&$("select-all").disabled&&$("clear-selection").hidden,"empty filter has no misleading selection actions");
  change("chat-filter","all");
  navigate("sessions");const originalNavSend=chrome.runtime.sendMessage;let navMessages=0;
  chrome.runtime.sendMessage=m=>{navMessages++;return originalNavSend(m)};
@@ -117,8 +120,8 @@ if(benchmark.has("records")){
   begin();click("nav-commands");click("nav-builder");check(!$("builder-panel").hidden&&$("commands-panel").hidden,"builder from sessions");record("openBuilder",2);
   click("nav-library");navigate("sessions");check(navMessages===0,"navigation is presentation only")
  }finally{chrome.runtime.sendMessage=originalNavSend}
- click("select-all");check($("selection-count").textContent==="2 seçili","nav selection initial");check(!$("batch-toolbar").hidden,"contextual batch actions");
- change("chat-filter","attention");check($("selection-count").textContent==="0 seçili"&&$("batch-toolbar").hidden,"state filter prunes hidden selection");
+ click("select-all");check($("selection-count").textContent==="2 seçili","nav selection initial");check($("select-all").disabled&&!$("clear-selection").hidden,"all visible selected; no redundant select all");check(!$("batch-toolbar").hidden,"contextual batch actions");
+ change("chat-filter","attention");check($("selection-count").textContent==="0 seçili"&&$("batch-toolbar").hidden,"state filter prunes hidden selection");check($("select-all").disabled&&$("clear-selection").hidden&&!$("selection-mode").disabled,"empty selection can exit selection mode");
  change("chat-filter","all");click("select-all");
  navigate("commands");navigate("sessions");check($("selection-count").textContent==="0 seçili","hidden selection discarded");
  check($("chats").textContent.includes("Normal sohbet")&&$("chats").textContent.includes("Tür bilinmiyor")&&$("chats").textContent.includes("Başlatılmadı"),"chat type and idle state");
@@ -208,6 +211,7 @@ if(benchmark.has("records")){
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
+ check($("variant-label").hidden&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot does not offer ineffective variant");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
  navigate("settings");click("settings-protection");$("system-awake").checked=true;$("system-awake").dispatchEvent(new Event("change"));await until(()=>powerCalls.at(-1)==="system"&&!$("copy").disabled,"opt-in system request");navigate("sessions");
  begin();click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");record("copyReady",1);
@@ -312,7 +316,9 @@ if(benchmark.has("records")){
  $("command-text").value="edited";$("command-text").dispatchEvent(new Event("input"));click("command-edit");
  await until(()=>db["ol.settings"].data.commands[newId]?.text==="edited"&&!$("command-undo").disabled,"custom edit");
  click("command-undo");await until(()=>db["ol.settings"].data.commands[newId]?.text==="  Türkçe 😀\r\nSatır\n"&&!$("command-delete").disabled,"custom undo exact");
+ check($("command-favorite").textContent==="Favoriye ekle","favorite action before selection");
  click("command-favorite");await until(()=>db["ol.settings"].data.favoriteCommands.includes(newId)&&!$("command-favorite").disabled,"favorite");
+ check($("command-favorite").textContent==="Favoriden çıkar","favorite action follows persisted state");
  change("library-filter","favorites");check($("library-command").value===newId,"favorite filter");
  change("library-filter","all");click("command-delete");await until(()=>!db["ol.settings"].data.commands[newId]&&!$("builder-reset").disabled,"custom delete");
  change("library-command","OP-01");check($("command-delete").disabled&&$("command-edit").disabled,"builtin immutable");
@@ -356,7 +362,8 @@ if(benchmark.has("records")){
  $("compact").checked=true;$("compact").dispatchEvent(new Event("change"));await until(()=>document.documentElement.dataset.compact==="true"&&!$("start").disabled,"compact layout");
  $("visual-notifications").checked=false;$("visual-notifications").dispatchEvent(new Event("change"));await until(()=>db["ol.settings"].data.preferences.visualNotifications===false&&!$("start").disabled,"notification preference");
  click("open-panel");await until(()=>panelWindow===7,"native panel API fixture");
- click("open-page");await until(()=>standalone==="chrome-extension://fixture/src/ui/popup.html","standalone API fixture");
+ check($("open-page").hidden,"current standalone page never offers duplicate page");
+ const {openStandalone}=await import("/src/ui/presentation.js");await openStandalone(chrome);check(standalone==="chrome-extension://fixture/src/ui/popup.html","standalone API fixture");
  change("language","tr");await until(()=>document.documentElement.lang==="tr"&&!$("start").disabled&&$("builder-output").value.includes("Extra draft"),"Turkish restored");
  check($("emergency").textContent==="Tümünü durdur","Turkish static restored");
  click("settings-back");check(!$("settings-index").hidden&&$("appearance-panel").hidden,"settings category back");

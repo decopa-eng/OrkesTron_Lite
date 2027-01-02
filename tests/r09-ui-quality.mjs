@@ -210,6 +210,7 @@ try{
   assert.ok(popupReady,"popup context fixture ready");
   const intrinsic=await evaluate(`(()=>({surface:document.documentElement.dataset.surface,width:document.documentElement.getBoundingClientRect().width,body:document.body.getBoundingClientRect().width}))()`);
   assert.equal(intrinsic.surface,"popup");assert.equal(intrinsic.body,400);assert.ok(intrinsic.width<=65,"root remains viewport sized");
+  assert.equal(await evaluate(`!document.getElementById("open-panel").hidden&&!document.getElementById("open-page").hidden`),true,"popup offers both alternative views");
   const popupLayouts=[];
   for(const [width,scale] of [[415,1],[420,1],[420,2]]){
    await client.call("Emulation.setDeviceMetricsOverride",{width,height:600,deviceScaleFactor:1,mobile:false});
@@ -231,6 +232,7 @@ try{
   assert.ok(responsive.width>0&&responsive.width<=responsive.viewport,"responsive client width");
   assert.ok(Math.abs(responsive.body-responsive.width)<=1,"responsive body fills available client width");
   assert.equal(responsive.overflow,false,"responsive viewport has no horizontal overflow");
+  assert.equal(await evaluate(`document.documentElement.dataset.viewContext==="embedded"&&document.getElementById("open-panel").hidden&&!document.getElementById("open-page").hidden`),true,"embedded sidebar has only standalone alternative");
   const report={keyboard:"native Tab/Enter skip PASS",media,contrast:checks,scrollStop,wideListDetail:"PASS",popupSizing:{intrinsic,popupLayouts,responsive,nativeEdge:"NOT_TESTED"},screenshots:6};
   await writeFile(join(visualDir,"REPORT.json"),JSON.stringify(report,null,2)+"\n");
   console.log("R09_A11Y "+JSON.stringify(report));

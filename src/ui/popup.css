@@ -67,7 +67,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 [aria-invalid=true]{border-color:var(--danger)!important}
 .notice,#error{border:1px solid var(--divider);padding:8px 10px;border-radius:6px;background:var(--surface);font-size:.9rem;overflow-wrap:anywhere}
 #mode,#protection-status,#status{color:var(--muted)}
-#protection-status:empty,#batch-copy-note:empty,#batch-results:empty,#rollover-session:empty,#live-probe-result:empty,#builder-warnings:empty,#backup-summary:empty{display:none}
+#status:empty,#protection-status:empty,#batch-copy-note:empty,#batch-results:empty,#rollover-session:empty,#live-probe-result:empty,#builder-warnings:empty,#backup-summary:empty{display:none}
 #error{border-color:var(--danger)}
 #error-code{overflow-wrap:anywhere}
 #status{font-size:.93rem}

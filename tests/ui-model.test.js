@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applySurface} from "../src/ui/presentation.js";
+import {applySurface,configureWindowTools,openNativePanel,openStandalone} from "../src/ui/presentation.js";
 import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
@@ -60,3 +60,22 @@ test("R09 command filters preserve catalog, use recent order and combine search"
   assert.equal(applySurface(doc,{},self),"responsive");
   assert.equal(applySurface(doc,{extension:{getViews(){throw Error("unsupported")}}},self),"responsive");
  });
+
+test("R09 surface navigation offers alternatives only, never the current view",async()=>{
+ const make=surface=>{const nodes=Object.fromEntries(["window-tools","open-panel","open-page"].map(id=>[id,{hidden:true}]));return {nodes,documentElement:{dataset:{surface}},getElementById:id=>nodes[id]}};
+ for(const [surface,tab,expected] of [["popup",undefined,[false,false]],["responsive",undefined,[true,false]],["responsive",{id:2},[false,true]]]){
+  const doc=make(surface);let reads=0;
+  const browser={tabs:{async getCurrent(){reads++;return tab},async create(){}},sidePanel:{async open(){}},windows:{async getCurrent(){return {id:7}}}};
+  const windowId=await configureWindowTools(doc,browser);
+  assert.deepEqual([doc.nodes["open-panel"].hidden,doc.nodes["open-page"].hidden],expected);
+  assert.equal(doc.nodes["window-tools"].hidden,false);assert.equal(windowId,expected[0]?null:7);assert.equal(reads,surface==="popup"?0:1);
+ }
+});
+test("R09 surface navigation hides unsupported or unverified controls",async()=>{
+ const make=surface=>{const nodes=Object.fromEntries(["window-tools","open-panel","open-page"].map(id=>[id,{hidden:true}]));return {nodes,documentElement:{dataset:{surface}},getElementById:id=>nodes[id]}};
+ const page=make("responsive");await configureWindowTools(page,{tabs:{getCurrent:async()=>({id:2}),create:async()=>{}}});assert.equal(page.nodes["window-tools"].hidden,true);
+ const popup=make("popup");await configureWindowTools(popup,{tabs:{create:async()=>{}},sidePanel:{open:async()=>{}},windows:{getCurrent:async()=>{throw Error("gone")}}});assert.equal(popup.nodes["open-panel"].hidden,true);assert.equal(popup.nodes["open-page"].hidden,false);
+ const unknown=make("responsive");await configureWindowTools(unknown,{tabs:{getCurrent:async()=>{throw Error("unknown")},create:async()=>{}},sidePanel:{open:async()=>{}}});assert.equal(unknown.nodes["window-tools"].hidden,true);
+ let native=null,standalone=null;const browser={sidePanel:{open:async v=>native=v},tabs:{create:async v=>standalone=v},runtime:{getURL:p=>"extension/"+p}};
+ await openNativePanel(browser,7);await openStandalone(browser);assert.deepEqual(native,{windowId:7});assert.deepEqual(standalone,{url:"extension/src/ui/popup.html"});
+});
