@@ -240,6 +240,20 @@ if(benchmark.has("records")){
  check((await sessions.list())[0].count===0,"copy is not delivery");
  await until(()=>!$("refresh").disabled,"copy settled");
  check(localMeter()?.value===0,"clipboard copy never advances the local progress meter");
+ check($("status").textContent==="Komut panoya kopyalandı. Gönderim yapılmadı.","successful copy has explicit local confirmation");
+ const refreshFailureTransport=chrome.runtime.sendMessage;
+ let failSettingsRead;
+ try{
+  chrome.runtime.sendMessage=m=>m.type==="ui.settings.read"?new Promise(resolve=>{failSettingsRead=()=>resolve({ok:false,error:"CONNECTION_LOST"})}):refreshFailureTransport(m);
+  click("refresh");await until(()=>!!failSettingsRead,"initial settings read held");
+  check($("status").textContent==="Durum okunuyor…"&&$("sessions-view").dataset.recordState==="stale","refresh replaces old success with loading");
+  failSettingsRead();
+  await until(()=>!$("refresh").disabled&&$("error-code").textContent==="CONNECTION_LOST","initial settings read failed");
+  check($("status").textContent==="Sohbet listesi doğrulanamadı. Yenileyin."&&$("system-awake").indeterminate&&$("protection-status").textContent==="Bilinmiyor"&&$("diagnostic-enabled").indeterminate&&$("diagnostic-status").textContent==="Tanılama kullanılamıyor"&&$("copy").disabled,"failed first read shows unknown state instead of prior success");
+  check(db["ol.protection.v1"].enabled===true,"failed read does not change saved protection preference");
+ }finally{chrome.runtime.sendMessage=refreshFailureTransport}
+ click("refresh");await until(()=>!$("copy").disabled&&!$("system-awake").indeterminate&&$("system-awake").checked,"initial settings read recovery");
+ check($("status").textContent===""&&!$("error").hidden&&$("error-code").textContent==="CONNECTION_LOST","recovery clears loading but retains explicit error history");
  const copyTransport=chrome.runtime.sendMessage;let finishPreparation;
  try{
   chrome.runtime.sendMessage=async m=>{

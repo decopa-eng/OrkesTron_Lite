@@ -365,7 +365,12 @@ function renderAppearanceFields(prefs){
 async function refresh(){
  viewStale=true;closeBatch();if(backupToken)invalidateBackup();$("live-probe-result").textContent="";
  preview=null;invalidSettings=true;controls();
- const prefs=await api("ui.settings.read"),changed=language!==prefs.language;language=prefs.language;latestPrefs=prefs;
+ say(t("Durum okunuyor…"));
+ try{
+ const prefs=await api("ui.settings.read").catch(e=>{
+  // A failed initial read cannot establish the current protection/diagnostic state.
+  protectionUnknown();renderDiagnostics({unavailable:true});throw e;
+ }),changed=language!==prefs.language;language=prefs.language;latestPrefs=prefs;
  if(changed)invalidateBuilder();
  localize(language);applyAppearance(document,prefs);
  try{await readProtection()}catch(e){problem(e)}
@@ -382,6 +387,10 @@ async function refresh(){
  invalidSettings=false;clearNumericErrors();renderList();renderLibrary();await updatePreview();renderTarget();if(builderOptions&&builderOptionsLanguage!==language)await resetBuilder(true);
  viewStale=discoveryFailed||view?.offline===true||refreshQueued||stopping;controls();
  say(viewStale?t("Sohbet listesi doğrulanamadı. Yenileyin."):"");
+ }catch(e){
+  // Do not retain a previous operation's success or a perpetual loading status.
+  viewStale=true;say(t("Sohbet listesi doğrulanamadı. Yenileyin."));throw e;
+ }
 }
 async function run(fn,{reload=true}={}){
  if(isBusy())return;
