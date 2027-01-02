@@ -17,15 +17,46 @@ const server=createServer(async(req,res)=>{
   res.writeHead(200,{"Content-Type":extname(file)===".css"?"text/css":"text/javascript; charset=utf-8"});res.end(buf);
  }catch{res.writeHead(404);res.end()}
 });
+// Native File.text(), Blob reads and browser IPC are not driven by Chromium's
+// virtual clock. Keep the existing fixture assertions on a real-time clock.
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let child,socket,err="",spawnError=null;
+function cdp(url){
+ socket=new WebSocket(url);let serial=0;const pending=new Map();
+ socket.addEventListener("message",event=>{const m=JSON.parse(event.data),p=pending.get(m.id);if(!p)return;clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
+ socket.addEventListener("close",()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error("CDP disconnected"))}pending.clear()});
+ const ready=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("CDP connection timeout")),5000);socket.addEventListener("open",()=>{clearTimeout(timer);resolve()},{once:true});socket.addEventListener("error",()=>{clearTimeout(timer);reject(Error("CDP connection failed"))},{once:true})});
+ return {ready,call(method,params={}){return new Promise((resolve,reject)=>{const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout: "+method))},5000);pending.set(id,{resolve,reject,timer});try{socket.send(JSON.stringify({id,method,params}))}catch(e){clearTimeout(timer);pending.delete(id);reject(e)}})}};
+}
 try{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const browser=process.env.CHROME_BIN||"google-chrome";
- const child=spawn(browser,["--headless=new","--window-size=1000,900","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--dump-dom","--virtual-time-budget=20000","http://127.0.0.1:"+server.address().port+"/fixture"],{stdio:["ignore","pipe","pipe"]});
- let html="",err="";
- child.stdout.on("data",x=>html+=x);child.stderr.on("data",x=>err+=x);
- const timer=setTimeout(()=>child.kill("SIGKILL"),45000);
- const code=await new Promise((r,j)=>{child.on("error",j);child.on("close",r)});clearTimeout(timer);
- assert.equal(code,0,err.slice(-1800));
- const outcome=html.match(/<pre id="fixture-result"[^>]*>([\s\S]*?)<\/pre>/)?.[1];
- assert.equal(outcome,"PASS",outcome??html.slice(-2000));console.log("T08/T09/T10 browser DOM integration: PASS");const ux=html.match(/data-ux="([^"]+)"/)?.[1];assert.ok(ux,"UX evidence missing");console.log("UX "+ux.replaceAll("&quot;",'"'));const layout=html.match(/data-layout="([^"]+)"/)?.[1];assert.ok(layout,"layout evidence missing");console.log("R09_LAYOUT "+layout.replaceAll("&quot;",'"'));
-}finally{server.close();await rm(profile,{recursive:true,force:true})}
+ child=spawn(browser,["--headless=new","--window-size=1000,900","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+ child.on("error",e=>{spawnError=e});child.stderr.on("data",x=>{err=(err+x).slice(-4000)});
+ let port;
+ for(let i=0;i<100&&!port;i++){if(spawnError)throw spawnError;if(child.exitCode!==null)throw Error("Chromium exited: "+err);try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{}if(!port)await sleep(100)}
+ assert.ok(port,"Chromium debugging port unavailable: "+err);
+ const debug="http://127.0.0.1:"+port;
+ const targets=await (await fetch(debug+"/json/list",{signal:AbortSignal.timeout(5000)})).json();
+ const page=targets.find(t=>t.type==="page");assert.ok(page?.webSocketDebuggerUrl,"fixture page unavailable");
+ const client=cdp(page.webSocketDebuggerUrl);await client.ready;
+ await client.call("Page.enable");
+ const url="http://127.0.0.1:"+server.address().port+"/fixture";
+ const navigation=await client.call("Page.navigate",{url});
+ assert.ok(!navigation.errorText,"fixture navigation failed: "+navigation.errorText);
+ let state;const deadline=performance.now()+45000;
+ while(performance.now()<deadline){
+  if(spawnError)throw spawnError;if(child.exitCode!==null)throw Error("Chromium exited: "+err);
+  const v=await client.call("Runtime.evaluate",{expression:`({url:location.href,outcome:document.getElementById("fixture-result")?.textContent,ux:document.documentElement?.dataset.ux,layout:document.documentElement?.dataset.layout})`,returnByValue:true});
+  if(v.exceptionDetails)throw Error(v.exceptionDetails.exception?.description??v.exceptionDetails.text);
+  state=v.result.value;if(state?.outcome&&state.outcome!=="RUNNING")break;await sleep(50);
+ }
+ assert.equal(state?.outcome,"PASS",state?.outcome&&state.outcome!=="RUNNING"?state.outcome:"Fixture real-time deadline exceeded: "+JSON.stringify(state)+"\n"+err);
+ assert.equal(state.url,url,"fixture origin");
+ assert.ok(state.ux,"UX evidence missing");assert.ok(state.layout,"layout evidence missing");
+ JSON.parse(state.ux);JSON.parse(state.layout);
+ console.log("T08/T09/T10 browser DOM integration: PASS");console.log("UX "+state.ux);console.log("R09_LAYOUT "+state.layout);
+}finally{
+ socket?.close();if(child&&child.pid&&child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([new Promise(r=>child.once("close",r)),sleep(2000)])}
+ server.close();await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+}

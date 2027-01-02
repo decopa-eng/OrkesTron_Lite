@@ -398,7 +398,12 @@ if(benchmark.has("records")){
  click("clear-error");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup explicitly previewed after read failure");
  selectBackupFile(new File([oldBackupText+" "],"valid.json"));
- await until(()=>!$("backup-preview").disabled&&$("backup-text").value===oldBackupText+" ","replacement backup loaded");
+ try{
+  await until(()=>!$("backup-preview").disabled&&$("backup-text").value===oldBackupText+" ","replacement backup loaded");
+ }catch(e){
+  // Diagnostic metadata only; do not expose backup content or relax equality.
+  throw Error(e.message+" "+JSON.stringify({busy:$("backup-preview").disabled,errorCode:$("error-code").textContent,expectedLength:oldBackupText.length+1,actualLength:$("backup-text").value.length,fileSize:$("backup-file").files[0]?.size,approvalEnabled:!$("backup-apply").disabled}));
+ }
  check($("backup-apply").disabled&&!$("backup-summary").textContent,"valid replacement also requires new approval");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"replacement backup explicitly previewed");
  const unsupportedBackup=JSON.parse($("backup-text").value);unsupportedBackup.version=99;

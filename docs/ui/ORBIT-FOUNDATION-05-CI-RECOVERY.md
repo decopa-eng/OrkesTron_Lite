@@ -1,0 +1,9 @@
+# Foundation 05 — Chromium doğrulama engeli
+
+02.01.2027 · kaynak `5f050192f7ded9cd2003bfee380dda6edd23beda`. CI 53324816687/job 165141664839 FAILURE; Node 261/261 PASS, fail/skip 0; Chromium DOM `FAIL: replacement backup loaded`; sonraki perf/package/R09/artifact adımları SKIPPED.
+
+Kök neden adayı: test sürücüsünün --virtual-time-budget=20000 ile kullandığı sanal saat, gerçek native File.text()/Blob okuma ve tarayıcı IPC tamamlanmasıyla eşzamanlı değildir. Fixture replacement koşulu 150×20ms sanal polling ile ölçülür. Önceki başarılı commit'lerde aynı koşul PASS; son değişiklikler backup handler'ını değiştirmedi, fakat native okuma yarışını kesin olarak ispatlamıyoruz. Tek CI başarısızlığı üretim kusuru yoktur kanıtı değildir.
+
+Düzeltme: yalnız test sürücüsü gerçek zamanlı CDP, mevcut R09 kalite harness'ındaki Chromium remote-debugging yaklaşımı; sınırlandırılmış startup, bağlantı, RPC ve 45s fixture bekleme; gerçek fixture PASS ve UX/layout JSON gereklidir. Yedek dosyası native File.text ile aynen okunur; mevcut 150×20ms fixture kontrolü, backup text exact equality, invalidated approval ve diğer bütün assertion'lar korunur. Hata durumunda sadece sentetik uzunluk, byte size, disabled ve teknik hata kodu; backup metni yok. Üretim kaynağı, manifest, feature gates, izin veya depolama değişmedi. Test syntax PASS; yerel Node/Chromium CDP bağlantı/navigasyon girişimi yapıldı, yerel Chromium organizasyon politikası 127.0.0.1 URL'yi engelliyor; tam yerel test çalıştırılamadı, bu engel aşılmadı. Yeni CI kök neden adayını doğrulamak veya ayrıntı sağlamak için gerekli; yeni PASS iddiası yok.
+
+UI-01/02/03 önceki kaynak kabulü 23%; UI-04 IN_PROGRESS, UI-05 başlamadı. 29/73, 6/12, RELEASE_READY=false. Son bütünleşik başarı 53324109210 (260/260), 261 Node sonucu yeni tam CI başarısı değildir. Başarısız test çözülmeden yeni özellik veya paket üretilmez.

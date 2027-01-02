@@ -4,7 +4,7 @@ Tarih: 2027-01-01
 Ürün hedefi: 1.0.0 · Microsoft Edge / Manifest V3 · yalnız ChatGPT  
 Revizyon: OLP-001-R10 · ORBIT Signature R12 / Obsidian Sapphire (kullanıcı onaylı tasarım yönü; R09 işlev/güvenlik sözleşmesi ve önceki kapsam korunur)  
 Durum: **R10 UYGULAMA AÇIK** · 29/73 kesin AC (%39,73) · 6/12 paket · ORBIT UI %23 kesin (UI-01/02/03 PASS; UI-04 kısmi) · RELEASE_READY=false  
-Güncel başlangıç: `3ea6d609195bb06466d06af17c5ec736aec7e1f0` CI 53316547129 (259/259, tüm yerel kapılar PASS); RC.7 ayrı sabit dağıtım d00bc71a34c701060f69fb469b9cde7743453604. Aktif R10 [iş planı](docs/ui/ORBIT-UI-WORK-PLAN.md), [tasarım](docs/ui/ORBIT-SIGNATURE-R12.md), [7 tur denetim](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 Precision Graphite görsel hedefleri tarihsel, işlev/güvenlik/erişilebilirlik sözleşmesi korunur. Kanonik AC yalnız bu dosyada. R10 ilk üretim dilimi sonrası 29/73; son başarılı Foundation CI 53324109210 (260/260), sonraki Foundation 05 CI açık.
+Güncel başlangıç: `3ea6d609195bb06466d06af17c5ec736aec7e1f0` CI 53316547129 (259/259, tüm yerel kapılar PASS); RC.7 ayrı sabit dağıtım d00bc71a34c701060f69fb469b9cde7743453604. Aktif R10 [iş planı](docs/ui/ORBIT-UI-WORK-PLAN.md), [tasarım](docs/ui/ORBIT-SIGNATURE-R12.md), [7 tur denetim](docs/ui/ORBIT-PLAN-AUDIT-R07.md). R09 Precision Graphite görsel hedefleri tarihsel, işlev/güvenlik/erişilebilirlik sözleşmesi korunur. Kanonik AC yalnız bu dosyada. R10 ilk üretim dilimi sonrası 29/73; son başarılı Foundation CI 53324109210 (260/260); Foundation 05 CI 53324816687 FAIL (261/261 Node, Chromium backup replacement), test recovery CI açık.
 
 ## 1. Değişmez ürün kapsamı
 
@@ -631,6 +631,8 @@ Kullanıcı onayı 02.01.2027. [ORBIT Signature R12](docs/ui/ORBIT-SIGNATURE-R12
 - R10 [Foundation 04](docs/ui/ORBIT-FOUNDATION-04.md): CI 53323315914/job 165136860200 SUCCESS; 260/260, fail/skip 0; Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 files/345295 source B/114858 ZIP B/SHA-256 a7ebc52bdcac900104b6a61789a1377094f8984ec0ba3b45bfe491d6299407ad. UI-02 yerel marka PASS, artifact SHA/CRC/104 contrast ve 3/3 stop/brand; dar nav icon hizası, pressed token ve ortak bileşen düzeltmeleri. 13% kesin UI, yeni CI açık; 29/73, 6/12. RELEASE_READY=false.
 
 - R10 [Foundation 05](docs/ui/ORBIT-FOUNDATION-05.md): CI 53324109210/job 165139366943 SUCCESS; 260/260, fail/skip 0; Chromium/perf/package/R09 PASS; ZIP_REFERENCE 41 files/346028 source B/114979 ZIP B/SHA-256 0187f92596d44161ff5325405f7f4f7d11cd1bc9b4ecf973a1862902873ad87d. 106 computed contrast, artifact hash/CRC, narrow nav PASS; UI-03 yerel PASS, 23% kesin. Ortak sohbet durum/yerel sayaç bileşeni (8/8 isolated, yeni Node/Chromium CI açık); storage/IPC/gate unchanged. 29/73, 6/12, RELEASE_READY=false.
+
+- R10 [Foundation 05 CI recovery](docs/ui/ORBIT-FOUNDATION-05-CI-RECOVERY.md): CI 53324816687/job 165141664839 FAILURE; Node 261/261 PASS, fail/skip 0; Chromium DOM `FAIL: replacement backup loaded`; sonraki perf/package/R09/artifact adımları SKIPPED. Native file read/sanal zaman uyumsuzluğu kök neden adayı; test-only real-time CDP runner, exact assertion ve metadata diagnostic. Yerel Chromium 127.0.0.1 bloklu; yeni CI açık. Üretim değişmedi, 23% kesin UI, 29/73, 6/12, RELEASE_READY=false.
 
 ## 9. Referanslar
 
