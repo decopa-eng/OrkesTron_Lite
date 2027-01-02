@@ -125,3 +125,16 @@ html[data-compact=true] .chat-row{padding-block:4px}
 #builder-length,#command-length{display:block;font-variant-numeric:tabular-nums}
 #builder-warnings:not(:empty){border-left:3px solid var(--waiting);padding:8px;color:var(--waiting)}
 @media(forced-colors:active){.command-nav button[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}}
+
+/* Settings categories use a single visible detail view; no nested scrolling. */
+.settings-categories{display:grid;gap:0}
+.settings-categories button{display:grid;gap:3px;text-align:left;border:0;border-bottom:1px solid var(--divider);border-radius:0;padding:10px 8px;min-height:52px}
+.settings-categories button:last-child{border-bottom:0}
+.settings-categories strong{font-weight:600}
+.settings-categories small{font-weight:400}
+.settings-back{display:block;justify-self:start}
+.settings-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin:0}
+.settings-summary dt{color:var(--muted)}
+.settings-summary dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:360px){.settings-summary{grid-template-columns:1fr;gap:4px}.settings-summary dd{margin-bottom:6px}}
+@media(forced-colors:active){.settings-categories button{border-bottom:1px solid ButtonText}}
