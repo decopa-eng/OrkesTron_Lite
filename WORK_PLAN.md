@@ -570,6 +570,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 chat search CI: source 20f1242a3891a794206d5e489e8fb15d0737f763, run 53288663224 job 165027818399 SUCCESS, 235/235, tüm UI/perf/package/R09 adımları SUCCESS. AUD-04 feature record: sentetik malformed array/prototype kayıtları yerel gate doğrulamasını geçebiliyordu; exact plain/null-prototype own-key sınırı. Node v22.16.0 eşit kaynakta önce 1/3, sonra 3/3 PASS. Yeni SHA-256 2efd31520126791ea79b3b6419926a9c8d4a80d8dc82fe3532353e840c0e60b1 pinli (15 non-UI audit dosyası). Gerçek Edge serializer etkisi kanıtlanmadı; yeni CI açık. [AUD-04-FEATURE-RECORD-02](docs/audit/AUD-04-FEATURE-RECORD-02.md). 14/42 REVIEWED, 12/42 PARTIAL, 16/42 OPEN. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- Feature record CI: source 08ff3e0c7f3cbb945ed03854ef9cd3736fed914c, run 53289249771 job 165029668950 SUCCESS, 238/238, fail/skip 0; all UI/performance/package/R09 steps SUCCESS, 20 unchanged and 15 pinned protected files. AUD-03 worker journal: seyrek dizi ve trailing-hole readback hataları, eşit kaynak kopyası Node v22.16.0 önce 1/3, sonra 3/3 PASS; dense own-index/array-length doğrulaması. Kaynak SHA-256 3a253e94f245cee2123fab1e8acf56093132c8569c0173ce93ef851b758bfeaf pinli (16 non-UI audit dosyası). [AUD-03-WORKER-RECORD-07](docs/audit/AUD-03-WORKER-RECORD-07.md). Yerel recovery journal üretime bağlı değil; gerçek saha etkisi doğrulanmadı. 14/42 REVIEWED, 13/42 PARTIAL, 15/42 OPEN; yeni CI açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

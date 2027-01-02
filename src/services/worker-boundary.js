@@ -9,7 +9,7 @@ const scopeOk=s=>s==="normal"||typeof s==="string"&&/^g-p-[0-9a-zA-Z_-]{1,128}$/
 const int=(v,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const exact=(v,keys)=>!!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const fail=()=>{throw Error("EVIDENCE_STALE")};
-const equal=(a,b)=>a===b||!!a&&!!b&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+const equal=(a,b)=>a===b||!!a&&!!b&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&(!Array.isArray(a)||a.length===b.length)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
 export function validBoundary(r){
  if(!exact(r,["key","id","count","limit","delay","binding","since"])||!keyOk(r.key)||!validToken(r.id)||!int(r.count,1)||!int(r.limit,r.count+1)||!int(r.delay,3,300))return false;
  const b=r.binding,s=r.since;
@@ -41,7 +41,7 @@ export function createBoundaryJournal(area){
   if(!area?.get||!area?.set)fail();
   const v=(await area.get(BOUNDARY_KEY))[BOUNDARY_KEY];
   if(v===undefined)return [];
-  if(!exact(v,["version","records"])||v.version!==1||!Array.isArray(v.records)||v.records.length>10||!v.records.every(validBoundary)||v.records.some((r,i)=>v.records.slice(0,i).some(x=>conflict(x,r))))fail();
+  if(!exact(v,["version","records"])||v.version!==1||!Array.isArray(v.records)||v.records.length>10||Object.keys(v.records).length!==v.records.length||!Array.from(v.records,(r,i)=>Object.hasOwn(v.records,i)&&validBoundary(r)).every(Boolean)||v.records.some((r,i)=>v.records.slice(0,i).some(x=>conflict(x,r))))fail();
   return v.records;
  }
  async function persist(records){
