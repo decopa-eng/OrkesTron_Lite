@@ -14,12 +14,22 @@ export function badgeState(sessions,language="tr",fault=false){
  return {text:"",color:"#176b91",title,counts};
 }
 // A successful IPC envelope can carry independent failed batch items.
-export function operationOutcome(type,result){
+export function operationOutcome(type,result,keys){
  if(!result.ok)return {clearFault:false,errors:[result.error]};
  if(type==="ui.targets.batchStart"){
   if(!Array.isArray(result.data)||!result.data.length)return {clearFault:false,errors:["STATE_UNAVAILABLE"]};
   const errors=[...new Set(result.data.filter(item=>item?.ok!==true).map(item=>typeof item?.error==="string"?item.error:"SETTINGS_UNAVAILABLE"))];
   if(errors.length)return {clearFault:false,errors};
+ }
+ if(type==="ui.targets.stopSelected"){
+  if(!Array.isArray(keys)||!keys.length||!Array.isArray(result.data))return {clearFault:false,errors:["STATE_UNAVAILABLE"]};
+  const states=new Map(result.data.filter(s=>s&&typeof s.chatKey==="string").map(s=>[s.chatKey,s]));
+  const errors=[];
+  for(const key of new Set(keys)){
+   const state=states.get(key);
+   if(!state||!["STOPPED","COMPLETE"].includes(state.phase))errors.push(typeof state?.reason==="string"&&state.reason!=="NONE"?state.reason:"SESSION_NOT_FOUND");
+  }
+  if(errors.length)return {clearFault:false,errors:[...new Set(errors)]};
  }
  return {clearFault:type!=="ui.status"&&!/\.(list|read|preview|defaults|export|status)$/.test(type),errors:[]};
 }

@@ -602,6 +602,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Toplu sonuç CI: kaynak c49c07f741e9175d17132b2d53d71ecf73673828 / run 53296269963 / job 165051703185 SUCCESS, Node 255/255, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). [AUD-01 yerel grup 08](docs/audit/AUD-01-LOCAL-GROUP-08.md): icon48.png ham base64 okundu; 9332 B, 48×48 RGBA, 3/3 CRC ve görüntü çözümleme PASS; önceki ikili erişim engeli kapandı. Background yerel IPC/notification bağlantısı PARTIAL, kalan worker/live sözleşmeleri açık. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. Kaynak/test değişmedi, RC.6, 35/73 AC, 7/12 paket değişmedi. RELEASE_READY=false.
 
+- AUD-04 seçili durdurma sonucu: eksik/müdahale gereken kayıt başarı gibi fault temizliyordu. Yerel durum eşlemesi ile mevcut UI ölçütü korunur, emergency stop ve durdurma yürütmesi değişmez. İzole 4/8 → 8/8 PASS, iki Node regresyonu, CI açık. [AUD-04-SELECTED-STOP-OUTCOME-10](docs/audit/AUD-04-SELECTED-STOP-OUTCOME-10.md). 30/42 REVIEWED, 5 PARTIAL, 7 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

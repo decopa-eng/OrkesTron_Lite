@@ -40,3 +40,19 @@ test('AUD-04 ordinary read, mutation and rejection keep their fault policy',()=>
  assert.deepEqual(operationOutcome('ui.settings.appearance',{ok:true}),{clearFault:true,errors:[]});
  assert.deepEqual(operationOutcome(undefined,{ok:false,error:'UNAUTHORIZED'}),{clearFault:false,errors:['UNAUTHORIZED']});
 });
+
+test('AUD-04 selected stop missing and uncertain outcomes retain existing local fault',async()=>{
+ const f=fixture();await f.status.report('WRITE_UNVERIFIED');
+ const result={ok:true,data:[{chatKey:'a',phase:'STOPPED',reason:'NONE'},{chatKey:'b',phase:'INTERVENTION_REQUIRED',reason:'STOPPED_UNCERTAIN'}]};
+ const before=structuredClone(result),out=operationOutcome('ui.targets.stopSelected',result,['a','b','c']);
+ assert.deepEqual(out,{clearFault:false,errors:['STOPPED_UNCERTAIN','SESSION_NOT_FOUND']});
+ if(out.clearFault)await f.status.clearFault();for(const code of out.errors)await f.status.report(code);
+ assert.equal(f.native.text,'!');assert.deepEqual(result,before);
+});
+test('AUD-04 selected stop recognizes complete and stopped results without changing emergency contract',()=>{
+ const result={ok:true,data:[{chatKey:'a',phase:'STOPPED'},{chatKey:'b',phase:'COMPLETE'}]};
+ assert.deepEqual(operationOutcome('ui.targets.stopSelected',result,['a','b','a']),{clearFault:true,errors:[]});
+ assert.deepEqual(operationOutcome('ui.targets.stopSelected',{ok:true,data:[]},['a']),{clearFault:false,errors:['SESSION_NOT_FOUND']});
+ assert.deepEqual(operationOutcome('ui.targets.stopSelected',{ok:true,data:null},['a']),{clearFault:false,errors:['STATE_UNAVAILABLE']});
+ assert.deepEqual(operationOutcome('ui.sessions.emergencyStop',{ok:true,data:[]}),{clearFault:true,errors:[]});
+});

@@ -103,3 +103,5 @@ RELEASE_READY=false.
 [AUD-04-BATCH-OUTCOME-09](AUD-04-BATCH-OUTCOME-09.md): kısmi batch başarısızlığında fault temizleme engeli, izole 7/7 PASS, CI 53296269963 PASS. Background bütün inceleme açık; 29/42 REVIEWED, 4 PARTIAL, 9 OPEN. RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-08](AUD-01-LOCAL-GROUP-08.md): PNG ham dosya/CRC/görsel doğrulama tamamlandı, background yerel bağlantı PARTIAL. Toplu sonuç CI: kaynak c49c07f741e9175d17132b2d53d71ecf73673828 / run 53296269963 / job 165051703185 SUCCESS, Node 255/255, fail/skip 0; Chromium, performans, paketleme ve R09 SUCCESS (17 eşit, 18 pinli). 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.
+
+[AUD-04-SELECTED-STOP-OUTCOME-10](AUD-04-SELECTED-STOP-OUTCOME-10.md): seçili stop sonucu/fault sınıflandırması, izole 8/8 PASS, yeni CI açık. 30/42 REVIEWED, 5 PARTIAL, 7 OPEN. RELEASE_READY=false.

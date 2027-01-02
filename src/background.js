@@ -51,7 +51,7 @@ const handle=createHandler({
 });
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   if(message?.type==="live.authorize"||message?.type==="live.commit"){liveSend.authorize(message,sender).then(sendResponse,()=>sendResponse({ok:false}));return true}
-  handle(message,sender).then(result=>{sendResponse(result);const outcome=operationOutcome(message?.type,result);if(outcome.clearFault)void browserStatus.clearFault();for(const code of outcome.errors){void browserStatus.report(code);void diagnostics.record(code)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
+  handle(message,sender).then(result=>{sendResponse(result);const outcome=operationOutcome(message?.type,result,message?.keys);if(outcome.clearFault)void browserStatus.clearFault();for(const code of outcome.errors){void browserStatus.report(code);void diagnostics.record(code)}},()=>{sendResponse({ok:false,error:"STATE_UNAVAILABLE"});void browserStatus.report("STATE_UNAVAILABLE");void diagnostics.record("STATE_UNAVAILABLE")});
   return true;
 });
 
