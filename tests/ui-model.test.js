@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {applySurface,configureWindowTools,openNativePanel,openStandalone} from "../src/ui/presentation.js";
-import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart} from "../src/ui/model.js";
+import {groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,canStart} from "../src/ui/model.js";
 const row=(tabId,chatKey,title,extra={})=>({tabId,chatKey,title,active:false,favorite:false,settings:{mode:"manual"},...extra});
 test("T08 grouping, priority, duplicate views and unknown targets",()=>{
  const rows=groupRows({rows:[row(1,"a","Same"),row(2,"b","Same"),row(3,"a","Active",{active:true}),row(4,null,"Unknown"),row(5,"c","Favorite",{favorite:true}),row(6,"d","Complete")],sessions:[{chatKey:"b",phase:"INTERVENTION_REQUIRED"},{chatKey:"a",phase:"READY"},{chatKey:"d",phase:"COMPLETE"}]});
@@ -78,4 +78,16 @@ test("R09 surface navigation hides unsupported or unverified controls",async()=>
  const unknown=make("responsive");await configureWindowTools(unknown,{tabs:{getCurrent:async()=>{throw Error("unknown")},create:async()=>{}},sidePanel:{open:async()=>{}}});assert.equal(unknown.nodes["window-tools"].hidden,true);
  let native=null,standalone=null;const browser={sidePanel:{open:async v=>native=v},tabs:{create:async v=>standalone=v},runtime:{getURL:p=>"extension/"+p}};
  await openNativePanel(browser,7);await openStandalone(browser);assert.deepEqual(native,{windowId:7});assert.deepEqual(standalone,{url:"extension/src/ui/popup.html"});
+});
+
+test("ORBIT local session visuals do not imply delivery for absent, uncertain or malformed records",()=>{
+ const base={chatKey:"a",scopeMatchesSession:true,session:{phase:"READY",count:0,turnLimit:20}};
+ assert.deepEqual(sessionVisual(base),{tone:"ready",progress:{count:0,limit:20}});
+ for(const [phase,tone] of [["WAITING","waiting"],["AWAITING_EVIDENCE","waiting"],["PAUSED","waiting"],["STOPPED","neutral"],["COMPLETE","success"]])
+  assert.deepEqual(sessionVisual({...base,session:{...base.session,phase,count:3}}),{tone,progress:{count:3,limit:20}});
+ assert.deepEqual(sessionVisual({chatKey:"a"}),{tone:"neutral",progress:null});
+ for(const row of [{...base,chatKey:null},{...base,scopeMatchesSession:false},{...base,status:"TAB_SUSPENDED"},{...base,session:{...base.session,halted:true}},{...base,session:{...base.session,phase:"INTERVENTION_REQUIRED"}}])
+  assert.deepEqual(sessionVisual(row),{tone:"danger",progress:null});
+ for(const patch of [{count:-1},{count:21},{count:"1"},{count:NaN},{turnLimit:0},{turnLimit:1.5},{phase:"UNKNOWN_STATE"}])
+  assert.equal(sessionVisual({...base,session:{...base.session,...patch}}).progress,null);
 });

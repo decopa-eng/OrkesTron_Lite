@@ -102,6 +102,8 @@ if(benchmark.has("records")){
  await import("/src/ui/popup.js");
  await until(()=>!$("start").disabled&&$("preview").value.includes("Türkçe"),"initial preview");
  check($("chats").querySelectorAll(".chat-row").length===3,"grouping");
+ check($("chats").querySelectorAll(".chat-progress").length===0&&$("chats").querySelectorAll(".chat-state").length===3,"idle rows have state but no fabricated meter");
+ check($("chats").querySelectorAll('.chat-state[data-tone="danger"]').length===1,"unknown identity retains explicit attention tone");
  check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
  check($("status").textContent==="","normal list does not duplicate status");
  check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0&&$("batch-toolbar").hidden,"selection controls initially quiet");
@@ -211,6 +213,8 @@ if(benchmark.has("records")){
  change("turn-limit","0");await until(()=>$("turn-limit").getAttribute("aria-invalid")==="true"&&!$("error").hidden,"invalid input");check($("start").disabled,"invalid unsaved target must block start");
  change("turn-limit","51");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.turnLimit===51,"autosave 51");
  begin();click("start");await until(()=>!$("copy").disabled,"manual session start");record("savedStart",1);check($("start").hidden&&!$("copy-panel").hidden&&$("copy").classList.contains("primary")&&!$("pause").hidden,"manual ready contextual actions");
+ const localMeter=()=>[...$("chats").querySelectorAll(".chat-row")].find(el=>el.querySelector('[data-focus-key="choose:'+key+'"]'))?.querySelector(".chat-progress");
+ check(localMeter()?.value===0&&localMeter()?.max===(await sessions.list()).find(s=>s.chatKey===key)?.turnLimit&&localMeter()?.getAttribute("aria-hidden")==="true","ready local meter has verified zero");
  check(!$("variant-label").hidden&&$("variant-title").textContent==="Sonraki başlangıç talimatı"&&$("preview-label").textContent==="Oturumun sabit komutu","active immutable snapshot distinguishes future instruction");
  const fixed=$("preview").value;change("variant","closing");await until(()=>!$("variant").disabled,"future variant preview settled");check($("preview").value===fixed,"future instruction never changes current snapshot");change("variant","continue");await until(()=>!$("variant").disabled,"future variant restored");
  check(tabs.get(1).autoDiscardable===false,"selected tab protected");check(tabs.get(2).autoDiscardable===true,"other target unchanged");
@@ -218,6 +222,7 @@ if(benchmark.has("records")){
  begin();click("copy");await until(()=>copied!==null,"clipboard");check(copied==="  Türkçe 😀\r\nSatır\n","exact clipboard CRLF");record("copyReady",1);
  check((await sessions.list())[0].count===0,"copy is not delivery");
  await until(()=>!$("refresh").disabled,"copy settled");
+ check(localMeter()?.value===0,"clipboard copy never advances the local progress meter");
  const copyTransport=chrome.runtime.sendMessage;let finishPreparation;
  try{
   chrome.runtime.sendMessage=async m=>{

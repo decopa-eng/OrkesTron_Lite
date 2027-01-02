@@ -2,7 +2,7 @@ import {translate,createStaticLocale} from "./locale.js";
 import {applyAppearance,applySurface,configureWindowTools,openNativePanel,openStandalone} from "./presentation.js";
 import {MAX_ACTIVE_SECONDS,rolloverEstimate} from "../core/rollover-policy.js";
 import {MAX_PROMPT_LENGTH,validatePrompt} from "../prompts/validation.js";
-import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,canStart,targetOf,configOf} from "./model.js";
+import {supportsManual,supportsStart,groupRows,filterRows,filterCommands,needsAttention,pruneSelection,positiveInteger,sessionPhase,sessionVisual,canStart,targetOf,configOf} from "./model.js";
 applySurface(document,chrome,globalThis);
 const $=id=>document.getElementById(id);
 const localize=createStaticLocale(document);
@@ -126,7 +126,19 @@ function renderList(){
   checkbox.addEventListener("change",()=>{if(checkbox.checked)selected.add(r.key);else selected.delete(r.key);selectionChanged()});
   const choose=btn((r.favorite?"★ ":"")+(r.title||t("Başlıksız sohbet")),()=>chooseTarget(r.key));choose.disabled=!r.chatKey||isBusy();choose.title=r.title;choose.dataset.focusKey="choose:"+r.key;
   const focus=btn(t("Sekme"),()=>run(()=>api("ui.targets.focus",targetOf(r))),"chat-focus");focus.disabled=!r.chatKey||isBusy();focus.dataset.focusKey="focus:"+r.key;
-  const s=r.session;const info=textNode("div",chatType(r)+" · "+t(rowStatus(r))+(s? " · "+s.count+"/"+s.turnLimit:"")+(r.views>1?" · "+r.views+t(" sekme"):"")+(s?.reason&&s.reason!=="NONE"?" · "+t(errors[s.reason]??s.reason):""),"chat-info");
+  const s=r.session,visual=sessionVisual(r),info=textNode("div","","chat-info");
+  const meta=textNode("div","","chat-meta"),state=textNode("span",t(rowStatus(r)),"chat-state");
+  state.dataset.tone=visual.tone;
+  meta.append(textNode("span",chatType(r),"chat-type"),document.createTextNode(" · "),state);
+  if(s)meta.append(document.createTextNode(" · "+s.count+"/"+s.turnLimit));
+  if(r.views>1)meta.append(document.createTextNode(" · "+r.views+t(" sekme")));
+  info.append(meta);
+  if(s?.reason&&s.reason!=="NONE")info.append(textNode("span",t(errors[s.reason]??s.reason),"chat-reason"));
+  if(visual.progress&&!view?.offline&&!discoveryFailed){
+   const meter=document.createElement("progress");meter.className="chat-progress";meter.max=visual.progress.limit;meter.value=visual.progress.count;
+   // The visible numeric record remains the accessible description; no extra focus target or live announcement.
+   meter.setAttribute("aria-hidden","true");info.append(meter);
+  }
   item.append(checkbox,choose,focus,info);list.append(item);
  }
  list.scrollTop=scroll;

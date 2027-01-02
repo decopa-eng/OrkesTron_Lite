@@ -36,6 +36,14 @@ export function positiveInteger(text,min=1,max=Number.MAX_SAFE_INTEGER){
  const n=Number(text);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error("INVALID_NUMBER");return n;
 }
 export function sessionPhase(row){return row?.session?.phase??(row?.chatKey?"IDLE":"UNKNOWN_STATE")}
+// Display only existing local records; this is never delivery or start authority.
+export function sessionVisual(row){
+ const phase=sessionPhase(row),attention=needsAttention(row),s=row?.session;
+ const tone=attention?"danger":phase==="READY"?"ready":["WAITING","AWAITING_EVIDENCE","PAUSED"].includes(phase)?"waiting":phase==="COMPLETE"?"success":"neutral";
+ const valid=!attention&&["READY","WAITING","AWAITING_EVIDENCE","PAUSED","STOPPED","COMPLETE"].includes(phase)&&Number.isSafeInteger(s?.count)&&Number.isSafeInteger(s?.turnLimit)&&s.count>=0&&s.turnLimit>0&&s.count<=s.turnLimit;
+ return {tone,progress:valid?{count:s.count,limit:s.turnLimit}:null};
+}
+
 export function supportsManual(settings,available=false){return settings?.mode==="manual"&&(!settings.rollover?.enabled||available&&settings.rollover.method==="confirm")}
 export function supportsStart(settings,available=false,live=false,automatic=false){return supportsManual(settings,available)||live&&settings?.mode==="confirm"&&!settings.rollover?.enabled||automatic&&settings?.mode==="auto"&&!settings.rollover?.enabled}
 export function canStart(row,available=false,live=false,automatic=false){return !!row?.chatKey&&(row.settings?.mode!=="auto"||row.active)&&supportsStart(row.settings,available,live,automatic)&&["IDLE","STOPPED","COMPLETE"].includes(sessionPhase(row))}
