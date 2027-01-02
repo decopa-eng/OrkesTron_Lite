@@ -19,6 +19,7 @@ export function terminalEvent(s){
  if(s.phase==="INTERVENTION_REQUIRED")return {signature:s.id+":"+s.phase+":"+s.reason,kind:s.reason==="USAGE_LIMIT"?"USAGE_LIMIT":"INTERVENTION_REQUIRED"};
  return null;
 }
+const sameLedger=(a,b)=>Object.keys(a).length===2&&Object.hasOwn(a,"fault")&&Object.hasOwn(a,"seen")&&a.fault===b.fault&&Object.keys(a.seen).length===Object.keys(b.seen).length&&Object.keys(b.seen).every(k=>Object.hasOwn(a.seen,k)&&a.seen[k]===b.seen[k]);
 const allowedFaults=new Set(["STATE_UNAVAILABLE","SETTINGS_UNAVAILABLE","WRITE_UNVERIFIED","WRITE_CONFLICT","MIGRATION_BACKUP_CONFLICT","STORAGE_UNAVAILABLE"]);
 export function createBrowserStatus({action,notifications,area,store,sessions,iconUrl="src/ui/icon48.png"}){
  let tail=Promise.resolve(),lastBadge="",fault=null,loaded=false;
@@ -26,7 +27,7 @@ export function createBrowserStatus({action,notifications,area,store,sessions,ic
  async function badge(rows,lang){
   const s=badgeState(rows,lang,!!fault),fingerprint=JSON.stringify(s);
   if(lastBadge===fingerprint)return;
-  try{await action.setBadgeBackgroundColor({color:s.color});await action.setBadgeText({text:s.text});await action.setTitle({title:s.title});lastBadge=fingerprint}catch{}
+  try{await action.setBadgeBackgroundColor({color:s.color});await action.setBadgeText({text:s.text});await action.setTitle({title:s.title});lastBadge=fingerprint}catch{lastBadge=""}
  }
  async function readLedger(){
   const raw=(await area.get(KEY))[KEY];
@@ -54,10 +55,10 @@ export function createBrowserStatus({action,notifications,area,store,sessions,ic
    if(fault&&old.fault!==fault)events.push({kind:"ERROR",sound:prefs.defaults.sound});
    const next={seen,fault};
    // At-most-once attempt: write dedup state before invoking native notification.
-   if(JSON.stringify(old)!==JSON.stringify(next)){
+   if(!sameLedger(old,next)){
     try{await area.set({[KEY]:next})}catch{/* A lost acknowledgement is resolved only by readback. */}
     const actual=await readLedger();
-    if(actual.fault!==next.fault||Object.keys(actual.seen).length!==Object.keys(next.seen).length||!Object.keys(next.seen).every(k=>Object.hasOwn(actual.seen,k)&&actual.seen[k]===next.seen[k]))return;
+    if(!sameLedger(actual,next))return;
    }
    if(prefs.visualNotifications)for(const e of events)await notify(e.kind,lang,e.sound);
   }catch{/* Badge and durable local session state remain usable if notifications fail. */}

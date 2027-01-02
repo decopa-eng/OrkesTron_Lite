@@ -16,6 +16,7 @@ assert.deepEqual(actual,expected,"R09 non-UI production inventory changed");
 // R09 UI-only proof is historical. Subsequent AUD-02 changes are separately
 // enumerated and content-pinned; any unreviewed non-UI drift still fails.
 const auditChanges=new Map([
+ ["src/services/browser-status.js","5833d9fe87cc26b9b8b14a1ef523258fbad5670daf23d63d37ed2380a230bce5"],
  ["src/services/local-scheduler.js","039a6b13a356d3abe67b3ad16e3b959900099ab2a2b0f38ff1c24e4c8979c3c4"],
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],
  ["src/adapters/chatgpt/tabs.js","7b204098a19cfc77c09c4f0e560b0a2b48d282020b1b5e61dc39f924ce22d8d2"],
