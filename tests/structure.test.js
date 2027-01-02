@@ -9,7 +9,19 @@ test("manifest and runtime boundaries",()=>{
  assert.deepEqual(m.host_permissions,["https://chatgpt.com/*","https://chat.openai.com/*"]);assert.equal(m.content_scripts,undefined);assert.deepEqual(m.optional_permissions,["power","scripting"]);assert.ok(!m.permissions.includes("tabs")&&!m.permissions.includes("scripting"));
  assert.ok(existsSync(m.background.service_worker));assert.ok(existsSync(m.action.default_popup));
  assert.equal(p.dependencies,undefined);
- for(const x of read(m.action.default_popup).matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(existsSync(join(dirname(m.action.default_popup),x[1])));
+ const html=read(m.action.default_popup);
+ const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
+ assert.equal(new Set(ids).size,ids.length,"unique static DOM IDs");
+ for(const x of html.matchAll(/\b(src|href)="([^"]+)"/g)){
+  const [,attr,target]=x;
+  if(attr==="href"&&target.startsWith("#")){
+   assert.ok(ids.includes(target.slice(1)),"missing same-document anchor: "+target);
+  }else{
+   assert.ok(existsSync(join(dirname(m.action.default_popup),target)),"missing local asset: "+target);
+  }
+ }
+ for(const x of html.matchAll(/\b(?:aria-controls|aria-labelledby|aria-describedby|for)="([^"]+)"/g))
+  for(const id of x[1].split(/\s+/))assert.ok(ids.includes(id),"missing static DOM reference: "+id);
  const paths=readdirSync("src",{recursive:true}).filter(x=>x.endsWith(".js")).map(x=>join("src",x));
  const graph=new Map(paths.map(p=>[p,[...read(p).matchAll(/from "(\.[^"]+)"/g)].map(x=>normalize(join(dirname(p),x[1])))]));
  function visit(p,stack=[]){assert.ok(graph.has(p));assert.ok(!stack.includes(p),"cyclic import");for(const x of graph.get(p))visit(x,[...stack,p]);}
