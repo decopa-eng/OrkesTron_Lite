@@ -337,3 +337,14 @@ test("T07-02 explicit focus verifies same active target after window operation a
  const b=createTabAdapter({tabs:{async get(){return {...row}},async update(){row.active=true;allowed=false}},windows:{async update(){focuses++}},permissions:{async contains(){return allowed}}});
  await assert.rejects(b.focus(1,ak),/PERMISSION_DENIED/);assert.equal(focuses,2);
 });
+
+test("T07-02 focus rejects binding changes between service review and adapter activation",async()=>{
+ for(const mutate of [r=>{r.windowId=2},r=>{r.url=project(A)},r=>{r.url="https://chat.openai.com/c/"+A}]){
+  const f=fixture(),original=f.adapter.focus;
+  f.adapter.focus=async(...args)=>{mutate(f.rows.get(1));return original(...args)};
+  await assert.rejects(f.targets.focus(1,ak),/IDENTITY_CHANGED/);
+  assert.equal(f.rows.get(1).active,false);
+  assert.equal(f.focuses(),0);
+ }
+ const f=fixture();assert.equal((await f.targets.focus(1,ak)).status,"TAB_ACTIVATED");assert.equal(f.focuses(),1);
+});

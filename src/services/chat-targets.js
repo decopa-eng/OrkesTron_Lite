@@ -241,7 +241,7 @@ export function createChatTargets({adapter,store,sessions,library,protection,man
   prepare:(tabId,key,id,confirmed)=>queueAction(key,key,h=>prepare(tabId,key,id,confirmed,h),{masterId:id,kind:"prepare"}),
   change:(tabId,key,id,action,confirmed)=>{if(action==="resume")return queueAction(key,key,h=>change(tabId,key,id,action,confirmed,h),{masterId:id,kind:"resume"});if(action==="stop"||action==="pause"){automatic?.cancel(key,id);liveSend?.invalidate(undefined,key,id)}if(action==="stop"||action==="pause")for(const h of pendingActions)if((h.source===key||h.dest===key)&&h.masterId===id&&(action==="stop"||["prepare","resume"].includes(h.kind)))h.canceled=true;return serial(()=>change(tabId,key,id,action,confirmed))},
   liveSend:(tabId,key,id,text,confirmed)=>{requireConnected();if(!liveSend||!confirmedEnabled())fail("MODE_BLOCKED");return liveSend.send(tabId,key,id,text,confirmed)},
-  focus:(tabId,key)=>serial(async()=>{await target(tabId,key);try{return await adapter.focus(tabId,key)}catch(e){try{await scan()}catch{}throw e}}),
+  focus:(tabId,key)=>serial(async()=>{const row=await target(tabId,key);try{return await adapter.focus(tabId,key,row)}catch(e){try{await scan()}catch{}throw e}}),
   save:(tabId,key,settings,favorite,revision)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.saveChat(r.identity,settings,favorite,revision)).revision}}),
   setDefaults:(tabId,key,expected)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.setDefaultsFromChat(r.identity,expected)).revision}}),
   reset:(tabId,key)=>serial(async()=>{const r=await target(tabId,key);return {revision:(await store.resetChat(r.identity)).revision}}),

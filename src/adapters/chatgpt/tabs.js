@@ -50,8 +50,10 @@ export function createTabAdapter({tabs,windows,permissions}){
   if(row.chatKey!==chatKey)fail("IDENTITY_CHANGED");
   return row;
  }
- async function focus(tabId,chatKey){
+ async function focus(tabId,chatKey,expected){
   const row=await resolve(tabId,chatKey);
+  // Preserve the reviewed native binding across the service/adapter boundary.
+  if(expected&&(row.tabId!==expected.tabId||row.chatKey!==expected.chatKey||row.scope!==expected.scope||row.origin!==expected.origin||row.windowId!==expected.windowId))fail("IDENTITY_CHANGED");
   const verify=async()=>{
    const current=await resolve(tabId,chatKey);
    if(current.scope!==row.scope||current.origin!==row.origin||current.windowId!==row.windowId)fail("IDENTITY_CHANGED");
