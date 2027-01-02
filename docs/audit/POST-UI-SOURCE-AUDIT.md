@@ -8,6 +8,10 @@ Bütün kaynakları baştan, satır ve fonksiyon düzeyinde incele; gereksinimle
 
 Deneysel/kapalı özellikler **varsayılan kapalı** kalır. Mevcut yetki, güvenli duruş, açık kullanıcı onayı, kapsam/kimlik, kota ve belirsiz sonuç kontrolleri korunur. Bunların yerel sözleşmeleri, kapalı durumda reddedilmeleri, hata ve iptal yolları ve uygun sentetik/offline testleri incelenir; gerçek sağlayıcıya dönük etkinleştirme, kullanım uygunluğu ve canlı saha doğrulaması ayrı bir kapıdır. Kullanıcının gelecekte sunacağını belirttiği yazılı onay henüz alınmış/doğrulanmış değildir. Onay mevcut olsa dahi platform kuralları, teknik uygunluk ve gerekli izinler ayrı doğrulanır; otomatik etkinleştirme veya koruma atlatma yok. Test kapsamı gerçek saha kanıtı veya kusursuzluk garantisi değildir.
 
+## Kullanıcı tarafından bağımsız yönetim
+
+Kullanıcının 02.01.2027 ek hedefi: uygunluğu ve gerçek çalışma kabulü doğrulanan özellikler için gelecekte bir ajana bağımlılık olmadan mevcut kullanıcı kontrolleriyle yönetim. Mevcut kaynakta onaylı gönderim ve otomatik devam ayrı deneysel tercihlerdir; otomatik devir UNAVAILABLE, üretim recovery bağlı değil. Bunlar aynı kabul düzeyinde değildir. Denetim, mevcut tercihin doğru durum/izin/readback/revoke sözleşmesini ve belgelenmiş kullanım sınırlarını doğrular; yeni aktivasyon yolu veya yetki atlatma oluşturmaz, kapalı özellikleri açmaz. Yazılı yetki ve platform uygunluğu ayrı teyit edilmeden gerçek ortamda test/etkinleştirme yapılmaz.
+
 ## Sıralı iş paketleri
 
 | Dilim | İş | Bitirme kanıtı |
