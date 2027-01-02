@@ -59,7 +59,16 @@ test("R08 scheduler retains the later coordinator-only deadline and clears it wh
  assert.equal((await s.sync()).when,105000);
  now=105000;local=null;hint=3000;
  assert.equal((await s.onAlarm(ALARM_NAME)).when,108000);
+ // A native one-shot alarm has already been consumed when onAlarm runs.
  now=108000;hint=null;
  assert.equal((await s.onAlarm(ALARM_NAME)).status,"IDLE");
- assert.deepEqual(calls,[["create",105000],["create",108000],["clear"]]);
+ await s.sync();
+ assert.deepEqual(calls,[["create",105000],["create",108000]]);
+ // In contrast, canceling a still-pending deadline must clear the native alarm.
+ hint=3000;
+ assert.equal((await s.sync()).when,111000);
+ hint=null;
+ assert.equal((await s.sync()).status,"IDLE");
+ await s.sync();
+ assert.deepEqual(calls,[["create",105000],["create",108000],["create",111000],["clear"]]);
 });
