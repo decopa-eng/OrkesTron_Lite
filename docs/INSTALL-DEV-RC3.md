@@ -8,4 +8,4 @@ Geliştirme saha adayı; nihai yayın değildir. [İndir](https://github.com/dec
 4. Deneysel onaylı/otomatik tercihlerin kapalı olduğunu kontrol et. Eski ayarlarda etkin olabilir; yazılı uygunluk teyidi ve ayrı saha kanıtı olmadan açma. Otomatik devir üretimde yok; worker restart açık sürdürme gerektirir.
 5. Yalnız etkilenen manuel hedef, güvenlik duruşu, manuel devir, tanılama ve koruma işlevlerini kontrol et. Önceki [saha protokolü](acceptance/FIELD-READINESS-R07.md) kullanılır, eski kaynak/hash sonuçları yeni adayın kanıtı değildir. Sorunda durdur, devre dışı bırak, eski klasör/profil yedeğine dön. Önceki sürümün yeni kayıtları okuyacağı garanti edilmez.
 
-[RC.3 kanıtı](acceptance/T11-dev-rc3.md) · [Genel kurulum ve geri dönüş](INSTALL-DEV-RC.md). RELEASE_READY=false.
+[RC.3 hedefli saha (D01–D04)](acceptance/R08-RC3-field-gate.md) · [RC.3 kanıtı](acceptance/T11-dev-rc3.md) · [Genel kurulum ve geri dönüş](INSTALL-DEV-RC.md). RELEASE_READY=false.
