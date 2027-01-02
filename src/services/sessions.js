@@ -144,11 +144,14 @@ export function createSessions(store,{
   clearLocal(key);if(action==="resume")halted=false;
   return summary(result.data.checkpoints[key]);
  }
- async function stopMany(identities=null){
+ function selectedKeys(identities){
+  assert(Array.isArray(identities)&&identities.length>0&&identities.length<=500,"INVALID_TARGETS");
+  return new Set(Array.from(identities,(identity,i)=>{assert(Object.hasOwn(identities,i),"INVALID_TARGETS");return verifiedChat(identity)}));
+ }
+ async function stopMany(keys=null){
   // Cancel every affected local deadline before touching storage; no new preparation on failure.
   const wasHalted=halted;
   halted=true;
-  const keys=identities===null?null:new Set(identities.map(verifiedChat));
   try{
    const next=await update(d=>({...d,checkpoints:Object.fromEntries(Object.entries(d.checkpoints).map(([k,cp])=>[k,keys===null||keys.has(k)?stopRecord(cp):cp]))}));
    for(const map of [waits,monitors,proofs,autoTransfers])for(const key of map.keys())if(keys===null||keys.has(key))map.delete(key);
@@ -446,7 +449,7 @@ export function createSessions(store,{
   resume:(identity,id,confirmed,scope)=>serial(()=>command(()=>change(identity,id,"resume",confirmed,scope))),
   stop:(identity,id)=>serial(()=>command(()=>change(identity,id,"stop"),true)),
   dismissIntervention:(identity,id,confirmed)=>serial(()=>command(()=>change(identity,id,"dismiss",confirmed))),
-  stopSelected:identities=>serial(()=>command(()=>stopMany(identities),true)),
+  stopSelected:identities=>serial(()=>{const keys=selectedKeys(identities);return command(()=>stopMany(keys),true)}),
   emergencyStop:()=>serial(()=>command(()=>stopMany(),true)),
   prepare:(identity,id,confirmed,scope)=>serial(()=>command(()=>prepare(identity,id,confirmed,scope))),
   status:(identity,id)=>serial(()=>command(async()=>{const r=await refresh(verifiedChat(identity),id);return {...summary(r.cp),remainingMs:r.remainingMs,halted}})),
