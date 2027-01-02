@@ -71,10 +71,10 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/services/storage.js` | 132 | REVIEWED — local source and existing CI 53287373467; field separate |
 | `src/services/worker-boundary.js` | 4591 | PARTIAL — dense journal records and readback CI 53289798132 PASS |
 | `src/ui/icon48.png` | 9332 | OPEN |
-| `src/ui/locale.js` | 22960 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
+| `src/ui/locale.js` | 22960 | REVIEWED — local dictionary/static binding, 341 keys and CI 53292483071; field separate |
 | `src/ui/model.js` | 3839 | REVIEWED — local UI model and search CI 53290380308; service/field separate |
-| `src/ui/popup.css` | 12081 | OPEN |
-| `src/ui/popup.html` | 16867 | OPEN |
+| `src/ui/popup.css` | 12081 | REVIEWED — local layout/media/a11y fixture CI 53292483071; native Edge separate |
+| `src/ui/popup.html` | 16867 | REVIEWED — 170 IDs, local structure/DOM fixture CI 53292483071; field separate |
 | `src/ui/popup.js` | 57296 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
 | `src/ui/presentation.js` | 1181 | REVIEWED — local presentation/fixture CI 53290380308; native Edge NOT_TESTED |
 
@@ -85,3 +85,5 @@ RELEASE_READY=false.
 [AUD-03-PENDING-NAVIGATION-08](AUD-03-PENDING-NAVIGATION-08.md): Yedek hata görünürlüğü CI: kaynak 2962635696729dcbe1a4658b576e3ec38ba8e76e, run 53291752369 job 165037541561 SUCCESS, 244/244, fail/skip 0; Chromium UI, performans, paketleme, R09 SUCCESS (19 eşit, 16 pinli). Geçici pendingUrl bırakma kaydı düzeltmesi; CI 53292483071 PASS. 19/42 REVIEWED, 9 PARTIAL, 14 OPEN; RELEASE_READY=false.
 
 [AUD-01-LOCAL-GROUP-04](AUD-01-LOCAL-GROUP-04.md): üç ek yerel kaynak/test eşlemesi; Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). 22/42 REVIEWED, 7/42 PARTIAL, 13/42 OPEN. Kaynak/test değişmedi. RELEASE_READY=false.
+
+[AUD-01-LOCAL-GROUP-05](AUD-01-LOCAL-GROUP-05.md): üç statik UI kaynağı incelemesi, 170 ID / 341 locale / mevcut 66 layout sahnesi ve R09_A11Y CI 53292483071 PASS. 25/42 REVIEWED, 6/42 PARTIAL, 11/42 OPEN; native Edge ve dinamik popup/IPC ayrı. RELEASE_READY=false.

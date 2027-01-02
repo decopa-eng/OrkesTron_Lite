@@ -584,6 +584,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Sekme koruması CI: kaynak 82e90c49e015a4e1c54b3a37d844d6afadcbcff5, run 53292483071 job 165039846210 SUCCESS, 247/247, fail/skip 0; Chromium UI, performans, paketleme ve R09 SUCCESS (19 eşit, 16 pinli). [AUD-01 yerel grup 04](docs/audit/AUD-01-LOCAL-GROUP-04.md): rollover-policy, rollover-transfer, feature-gate kaynak/test eşlemesi tamamlandı; 22/42 REVIEWED, 7/42 PARTIAL, 13/42 OPEN. Yeni doğrulanmış kusur yok; kaynak/test değişmedi, başarılı CI tekrarlanmadı. Canlı sağlayıcı/IPC/Edge ayrı açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- [AUD-01 yerel grup 05](docs/audit/AUD-01-LOCAL-GROUP-05.md): popup.html/popup.css/locale.js kaynak/test eşlemesi tamamlandı. 170 ID, 341 locale, eksik statik referans/duplicate 0; mevcut CI 53292483071 247/247 ve 66 layout sahnesi/R09_A11Y PASS. Üretim kaynak/test değişmedi, gereksiz CI tekrar edilmedi. 25/42 REVIEWED, 6/42 PARTIAL, 11/42 OPEN; dinamik popup/IPC ve native Edge ayrı; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
