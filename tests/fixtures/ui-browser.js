@@ -253,7 +253,16 @@ if(benchmark.has("records")){
   finishStop();await until(()=>!$("start").disabled&&$("stop-state").dataset.state==="verified","stop verified after fresh read");
  }finally{chrome.runtime.sendMessage=stopTransport}
  check((await sessions.list())[0].phase==="STOPPED","emergency");record("stopAll",1);check(tabs.get(1).autoDiscardable===true,"stop restore");check(powerCalls.at(-1)==="release","stop power release");
- navigate("settings");click("settings-protection");$("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("start").disabled,"power opt-out");navigate("sessions");
+ navigate("settings");click("settings-protection");
+ const protectionSet=area.set;
+ try{
+  area.set=async v=>{if(Object.hasOwn(v,"ol.protection.v1")&&v["ol.protection.v1"].enabled===false)throw Error("fixture opt-out write failed");return protectionSet(v)};
+  $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));
+  await until(()=>!$("system-awake").disabled&&!$("error").hidden&&$("error-code").textContent==="PROTECTION_STORAGE_ERROR","failed power preference write");
+  check(!$("system-awake").checked&&db["ol.protection.v1"].enabled===true&&$("protection-detail").textContent.includes("Koruma doğrulanamadı"),"failed opt-out shows fenced state and error");
+  click("clear-error");
+ }finally{area.set=protectionSet}
+ $("system-awake").checked=false;$("system-awake").dispatchEvent(new Event("change"));await until(()=>db["ol.protection.v1"].enabled===false&&!$("system-awake").disabled,"power opt-out recovered");navigate("sessions");
  // Native select open + choose counted separately; fixture dispatches the committed selection.
  begin();actions++;change("command","OP-02");await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId==="OP-02","ready command change");record("changeCommand",2);
  change("command",custom.id);await until(()=>!$("start").disabled&&db["ol.settings"].data.chats[key].settings.commandId===custom.id,"restore original command");

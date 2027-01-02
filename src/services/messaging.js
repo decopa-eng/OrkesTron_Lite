@@ -34,9 +34,14 @@ export function createHandler({storage,provider,extensionId,allowedUrls,settings
         return {ok:true,data};
       }
       if(message.type==="ui.protection.status"||message.type==="ui.protection.set"){
-        if(!protection)return {ok:true,data:{enabled:false,protectedTabs:0,powerStatus:"UNAVAILABLE",fault:null}};
-        if(message.type==="ui.protection.set"&&typeof message.enabled!=="boolean")throw Error("INVALID_BOOLEAN");
-        return {ok:true,data:message.type==="ui.protection.status"?await protection.status():await protection.setEnabled(message.enabled)};
+        const status=message.type==="ui.protection.status";
+        if(!status&&typeof message.enabled!=="boolean")throw Error("INVALID_BOOLEAN");
+        const data=!protection?{enabled:false,protectedTabs:0,powerStatus:"UNAVAILABLE",fault:null}:status?await protection.status():await protection.setEnabled(message.enabled);
+        if(!status){
+          const error=data.powerStatus==="RELEASE_UNVERIFIED"?"POWER_RELEASE_UNVERIFIED":data.operationError==="PROTECTION_STORAGE_ERROR"?"PROTECTION_STORAGE_ERROR":!protection||data.enabled!==message.enabled||message.enabled&&data.powerStatus==="UNAVAILABLE"?"PROTECTION_UNAVAILABLE":null;
+          if(error)return {ok:false,error,data};
+        }
+        return {ok:true,data};
       }
       if(message.type.startsWith("ui.targets.")){
         if(!chatTargets)return {ok:false,error:"SETTINGS_UNAVAILABLE"};

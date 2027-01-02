@@ -16,10 +16,10 @@ assert.deepEqual(actual,expected,"R09 non-UI production inventory changed");
 // R09 UI-only proof is historical. Subsequent AUD-02 changes are separately
 // enumerated and content-pinned; any unreviewed non-UI drift still fails.
 const auditChanges=new Map([
- ["src/services/messaging.js","78993e107f2ffda2bb365faa675fe1f48f5885c9993ddfbd66448e4c8d649efc"],
+ ["src/services/messaging.js","474771ac2b3e3034a5e67689d031e3ddef8c8345d2c2c24ad17b3aa13f6bb82a"],
  ["src/services/worker-boundary.js","3a253e94f245cee2123fab1e8acf56093132c8569c0173ce93ef851b758bfeaf"],
  ["src/services/feature-gate.js","2efd31520126791ea79b3b6419926a9c8d4a80d8dc82fe3532353e840c0e60b1"],
- ["src/services/protection.js","f20f9b74ac55d403ca82b3217172d4abffc2b0488f2611da397442f3dcc7d9d0"],
+ ["src/services/protection.js","30ddc2fdac88c9e26a061f646f2a30aacb8b56fedc119dde09dc19574b40a182"],
  ["src/services/browser-status.js","5833d9fe87cc26b9b8b14a1ef523258fbad5670daf23d63d37ed2380a230bce5"],
  ["src/services/local-scheduler.js","039a6b13a356d3abe67b3ad16e3b959900099ab2a2b0f38ff1c24e4c8979c3c4"],
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],

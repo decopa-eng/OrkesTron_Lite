@@ -146,9 +146,9 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
   }
   return snapshot();
  }
- async function guarded(fn){
+ async function guarded(fn,onFailure=snapshot){
   try{await init();return await fn()}
-  catch{bindings.clear();verifiedCount=0;await releasePower(true);if(ready&&ledger)for(const lease of Object.values(ledger.leases)){try{await releaseLease(lease)}catch{}}fault="PROTECTION_STORAGE_ERROR";return snapshot()}
+  catch{bindings.clear();verifiedCount=0;await releasePower(true);if(ready&&ledger)for(const lease of Object.values(ledger.leases)){try{await releaseLease(lease)}catch{}}fault="PROTECTION_STORAGE_ERROR";return onFailure()}
  }
  return {
   sync:()=>serial(()=>guarded(reconcile)),
@@ -175,8 +175,8 @@ export function createProtection({tabs,permissions,power,getPower=()=>power,loca
     const enable=value&&revision===powerRevision;
     await persist({...ledger,enabled:enable});
     if(enable&&revision===powerRevision)powerBlocked=false;
-    return reconcile();
-   }));
+    return await reconcile();
+   },()=>({...snapshot(),operationError:"PROTECTION_STORAGE_ERROR"})));
   },
   tabChanged:id=>serial(()=>guarded(async()=>{if(!ledger.leases[id]&&![...bindings.values()].some(b=>b.tabId===id))return snapshot();return reconcile()})),
   tabRemoved:id=>serial(()=>guarded(async()=>{

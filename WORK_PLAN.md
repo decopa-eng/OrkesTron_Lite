@@ -592,6 +592,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - AUD-04 tanılama unavailable mutasyonlarının ok:true hatası giderildi; status sözleşmesi korundu, set/clear/export açık IPC hatası, UI yeniden okuma ve mevcut hata metni. İzole handler 2/8 → 8/8 PASS; iki Node ve iki Chromium regresyonu eklendi, CI açık. [AUD-04-DIAGNOSTICS-RESULT-07](docs/audit/AUD-04-DIAGNOSTICS-RESULT-07.md); R09 messaging pin 78993e107f2ffda2bb365faa675fe1f48f5885c9993ddfbd66448e4c8d649efc. Koruma sonuçları ayrı açık. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
 
+- Tanılama CI: 53294516615 / job 165046174048 / 249/249 PASS, fail/skip 0; Chromium, perf, package, R09 SUCCESS (18 eşit, 17 pinli). AUD-04 koruma IPC işlem sonucu: yeni storage hatası ve doğrulanamayan güç bırakma ayrı hata; snapshot korunur, tarihsel fault başarıyı engellemez. İzole 4/9 → 9/9 PASS; üç Node ve Chromium regresyonu eklendi, yeni CI açık. [AUD-04-PROTECTION-RESULT-08](docs/audit/AUD-04-PROTECTION-RESULT-08.md). R09 iki mevcut pin güncellendi, kapsam genişlemedi. 27/42 REVIEWED, 6 PARTIAL, 9 OPEN; 35/73 AC, 7/12 paket, RC.6 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar
