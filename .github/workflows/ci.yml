@@ -26,3 +26,10 @@ jobs:
       - run: node tests/ui-browser.mjs
       - run: node --expose-gc tests/performance.mjs
       - run: python3 tests/package-size.py
+      # Same runner, browser and synthetic data; baseline is pinned, not a moving ref.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 45469ecce8acacebbff940fa1d98a665b3ecf054
+          path: .r09-baseline
+          persist-credentials: false
+      - run: node tests/r09-ui-quality.mjs .r09-baseline

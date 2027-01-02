@@ -53,7 +53,49 @@ globalThis.chrome.tabs={onUpdated:event(),onRemoved:event(),onReplaced:event(),a
 globalThis.chrome.permissions={onRemoved:event(),onAdded:event(),async request(x){if(x.permissions.includes("scripting")){scriptGranted=true;return true}powerGranted=x.permissions.includes("power");return powerGranted}};
 Object.defineProperty(navigator,"clipboard",{configurable:true,value:{async writeText(text){copied=text}}});
 window.confirm=()=>true;
-try{
+const benchmark=new URL(location.href).searchParams;
+if(benchmark.has("records")){
+ // Local synthetic native-tab fixture, shared by both exact UI source versions.
+ const n=Number(benchmark.get("records")),prefix=benchmark.get("baseline")==="1"?"/baseline":"";
+ if(![100,500].includes(n))throw Error("invalid benchmark size");
+ tabs.clear();
+ for(let i=1;i<=n;i++){
+  const uuid="00000000-0000-0000-0000-"+String(i).padStart(12,"0");
+  tabs.set(i,tab(i,uuid,"Synthetic chat "+String(i).padStart(4,"0"),i===1));
+ }
+ try{
+  await import(prefix+"/src/ui/popup.js");
+  await until(()=>!$("start").disabled&&$("preview").value&&$("chats").querySelectorAll(".chat-row").length===n,"benchmark initial ready");
+  const forceLayout=()=>$("chats").getBoundingClientRect().height;
+  forceLayout();
+  window.r09Benchmark={
+   initialMs:performance.now(),
+   async measure(iterations=30){
+    const times={search:[],clearSearch:[],selection:[],eventRefresh:[]};
+    const measure=async(name,fn)=>{const start=performance.now();await fn();forceLayout();times[name].push(performance.now()-start)};
+    const setSearch=value=>{$("search").value=value;$("search").dispatchEvent(new Event("input",{bubbles:true}))};
+    for(let i=0;i<iterations;i++){
+     await measure("search",()=>{setSearch("Synthetic chat 0001");check($("chats").querySelectorAll(".chat-row").length===1,"benchmark search")});
+     await measure("clearSearch",()=>{setSearch("");check($("chats").querySelectorAll(".chat-row").length===n,"benchmark clear")});
+     await measure("selection",async()=>{
+      const index=i%2===0?1:0;
+      const buttons=$("chats").querySelectorAll('[data-focus-key^="choose:"]');
+      buttons[index].click();
+      await until(()=>!$("start").disabled&&$("preview").value.length>0,"benchmark selection");
+     });
+     await measure("eventRefresh",async()=>{
+      const next="Synthetic chat "+String(n).padStart(4,"0")+" · "+i;
+      tabs.get(n).title=next;
+      chrome.tabs.onUpdated.emit(n,{title:next},tabs.get(n));
+      await until(()=>$("chats").textContent.includes(next)&&!$("start").disabled,"benchmark event refresh");
+     });
+    }
+    return times;
+   }
+  };
+  result.textContent="PASS";
+ }catch(e){result.textContent="FAIL: "+e.message;window.r09BenchmarkError=e.message}
+}else try{
  const custom=await library.create("Exact","  Türkçe 😀\r\nSatır\n");
  await store.saveChat(identity,{...defaultSettings(),commandId:custom.id},false);
  await import("/src/ui/popup.js");
