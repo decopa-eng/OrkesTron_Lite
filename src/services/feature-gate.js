@@ -1,6 +1,6 @@
 // A local preference, not a provider authorization or a running lease.
 export const FEATURE_KEY="ol.features.v1";
-const valid=r=>r&&Object.keys(r).length===2&&r.version===1&&typeof r.automatic==="boolean";
+const valid=r=>!!r&&Object.keys(r).length===2&&r.version===1&&typeof r.automatic==="boolean";
 export function createFeatureGate({area,onDisable=()=>{}}){
  let enabled=false,initialized=false,revision=0,tail=Promise.resolve();
  const serial=fn=>{const result=tail.then(fn);tail=result.catch(()=>{});return result};

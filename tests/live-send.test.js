@@ -14,12 +14,12 @@ async function fixture(options={}){
  let ms=0,id=0,clicks=0,granted=true,doc="doc-1",queue=[],calls=[],controller,baseline=sample();
  const db={},area={async get(k){return {[k]:structuredClone(db[k])}},async set(v){Object.assign(db,structuredClone(v))}};
  const store=createSettingsStore(area),library=createCommandLibrary(store),clock={monotonic:()=>ms,wall:()=>10000+ms};
- const sessions=createSessions(store,{liveConfirmed:true,liveAutomatic:options.auto===true,clock,makeId:()=>String(++id)});
+ const sessions=createSessions(store,{liveConfirmed:true,liveAutomatic:options.autoGate??(options.auto===true),clock,makeId:()=>String(++id)});
  const settings={...defaultSettings(),mode:options.auto?"auto":"confirm",turnLimit:options.limit??1};
  await store.saveChat(identity,settings,false);const p=await library.preview(settings.commandId,"tr","continue");
  const session=await sessions.start(identity,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr"},"normal");
  const row={identity,origin,scope:"normal",windowId:1,tabId:1,active:true};
- controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,automaticEnabled:options.auto===true,nativeTimeoutMs:options.nativeTimeoutMs??5000,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
+ controller=createLiveSend({adapter:{async resolve(){return {...row}}},permissions:{async contains(){return granted}},extensionId:"fixture",sessions,clock,automaticEnabled:options.autoGate??(options.auto===true),nativeTimeoutMs:options.nativeTimeoutMs??5000,delay:async n=>{ms+=n;await options.onDelay?.(controller,n)},execute:async config=>{
   assert.equal(config.world,"ISOLATED");assert.equal(config.func,livePageAction);calls.push(config);
   const [_,action,text,baseTurn,operationId]=config.args;
   if(config.target.frameIds)assert.deepEqual(config.target,{tabId:1,frameIds:[0]});else assert.deepEqual(config.target,{tabId:1,documentIds:["doc-1"]});
@@ -178,4 +178,14 @@ test("T07-11 revoked automatic job cannot race rearming the same master",async()
  await assert.rejects(a.arm(armConfig(f)),/INVALID_TRANSITION/);
  await a.settled();release();
  assert.equal(f.clicks(),0);assert.equal(a.size(),0);
+});
+
+test("dynamic automatic gate revocation before native commit prevents click and count",async()=>{
+ let enabled=true,a;
+ const f=await fixture({auto:true,autoGate:()=>enabled,beforeCommit:async()=>{enabled=false;await a.revoke()}});
+ a=createAutomaticContinuation({sessions:f.sessions,live:f.controller,clock:f.clock,enabled:()=>enabled});
+ await a.arm(armConfig(f));await a.pump();await a.settled();
+ const result=await f.sessions.status(identity,f.session.id);
+ assert.equal(f.clicks(),0);assert.equal(result.count,0);assert.equal(result.phase,"INTERVENTION_REQUIRED");
+ assert.equal(a.size(),0);enabled=true;assert.equal((await a.pump()).started,0);
 });

@@ -11,15 +11,15 @@ const A="00000000-0000-0000-0000-000000000001",B="00000000-0000-0000-0000-000000
 const ak="chatgpt:"+A,bk="chatgpt:"+B;
 const normal=id=>"https://chatgpt.com/c/"+id,project=id=>"https://chatgpt.com/g/g-p-example/c/"+id;
 const tab=(id,url,title="Same title")=>({id,windowId:1,url,title,active:false});
-function fixture(){
+function fixture(options={}){
  const rows=new Map([[1,tab(1,normal(A))],[2,tab(2,project(B))],[3,tab(3,normal(A))],[4,tab(4,"https://chatgpt.com/")],[5,tab(5,"https://example.com/")]]);
  let allowed=true,broken=false,failures=0,focuses=0,id=0,query=0,queryHook=null;const delays=[];
  const tabs={async query(q){assert.deepEqual(q.url,[...HOSTS]);query++;if(queryHook)await queryHook();if(broken||failures>0){if(failures>0)failures--;throw Error("browser unavailable")}return [...rows.values()]},async get(i){if(!rows.has(i))throw Error("closed");return rows.get(i)},async update(i,v){assert.deepEqual(v,{active:true});rows.get(i).active=true;return rows.get(i)}};
  const windows={async update(i,v){assert.deepEqual(v,{focused:true});focuses++}};
  const adapter=createTabAdapter({tabs,windows,permissions:{async contains(x){assert.deepEqual(x.origins,[...HOSTS]);return allowed}}});
  const data={},area={async get(k){return Object.hasOwn(data,k)?{[k]:structuredClone(data[k])}:{}},async set(v){Object.assign(data,structuredClone(v))}};
- const store=createSettingsStore(area),sessions=createSessions(store,{makeId:()=>String(++id)}),library=createCommandLibrary(store);
- const targets=createChatTargets({adapter,store,sessions,library,delay:async ms=>{delays.push(ms)}});
+ const store=createSettingsStore(area),sessions=createSessions(store,{makeId:()=>String(++id),liveAutomatic:options.enabled??false}),library=createCommandLibrary(store);
+ const targets=createChatTargets({adapter,store,sessions,library,automatic:options.automatic,automaticEnabled:options.enabled,kick:options.kick,delay:async ms=>{delays.push(ms)}});
  async function start(tabId=1,key=ak){const p=await targets.preview(tabId,key,"tr","continue");return targets.start(tabId,key,{expectedText:p.text,revision:p.revision,confirmed:true,language:"tr",variant:"continue"})}
  return {rows,adapter,targets,store,sessions,library,start,deny:()=>{allowed=false},breakQuery:()=>{broken=true},failQueries:n=>{failures=n},setQueryHook:fn=>{queryHook=fn},delays,focuses:()=>focuses,query:()=>query};
 }
@@ -234,4 +234,18 @@ test("T07-12 disconnect during metadata retry prevents stale ready state and fur
  const view=await scan;await lost;assert.equal(view.offline,true);assert.equal(view.sessions.find(s=>s.id===a.id).phase,"INTERVENTION_REQUIRED");
  assert.deepEqual(f.delays,[250]);f.targets.onConnectionRestored();
  assert.equal((await f.targets.list()).sessions.find(s=>s.id===a.id).phase,"INTERVENTION_REQUIRED");
+});
+
+test("production target path requires enabled gate, explicit single start and exact cancellation",async()=>{
+ let enabled=false;const armed=[],canceled=[];let kicks=0;
+ const automatic={async arm(v){armed.push(v)},cancel(...args){canceled.push(args)}};
+ const f=fixture({enabled:()=>enabled,automatic,kick:()=>kicks++});
+ await f.store.saveChat({provider:"chatgpt",conversationId:A,verified:true},{...defaultSettings(),mode:"auto"},false);
+ f.rows.get(1).active=true;
+ await assert.rejects(f.start(),/MODE_BLOCKED/);assert.equal(armed.length,0);
+ enabled=true;assert.equal((await f.targets.list()).capabilities.automatic,"EXPERIMENTAL");
+ const state=await f.start();assert.equal(armed[0].id,state.id);assert.equal(armed[0].tabId,1);assert.equal(armed[0].confirmed,true);assert.equal(kicks,1);
+ await f.targets.change(1,ak,state.id,"pause",false);assert.deepEqual(canceled.at(-1),[ak,state.id]);
+ enabled=false;await assert.rejects(f.targets.change(1,ak,state.id,"resume",true),/MODE_BLOCKED/);
+ assert.equal(armed.length,1);
 });
