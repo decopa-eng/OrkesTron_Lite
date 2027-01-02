@@ -331,6 +331,26 @@ if(benchmark.has("records")){
  click("backup-preview");await until(()=>!$("backup-apply").disabled&&$("backup-summary").textContent.includes("Mevcut oturum"),"backup exact preview");
  click("settings-back");click("settings-backup");check($("backup-apply").disabled&&!$("backup-summary").textContent,"category exit invalidates backup approval");
  click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup preview again");
+ const oldBackupText=$("backup-text").value;
+ const selectBackupFile=file=>{const transfer=new DataTransfer();transfer.items.add(file);$("backup-file").files=transfer.files;$("backup-file").dispatchEvent(new Event("change"))};
+ selectBackupFile(new File(["x".repeat(512*1024+1)],"oversized.json"));
+ await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="BACKUP_TOO_LARGE","oversized backup rejected");
+ check($("backup-apply").disabled&&!$("backup-summary").textContent&&$("backup-text").value===oldBackupText,"oversized backup invalidates previous approval");
+ click("clear-error");
+ click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup explicitly previewed after oversized file");
+ const fileReadDescriptor=Object.getOwnPropertyDescriptor(File.prototype,"text");
+ try{
+  Object.defineProperty(File.prototype,"text",{configurable:true,value:async()=>{throw Error("READ_FAILED")}});
+  selectBackupFile(new File(["{}"],"unreadable.json"));
+  await until(()=>!$("backup-preview").disabled&&$("error-code").textContent==="READ_FAILED","unreadable backup rejected");
+  check($("backup-apply").disabled&&!$("backup-summary").textContent&&$("backup-text").value===oldBackupText,"failed backup read invalidates previous approval");
+ }finally{if(fileReadDescriptor)Object.defineProperty(File.prototype,"text",fileReadDescriptor);else delete File.prototype.text}
+ click("clear-error");
+ click("backup-preview");await until(()=>!$("backup-apply").disabled,"backup explicitly previewed after read failure");
+ selectBackupFile(new File([oldBackupText+" "],"valid.json"));
+ await until(()=>!$("backup-preview").disabled&&$("backup-text").value===oldBackupText+" ","replacement backup loaded");
+ check($("backup-apply").disabled&&!$("backup-summary").textContent,"valid replacement also requires new approval");
+ click("backup-preview");await until(()=>!$("backup-apply").disabled,"replacement backup explicitly previewed");
  $("backup-text").dispatchEvent(new Event("input"));check($("backup-apply").disabled,"backup input invalidation");
  const backupTransport=chrome.runtime.sendMessage;let finishBackup;
  try{

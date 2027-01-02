@@ -78,4 +78,6 @@ Kaynak: `0f038c66374df9369d1f5d351249b83ce5b3cc77` (AUD-01 sabit başlangıç; R
 | `src/ui/popup.js` | 57296 | PARTIAL — FIELD-RC5-02 targeted change; CI 53282483190 PASS, field pending |
 | `src/ui/presentation.js` | 1181 | REVIEWED — local presentation/fixture CI 53290380308; native Edge NOT_TESTED |
 
+[AUD-04-BACKUP-FILE-04](AUD-04-BACKUP-FILE-04.md): eski yedek onayı dosya okuma hatasında açık kalıyordu; yerel handler stub 3/3 PASS, Chromium fixture eklendi, bütünleşik CI açık. Popup PARTIAL; kaynak kapsamı 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN.
+
 RELEASE_READY=false.

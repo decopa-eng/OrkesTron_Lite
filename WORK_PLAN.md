@@ -576,6 +576,8 @@ Kullanıcı 2027-01-02 araştırma ve öncelik sırasını onayladı. Yeni paket
 
 - Komut araması CI: kaynak 83ee9038c2124dfedf01ce00b6b159ee123317de, run 53290380308 job 165033217691 SUCCESS, 244/244, fail/skip 0; tüm Chromium UI/perf/package/R09 adımları SUCCESS; 19 protected dosya eşit, 16 SHA-pinned. [AUD-01 yerel grup 03](docs/audit/AUD-01-LOCAL-GROUP-03.md): settings-schema, settings-store, builder, model, presentation kaynak ve mevcut test eşlemesi tamamlandı; 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN. Yeni doğrulanmış davranış kusuru bulunmadı, kaynak/test değişmedi; aynı CI yeniden çalıştırılmadı. Native Edge/sağlayıcı, kalan servis/IPC ve gerçek saha açık. RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
 
+- AUD-04 yedek dosyası seçiminde eski önizleme/onay kusuru: oversize veya file.text() rejection önceki onayı açık bırakıyordu; invalidateBackup boyut/async read öncesine alındı. Node v22.16.0 birebir handler satırı stub testi önce 1/3, sonra 3/3 PASS; Chromium fixture üç senaryo eklendi, yeni CI açık. [AUD-04-BACKUP-FILE-04](docs/audit/AUD-04-BACKUP-FILE-04.md). UI dışında üretim kaynağı değişmedi. 335 locale anahtarı, literal/static eşleme eksik 0 (marka hariç), duplicate 0; tam dinamik denetim ayrı. 19/42 REVIEWED, 9/42 PARTIAL, 14/42 OPEN; RC.6, 35/73 AC, 7/12 değişmedi. RELEASE_READY=false.
+
 ## 9. Referanslar
 
 - Microsoft Edge yerel yan panel: https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/sidebar

@@ -462,7 +462,7 @@ bind("builder-copy","click",()=>run(async()=>{if(!builderPreview)throw Error("PR
 bind("builder-save","click",()=>run(async()=>{if(!builderPreview)throw Error("PREVIEW_MISMATCH");await api("ui.builder.save",{config:builderConfig(),text:builderPreview.text,name:$("builder-name").value,confirmed:true})}));
 function invalidateBackup(){backupEpoch++;backupToken=null;backupText=null;$("backup-summary").textContent="";controls()}
 bind("backup-text","input",invalidateBackup);
-bind("backup-file","change",()=>run(async()=>{const file=$("backup-file").files[0];if(!file)return;if(file.size>512*1024)throw Error("BACKUP_TOO_LARGE");$("backup-text").value=await file.text();invalidateBackup()},{reload:false}));
+bind("backup-file","change",()=>run(async()=>{const file=$("backup-file").files[0];if(!file)return;invalidateBackup();if(file.size>512*1024)throw Error("BACKUP_TOO_LARGE");$("backup-text").value=await file.text()},{reload:false}));
 bind("diagnostic-panel","toggle",()=>{if(activeArea==="settings"&&settingsCategory==="diagnostic"&&$("diagnostic-panel").open)void run(async()=>renderDiagnostics(await api("ui.diagnostics.status")),{reload:false})});
 bind("diagnostic-enabled","change",()=>run(async()=>renderDiagnostics(await api("ui.diagnostics.set",{enabled:$("diagnostic-enabled").checked})),{reload:false}));
 bind("diagnostic-clear","click",()=>run(async()=>renderDiagnostics(await api("ui.diagnostics.clear")),{reload:false}));
