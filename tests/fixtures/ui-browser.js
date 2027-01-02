@@ -107,8 +107,11 @@ if(benchmark.has("records")){
  check(document.documentElement.dataset.viewContext==="page"&&!$("open-panel").hidden&&$("open-page").hidden,"standalone only offers sidebar");
  check($("status").textContent==="","normal list does not duplicate status");
  check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0&&$("batch-toolbar").hidden,"selection controls initially quiet");
+ const originalRows=[...$("chats").querySelectorAll(".chat-row")];
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===3,"explicit selection mode");
+ check(originalRows.every((row,i)=>$("chats").children[i]===row),"selection mode reuses stable rows");
  click("selection-mode");check($("chats").querySelectorAll('input[type="checkbox"]:not([hidden])').length===0,"exit selection mode");
+ check(originalRows.every((row,i)=>$("chats").children[i]===row),"selection exit reuses stable rows");
  change("chat-filter","attention");check($("chats").querySelectorAll(".chat-row").length===1&&$("chats").textContent.includes("Unknown"),"attention filter");
  change("chat-filter","active");check(!$("empty").hidden&&$("empty").textContent.includes("Eşleşen"),"empty filter distinct");
  check($("selection-mode").disabled&&$("select-all").disabled&&$("clear-selection").hidden,"empty filter has no misleading selection actions");
@@ -535,7 +538,11 @@ if(benchmark.has("records")){
  check(document.activeElement===$("workspace-content"),"skip link destination focus");
  document.documentElement.dataset.layout=JSON.stringify(layoutEvidence);
  iframe.remove();
+  const unchangedRow=$("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row");
+  const renamedRow=$("chats").querySelector('[data-focus-key="choose:chatgpt:'+B+'"]').closest(".chat-row");
   tabs.get(2).title="Beta renamed";chrome.tabs.onUpdated.emit(2,{title:"Beta renamed"},tabs.get(2));await until(()=>$("chats").textContent.includes("Beta renamed")&&!$("start").disabled,"event title update");
+  check($("chats").querySelector('[data-focus-key="choose:'+key+'"]').closest(".chat-row")===unchangedRow,"unchanged row survives metadata refresh");
+  check(!renamedRow.isConnected,"changed row does not retain stale content");
  tabs.delete(2);chrome.tabs.onRemoved.emit(2);await until(()=>$("chats").querySelectorAll(".chat-row").length===2&&!$("start").disabled,"event closed tab");
  // Two independent UI instances sharing the synthetic authoritative backend.
  const peer=document.createElement("iframe");peer.style.cssText="width:320px;height:900px;position:absolute;left:-12000px;border:0";document.body.append(peer);

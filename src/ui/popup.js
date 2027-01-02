@@ -112,6 +112,9 @@ function openDefaultTarget(){
  $("target-heading").focus();
 }
 function selectionChanged(){selected=pruneSelection(selected,visible());closeBatch();$("selection-count").textContent=selected.size+t(" seçili");controls()}
+// Cache only rendered rows that are still visible. Identity includes the exact
+// tab target so a replacement cannot keep an obsolete focus handler.
+const renderedRows=new Map();
 function renderList(){
  const list=$("chats"),scroll=list.scrollTop,focused=document.activeElement?.dataset?.focusKey;
  const v=visible();selected=pruneSelection(selected,v);
@@ -119,14 +122,21 @@ function renderList(){
  $("chat-count").textContent="("+v.length+(v.length!==rows.length?"/"+rows.length:"")+")";
  $("empty").hidden=v.length>0;
  $("empty").textContent=t(discoveryFailed||view?.offline?"Sohbet listesi doğrulanamadı. Yenileyin.":rows.length?"Eşleşen sohbet yok.":"Tanımlı sohbet yok. ChatGPT'de mevcut bir sohbet açıp yenileyin.");
- list.replaceChildren();
+ const keep=new Set(v.map(r=>r.key));
+ for(const [key,entry] of renderedRows)if(!keep.has(key)){entry.item.remove();renderedRows.delete(key)}
+ let cursor=list.firstElementChild;
  for(const r of v){
-  const item=document.createElement("div");item.className="chat-row";item.dataset.attention=String(needsAttention(r));item.setAttribute("aria-current",String(primary===r.key));
-  const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.hidden=!selectionMode;checkbox.checked=selected.has(r.key);checkbox.disabled=!r.chatKey||isBusy();checkbox.setAttribute("aria-label",(r.title||t("Sohbet"))+t(" seç"));checkbox.dataset.focusKey="select:"+r.key;
+  const s=r.session,visual=sessionVisual(r),meterVisible=!!visual.progress&&!view?.offline&&!discoveryFailed;
+  const signature=JSON.stringify([language,r.tabId,r.chatKey,r.title,r.favorite,r.views,chatType(r),rowStatus(r),s?.reason,s?.count,s?.turnLimit,visual.tone,meterVisible,visual.progress]);
+  let entry=renderedRows.get(r.key);
+  if(!entry||entry.signature!==signature){
+  if(entry){if(cursor===entry.item)cursor=cursor.nextElementSibling;entry.item.remove()}
+  const item=document.createElement("div");item.className="chat-row";
+  const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.setAttribute("aria-label",(r.title||t("Sohbet"))+t(" seç"));checkbox.dataset.focusKey="select:"+r.key;
   checkbox.addEventListener("change",()=>{if(checkbox.checked)selected.add(r.key);else selected.delete(r.key);selectionChanged()});
-  const choose=btn((r.favorite?"★ ":"")+(r.title||t("Başlıksız sohbet")),()=>chooseTarget(r.key));choose.disabled=!r.chatKey||isBusy();choose.title=r.title;choose.dataset.focusKey="choose:"+r.key;
-  const focus=btn(t("Sekme"),()=>run(()=>api("ui.targets.focus",targetOf(r))),"chat-focus");focus.disabled=!r.chatKey||isBusy();focus.dataset.focusKey="focus:"+r.key;
-  const s=r.session,visual=sessionVisual(r),info=textNode("div","","chat-info");
+  const choose=btn((r.favorite?"★ ":"")+(r.title||t("Başlıksız sohbet")),()=>chooseTarget(r.key));choose.title=r.title;choose.dataset.focusKey="choose:"+r.key;
+  const focus=btn(t("Sekme"),()=>run(()=>api("ui.targets.focus",targetOf(r))),"chat-focus");focus.dataset.focusKey="focus:"+r.key;
+  const info=textNode("div","","chat-info");
   const meta=textNode("div","","chat-meta"),state=textNode("span",t(rowStatus(r)),"chat-state");
   state.dataset.tone=visual.tone;
   meta.append(textNode("span",chatType(r),"chat-type"),document.createTextNode(" · "),state);
@@ -134,15 +144,28 @@ function renderList(){
   if(r.views>1)meta.append(document.createTextNode(" · "+r.views+t(" sekme")));
   info.append(meta);
   if(s?.reason&&s.reason!=="NONE")info.append(textNode("span",t(errors[s.reason]??s.reason),"chat-reason"));
-  if(visual.progress&&!view?.offline&&!discoveryFailed){
+  if(meterVisible){
    const meter=document.createElement("progress");meter.className="chat-progress";meter.max=visual.progress.limit;meter.value=visual.progress.count;
    // The visible numeric record remains the accessible description; no extra focus target or live announcement.
    meter.setAttribute("aria-hidden","true");info.append(meter);
   }
-  item.append(checkbox,choose,focus,info);list.append(item);
+  item.append(checkbox,choose,focus,info);
+  entry={signature,item,checkbox,choose,focus};renderedRows.set(r.key,entry);
+  }
+  const {item,checkbox,choose,focus}=entry,attention=String(needsAttention(r)),current=String(primary===r.key),disabled=!r.chatKey||isBusy(),checked=selected.has(r.key);
+  if(item.dataset.attention!==attention)item.dataset.attention=attention;
+  if(item.getAttribute("aria-current")!==current)item.setAttribute("aria-current",current);
+  if(checkbox.hidden===selectionMode)checkbox.hidden=!selectionMode;
+  if(checkbox.checked!==checked)checkbox.checked=checked;
+  for(const control of [checkbox,choose,focus])if(control.disabled!==disabled)control.disabled=disabled;
+  if(item!==cursor)list.insertBefore(item,cursor);
+  cursor=item.nextElementSibling;
  }
- list.scrollTop=scroll;
- if(focused)for(const el of list.querySelectorAll("[data-focus-key]"))if(el.dataset.focusKey===focused&&!el.disabled&&el.getClientRects().length){el.focus({preventScroll:true});break}
+ if(list.scrollTop!==scroll)list.scrollTop=scroll;
+ if(focused&&document.activeElement?.dataset?.focusKey!==focused){
+  const colon=focused.indexOf(":"),kind=focused.slice(0,colon),entry=renderedRows.get(focused.slice(colon+1)),el=kind==="select"?entry?.checkbox:kind==="choose"?entry?.choose:kind==="focus"?entry?.focus:null;
+  if(el&&!el.disabled&&el.getClientRects().length)el.focus({preventScroll:true});
+ }
 }
 function controls(){
  const r=row(),phase=sessionPhase(r),offline=view?.offline===true,halted=r?.session?.halted===true,wrongScope=r?.scopeMatchesSession===false,blocked=authorityBlocked();

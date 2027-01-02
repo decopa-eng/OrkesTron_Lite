@@ -1,0 +1,9 @@
+# Foundation 06 — Gerçek CI recovery ve liste render maliyeti
+
+02.01.2027 · başlangıç `37b26497611644609ec7e3179ceedada53b53f8f`. CI 53327399482/job 165149821606 SUCCESS; 261/261, fail/skip 0; real Chromium DOM PASS, startup 5912ms, package/R09 PASS. ZIP_REFERENCE 41 files/348374 source B/115660 ZIP B/SHA-256 fa56d2338aba533cf88c73a8bcf4aed3d81fec95b44a6af88231a228ebf906fd.
+
+Önceki dört recovery aşamasının exact native backup, focus-time draft ve skip-link testleri geçti. R09 perf çalışması SUCCESS olmakla birlikte R09 500 records: selection p95 113.7→150.6ms, eventRefresh p95 190.2→238.1ms, review=[selection,eventRefresh]; 100 records review=[]. R09 baseline is historical, not a matched R10 baseline; formal R10 performance acceptance remains open. Bu nedenle UI-04 henüz kapanmadı.
+
+Somut kaynak kusuru: renderList her çağrıda list.replaceChildren ve bütün görünür satırlar için tekrar DOM oluşturuyor. chooseTarget ve run başlangıç/bitiminde, refresh sırasında aynı satırlar tekrar tekrar oluşturuluyor; yeni görsel bileşenler bu maliyeti artırıyor. Değişiklik: yalnız görünür satırlar için key'li render cache; imza dil, exact tabId/chatKey, başlık/favori/views, mevcut scope/status metni, neden, count/limit ve gerçek görsel ton/progress içerir. Hedef kimliği veya içerik değişirse node yeniden oluşturulur; değişmeyen node korunur; yalnız gereken disabled/checked/hidden/aria-current/attention güncellenir. Filtre dışı kayıtlar cache'den çıkar, liste sırası korunur. Eski focus handler farklı tabId için yeniden kullanılmaz. Scroll/focus restore korunur. Mevcut IPC/gate/authority/manifest/storage değişmez. Yeni fixture kontrolleri selection mode node identity ve metadata refresh unchanged/changed ayrımı. JS syntax PASS; yeni gerçek Chromium ve ölçümler açık, kazanım henüz ölçülmedi. Önceki 261 CI yeni commit için PASS değildir.
+
+UI-01/02/03 PASS, 23% kesin; UI-04 IN_PROGRESS; UI-05 henüz başlamadı. 29/73, 6/12; RC.7 eski. RELEASE_READY=false.
