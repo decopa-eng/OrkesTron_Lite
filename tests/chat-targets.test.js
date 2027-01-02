@@ -313,3 +313,27 @@ test("R08 target list exposes scope compatibility without exposing project scope
  assert.equal(view.rows.find(r=>r.tabId===3).scopeMatchesSession,true);
  assert.ok(view.rows.every(r=>!Object.hasOwn(r,"scope")&&!Object.hasOwn(r,"origin")));
 });
+
+test("T07-01 project route bounds match the durable scope contract",()=>{
+ const route=n=>"https://chatgpt.com/g/g-p-"+"a".repeat(n)+"/c/"+A;
+ assert.equal(parseConversation(route(128)).conversationId,A);
+ assert.equal(parseConversation(route(129)),null);
+ assert.equal(tabMetadata(tab(1,route(129))).status,"UNKNOWN_STATE");
+});
+test("T07-02 explicit focus never focuses stale window after activation changes target",async()=>{
+ for(const mutation of [r=>{r.windowId=2},r=>{r.url=project(A)},r=>{r.url=normal(B)},r=>{r.url="https://chat.openai.com/c/"+A},r=>{r.active=false}]){
+  let row=tab(1,normal(A)),windows=0;
+  const a=createTabAdapter({tabs:{async get(){return {...row}},async update(){row.active=true;mutation(row)}},windows:{async update(){windows++}},permissions:{async contains(){return true}}});
+  await assert.rejects(a.focus(1,ak),/IDENTITY_CHANGED|UNKNOWN_STATE/);
+  assert.equal(windows,0);
+ }
+});
+test("T07-02 explicit focus verifies same active target after window operation and permission loss",async()=>{
+ let row=tab(1,normal(A)),allowed=true,focuses=0,change=false;
+ const a=createTabAdapter({tabs:{async get(){return {...row}},async update(){row.active=true}},windows:{async update(){focuses++;if(change)row.url=project(A)}},permissions:{async contains(){return allowed}}});
+ assert.equal((await a.focus(1,ak)).status,"TAB_ACTIVATED");
+ change=true;await assert.rejects(a.focus(1,ak),/IDENTITY_CHANGED/);assert.equal(focuses,2);
+ row=tab(1,normal(A));
+ const b=createTabAdapter({tabs:{async get(){return {...row}},async update(){row.active=true;allowed=false}},windows:{async update(){focuses++}},permissions:{async contains(){return allowed}}});
+ await assert.rejects(b.focus(1,ak),/PERMISSION_DENIED/);assert.equal(focuses,2);
+});

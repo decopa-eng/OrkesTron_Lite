@@ -24,7 +24,7 @@ const auditChanges=new Map([
  ["src/services/browser-status.js","c5dfb6d641d9874515b94cb0dd5b35f5a98218c3f47cffdc52f9b11995fee957"],
  ["src/services/local-scheduler.js","f35300921ad8580bb17a7622be409e1ec7c454167823d60cb9e36840cb537b0b"],
  ["src/services/diagnostics.js","4c1a57af5297c36292b8a8c2b7dd0ce10256ccb12e68260715a7de1ed885a6b8"],
- ["src/adapters/chatgpt/tabs.js","7b204098a19cfc77c09c4f0e560b0a2b48d282020b1b5e61dc39f924ce22d8d2"],
+ ["src/adapters/chatgpt/tabs.js","5bf503448dc6381dc5aaa9c596cb3d53604b437ea8992b7912bfb34d62cf2e39"],
  ["src/services/chat-targets.js","2b1f68995159ab378a3389ebfeac43e8d71ba7f72c38a7d741ffe049e48b7288"],
  ["src/services/sessions.js","1cd63cd3681542c815e91dca0a77e42e6a310c6afc2ff63211ef85b0cdc852c7"],
  ["src/services/command-library.js","1b6f61b79041a15845cd02d40cc4491872a4e027b963c1e33741b7aadc57b6e8"],

@@ -2,7 +2,7 @@
 export const HOSTS=Object.freeze(["https://chatgpt.com/*","https://chat.openai.com/*"]);
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const NORMAL=new RegExp("^/c/("+UUID+")/?$");
-const PROJECT=new RegExp("^/g/(g-p-[0-9a-zA-Z_-]+)/c/("+UUID+")/?$");
+const PROJECT=new RegExp("^/g/(g-p-[0-9a-zA-Z_-]{1,128})/c/("+UUID+")/?$");
 const HOST=new Set(["chatgpt.com","chat.openai.com"]);
 const fail=code=>{throw Error(code)};
 const tabNumber=x=>Number.isSafeInteger(x)&&x>=0;
@@ -52,9 +52,17 @@ export function createTabAdapter({tabs,windows,permissions}){
  }
  async function focus(tabId,chatKey){
   const row=await resolve(tabId,chatKey);
-  try{await tabs.update(row.tabId,{active:true});await windows.update(row.windowId,{focused:true})}catch{fail("CONNECTION_LOST")}
-  const current=await resolve(tabId,chatKey);
-  if(!current.active||current.windowId!==row.windowId)fail("UNKNOWN_STATE");
+  const verify=async()=>{
+   const current=await resolve(tabId,chatKey);
+   if(current.scope!==row.scope||current.origin!==row.origin||current.windowId!==row.windowId)fail("IDENTITY_CHANGED");
+   if(!current.active)fail("UNKNOWN_STATE");
+   return current;
+  };
+  try{await tabs.update(row.tabId,{active:true})}catch{fail("CONNECTION_LOST")}
+  // Do not focus the old window after a tab move, route change, or permission loss.
+  await verify();
+  try{await windows.update(row.windowId,{focused:true})}catch{fail("CONNECTION_LOST")}
+  const current=await verify();
   return {status:"TAB_ACTIVATED",tabId:current.tabId,chatKey:current.chatKey};
  }
  return {discover,resolve,focus};
